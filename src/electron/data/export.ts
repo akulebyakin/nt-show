@@ -15,6 +15,7 @@ import { doesPathExist, getDataFolderPath, getShowsFromIds, getTimePointString, 
 import { getAllShows } from "../utils/shows"
 import { exportOptions } from "../utils/windowOptions"
 import { filePathHashCode } from "./thumbnails"
+import { encodeShowToPro } from "./propresenter/proEncode"
 import { compressToZip } from "./zip"
 
 // SHOW: .show, PROJECT: .project, BIBLE: .fsb
@@ -88,6 +89,7 @@ export function startExport(_e: Electron.IpcMainEvent, msg: Message) {
 
     if (msg.data.type === "show") exportShow({ shows, path: exportFolder })
     else if (msg.data.type === "txt") exportTXT({ shows, path: exportFolder })
+    else if (msg.data.type === "pro") exportProPresenter({ shows, path: exportFolder })
 }
 
 // only open once per session
@@ -200,6 +202,22 @@ export function exportShow(data: { path: string; shows: Show[] }) {
     })
 }
 
+// ----- PROPRESENTER 7 -----
+
+export async function exportProPresenter(data: { path: string; shows: Show[] }) {
+    for (let i = 0; i < data.shows.length; i++) {
+        const show = data.shows[i]
+        const isLast = i >= data.shows.length - 1
+        try {
+            const buffer = await encodeShowToPro(show, show.id)
+            writeFile(join(data.path, show.name || show.id!), ".pro", buffer, undefined, (err) => doneWritingFile(err, data.path, isLast))
+        } catch (err) {
+            console.error("ProPresenter export failed:", show.name, err)
+            if (isLast) sendToMain(ToMain.ALERT, `ProPresenter export failed: ${String(err)}`)
+        }
+    }
+}
+
 // ----- TXT -----
 
 export function exportTXT(data: { path: string; shows: Show[] }) {
@@ -281,7 +299,7 @@ function getShowContent(showNames: string[]) {
 function exportAllShows(data: { type: string }) {
     const type = data.type
 
-    const supportedTypes = ["txt", "show"]
+    const supportedTypes = ["txt", "show", "pro"]
     if (!supportedTypes.includes(type)) return
 
     const shows = getShowContent(getAllShows())
@@ -293,6 +311,7 @@ function exportAllShows(data: { type: string }) {
 
         if (type === "show") exportShow({ shows, path: showsExportFolder })
         else if (type === "txt") exportTXT({ shows, path: showsExportFolder })
+        else if (type === "pro") exportProPresenter({ shows, path: showsExportFolder })
     } else {
         sendToMain(ToMain.ALERT, "Exported 0 shows!")
     }

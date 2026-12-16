@@ -700,7 +700,7 @@ const toHex = (c: number) => ("0" + Number(c.toFixed()).toString(16)).slice(-2)
 
 // ----- Pro7 (JSON) -----
 
-function convertProToSlides(song: any): ConvertedShow {
+export function convertProToSlides(song: any): ConvertedShow {
     const slides: Record<string, Slide> = {}
     const media: Record<string, any> = {}
     const layouts: any[] = []
@@ -715,6 +715,10 @@ function convertProToSlides(song: any): ConvertedShow {
         tempArrangements.push({ groups: Object.keys(tempGroups), name: "" })
     }
 
+    // create every group in the document's own order first, so the group list keeps the
+    // ProPresenter order and groups that no arrangement uses are not lost
+    Object.keys(tempGroups).forEach((groupId) => createGroupSlides(groupId))
+
     // Slides not referenced by any group still need to exist in `tempLayouts`
     // so id lookups (e.g., from the timeline) resolve.
     const slidesWithoutGroup = Object.keys(tempSlides).filter((id) => !Object.values(tempGroups).find((g: any) => g.slides.includes(id)))
@@ -728,18 +732,23 @@ function convertProToSlides(song: any): ConvertedShow {
         const layoutSlides: SlideData[] = []
 
         arrGroups.forEach((groupId) => {
-            const group = tempGroups[groupId]
-            if (!group) return
-
-            const allSlides = group.slides.map((id: string, i: number) => createSlide(id, i === 0, { color: group.color, name: group.name }))
-            if (allSlides.length > 1) {
-                slides[allSlides[0].id].children = allSlides.slice(1).map(({ id }: SlideData) => id)
-            }
-
-            layoutSlides.push(allSlides[0])
+            const parent = createGroupSlides(groupId)
+            if (parent) layoutSlides.push(parent)
         })
 
         return layoutSlides
+    }
+
+    function createGroupSlides(groupId: string): SlideData | null {
+        const group = tempGroups[groupId]
+        if (!group?.slides?.length) return null
+
+        const allSlides = group.slides.map((id: string, i: number) => createSlide(id, i === 0, { color: group.color, name: group.name }))
+        if (allSlides.length > 1 && slides[allSlides[0].id]) {
+            slides[allSlides[0].id].children = allSlides.slice(1).map(({ id }: SlideData) => id)
+        }
+
+        return allSlides[0]
     }
 
     function createSlide(id: string, isParent = true, { color, name }: { color?: string; name?: string } = {}): SlideData {

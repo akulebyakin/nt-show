@@ -143,6 +143,7 @@
             <div class="combinedButton">
                 <MaterialButton style="padding: 0.3em 0.6em;{styleBackground ? 'opacity: 0.5;cursor: default;' : ''}" disabled={($outLocked || backgroundCleared) && !styleBackground} title={$outLocked || backgroundCleared ? "" : "clear.background [F1]"} on:click={() => clear("background")} red>
                     <Icon id="image" size={1.2} white />
+                    {#if !$labelsDisabled}<span class="btnLabel"><T id="preview.background" /></span>{/if}
                 </MaterialButton>
                 {#if !allCleared}
                     <MaterialButton style="padding: {activeClear === 'background' ? 0 : 2}px !important;min-height: 15px;border-left: 0 !important;" isActive={activeClear === "background"} disabled={backgroundCleared} on:click={() => openPreview("background")} title="preview.background">
@@ -160,6 +161,7 @@
                     <!-- PDFs are visually the background layer as it is toggled by the style "Background" layer, but it behaves as a slide in the code -->
                     <!-- display recording icon here if a slide recoring is playing -->
                     <Icon id={isScripture ? "scripture" : outputContent?.type === "pdf" ? "image" : "slide"} size={1.2} white />
+                    {#if !$labelsDisabled}<span class="btnLabel"><T id="preview.slide" /></span>{/if}
                 </MaterialButton>
                 {#if !allCleared}
                     <MaterialButton style="padding: {activeClear === 'slide' ? 0 : 2}px !important;min-height: 15px;" isActive={activeClear === "slide"} disabled={slideCleared} on:click={() => openPreview("slide")} title="preview.slide">
@@ -174,6 +176,7 @@
         <div class="combinedButton">
             <MaterialButton style="padding: 0.3em 0.6em;{lockedOverlay ? 'opacity: 0.5;cursor: default;' : ''}" disabled={$outLocked || (overlayCleared && effectsCleared)} title={lockedOverlay ? "" : "clear.overlays [F3]"} on:click={() => clear("overlays")} red>
                 <Icon id="overlays" size={1.2} white />
+                {#if !$labelsDisabled}<span class="btnLabel"><T id="preview.overlays" /></span>{/if}
             </MaterialButton>
             {#if !allCleared}
                 <MaterialButton style="padding: {activeClear === 'overlays' ? 0 : 2}px !important;min-height: 15px;" isActive={activeClear === "overlays"} disabled={overlayCleared} on:click={() => openPreview("overlays")} title="preview.overlays">
@@ -187,6 +190,7 @@
         <div class="combinedButton">
             <MaterialButton style="padding: 0.3em 0.6em;" disabled={$outLocked || audioCleared} title="clear.audio [F4]" on:click={() => clear("audio")} red>
                 <Icon id={audioIcon} size={1.2} white />
+                {#if !$labelsDisabled}<span class="btnLabel"><T id="preview.audio" /></span>{/if}
             </MaterialButton>
             {#if !allCleared}
                 <MaterialButton style="padding: {activeClear === 'audio' ? 0 : 2}px !important;min-height: 15px;" isActive={activeClear === "audio"} disabled={audioCleared} on:click={() => openPreview("audio")} title="preview.audio">
@@ -259,5 +263,19 @@
     }
     .combinedButton :global(button:last-child) {
         padding: 5px !important;
+    }
+
+    /* NT: labeled clear buttons (ProPresenter-like clear row) */
+    .group :global(button:first-child) {
+        flex-direction: column;
+        gap: 2px;
+    }
+    .btnLabel {
+        font-size: 0.7em;
+        opacity: 0.75;
+        white-space: nowrap;
+        overflow: hidden;
+        text-overflow: ellipsis;
+        max-width: 100%;
     }
 </style>
