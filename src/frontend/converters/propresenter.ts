@@ -259,6 +259,7 @@ function applyLayouts(show: any, layouts: any[], defaultLayoutId: string, notes:
             slides: layout.slides
         }
         if (layout.timeline) show.layouts[layoutId].timeline = layout.timeline
+        if (layout.allGroups) show.layouts[layoutId].allGroups = true
     })
 }
 
@@ -855,6 +856,15 @@ export function convertProToSlides(song: any): ConvertedShow {
     tempArrangements.forEach(({ id: arrangementId, name = "", groups: arrGroups }: any) => {
         layouts.push({ id: uid(), arrangementId, name, notes: "", slides: createLayoutSlides(arrGroups) })
     })
+
+    // a group that no arrangement uses can still carry media (ProPresenter shows it in the
+    // "no arrangement" view): keep it in an extra layout with every group, so the media is not lost
+    const usedGroups = new Set(tempArrangements.flatMap(({ groups }: any) => groups || []))
+    const hasData = (ls: SlideData | null) => !!ls && !!(ls.background || ls.audio?.length || (ls.children && Object.keys(ls.children).length))
+    const unusedWithData = Object.keys(tempGroups).filter((groupId) => !usedGroups.has(groupId) && hasData(createGroupSlides(groupId)))
+    if (unusedWithData.length) {
+        layouts.push({ id: uid(), name: translateText("example.all_groups") || "All groups", notes: "", allGroups: true, slides: createLayoutSlides(Object.keys(tempGroups)) })
+    }
 
     function createLayoutSlides(arrGroups: string[]): SlideData[] {
         const layoutSlides: SlideData[] = []

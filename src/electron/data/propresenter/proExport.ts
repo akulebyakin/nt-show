@@ -168,7 +168,8 @@ export function buildRTF(lines: string[], style: ProTextStyle): string {
     ].join("\n")
 
     const fontSize = Math.round(style.size * 2) // half-points
-    const formatting = `\\f0${style.bold ? "\\b" : ""}${style.italic ? "\\i" : ""}\\fs${fontSize} \\cf2 \\CocoaLigature0 `
+    // \\uc0: no fallback character after \\uN (like Cocoa writes), else readers skip the next character
+    const formatting = `\\uc0\\f0${style.bold ? "\\b" : ""}${style.italic ? "\\i" : ""}\\fs${fontSize} \\cf2 \\CocoaLigature0 `
     const body = lines.map(escapeRTFText).join("\\\n")
 
     return header + formatting + body + "}"
@@ -404,7 +405,14 @@ export function showToPresentation(show: Show, showId = show.id || "") {
 
     const layouts = Object.entries(show.layouts || {})
     const layoutSlideById: Record<string, SlideData> = {}
-    layouts.forEach(([, layout]) => layout.slides?.forEach((ls) => (layoutSlideById[ls.id] ||= ls)))
+    // the same slide can be in several layouts: prefer the entry that carries media
+    const hasMedia = (ls: SlideData) => !!(ls.background || ls.audio?.length || (ls.children && Object.keys(ls.children).length))
+    layouts.forEach(([, layout]) =>
+        layout.slides?.forEach((ls) => {
+            const current = layoutSlideById[ls.id]
+            if (!current || (!hasMedia(current) && hasMedia(ls))) layoutSlideById[ls.id] = ls
+        })
+    )
 
     // every parent slide is one group, with the parent + children as its slides (cues)
     const parentIds = Object.keys(show.slides || {}).filter((id) => show.slides[id].group !== null)
@@ -433,14 +441,16 @@ export function showToPresentation(show: Show, showId = show.id || "") {
         })
     })
 
-    const arrangements = layouts.map(([layoutId, layout]) => ({
+    // the "every group" layout only keeps media of unused groups, it is not a ProPresenter arrangement
+    const arrangementLayouts = layouts.filter(([, layout]) => !layout.allGroups)
+    const arrangements = arrangementLayouts.map(([layoutId, layout]) => ({
         uuid: proUUID(`${seed}-arrangement-${layoutId}`),
         name: layout.name || "",
         groupIdentifiers: (layout.slides || []).map(({ id }) => groupIdBySlide[id]).filter(Boolean)
     }))
 
     const activeLayout = show.settings?.activeLayout
-    const selected = arrangements.find((_, i) => layouts[i][0] === activeLayout) || arrangements[0]
+    const selected = arrangements.find((_, i) => arrangementLayouts[i][0] === activeLayout) || arrangements[0]
 
     const meta = show.meta || {}
     const ccliNumber = parseInt(meta.CCLI || "", 10)

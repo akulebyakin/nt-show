@@ -326,6 +326,7 @@ export interface Layout {
     timeline?: Timeline
     recording?: Recording[] // deprecated
     slides: SlideData[]
+    allGroups?: boolean // imported "every group" layout (holds media of groups no arrangement uses), not exported as an arrangement
 }
 
 export interface Timeline {

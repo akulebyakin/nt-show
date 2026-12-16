@@ -134,6 +134,57 @@ describe("ProPresenter import paths", () => {
         expect(decodeURIComponent(url)).toBe("file://" + expected)
         expect(fs.existsSync(expected)).toBe(true)
     })
+    it("reads media that ProPresenter stores under absolute paths, without the UTF-8 flag", async () => {
+        const root = await protobufjs.load(path.join(PROTO_DIR, "playlistDocument.proto"))
+        const PlaylistDocument = root.lookupType("rv.data.PlaylistDocument")
+        const doc = PlaylistDocument.fromObject({
+            rootNode: { name: "PLAYLIST", type: 4, playlists: { playlists: [{ name: "Abs", items: { items: [{ uuid: { string: "i1" }, name: "Фото", presentation: { documentPath: { absoluteString: "file:///x/Фото.pro" } } }] } }] } }
+        })
+        // a file that is still on this computer (same size) is used in place, the other one is unpacked
+        const existing = path.join(tmp, "existing", "Утро.mp4")
+        fs.mkdirSync(path.dirname(existing), { recursive: true })
+        fs.writeFileSync(existing, "video")
+        const gone = "/Users/someone/Library/ProPresenter/Media/Assets/Зима фон.jpg"
+        const proText = await encodeShowToPro(song("Фото", gone), "photo", path.join(PROTO_DIR, "presentation.proto"))
+        const playlistPath = path.join(tmp, "Abs.proPlaylist")
+        // yazl refuses absolute names: write them with a placeholder first byte and patch it to "/"
+        await compressToZip(
+            [
+                { name: "data", content: Buffer.from(PlaylistDocument.encode(doc).finish()) },
+                { name: "Фото.pro", content: proText },
+                { name: "X" + gone.slice(1), content: Buffer.from("jpg") },
+                { name: "X" + existing.slice(1), content: Buffer.from("video") }
+            ],
+            playlistPath
+        )
+        let bytes = fs.readFileSync(playlistPath)
+        for (const name of [gone, existing]) {
+            const placeholder = Buffer.from("X" + name.slice(1), "utf8")
+            let at = bytes.indexOf(placeholder)
+            while (at !== -1) {
+                bytes[at] = "/".charCodeAt(0)
+                at = bytes.indexOf(placeholder, at + 1)
+            }
+        }
+        // clear the UTF-8 flag (general purpose bit 11) like ProPresenter writes
+        for (const [signature, offset] of [
+            [0x04034b50, 6],
+            [0x02014b50, 8]
+        ]) {
+            for (let i = 0; i < bytes.length - 4; i++) if (bytes.readUInt32LE(i) === signature) bytes.writeUInt16LE(bytes.readUInt16LE(i + offset) & ~0x0800, i + offset)
+        }
+        fs.writeFileSync(playlistPath, bytes)
+
+        const mediaFolder = path.join(tmp, "imports-abs")
+        const result = await readProPlaylist(playlistPath, PROTO_DIR, mediaFolder)
+        expect(Object.keys(result!.presentations)).toEqual(["i1"])
+        const url = result!.presentations.i1.content.cues[0].actions.find((a: any) => a.media).media.element.url.absoluteString
+        const expected = path.join(mediaFolder, "Abs", "Зима фон.jpg")
+        expect(decodeURIComponent(url).normalize("NFC")).toBe("file://" + expected)
+        expect(fs.existsSync(expected)).toBe(true)
+        // the file that exists was not copied
+        expect(fs.existsSync(path.join(mediaFolder, "Abs", "Утро.mp4"))).toBe(false)
+    })
     it("reads ProPresenter's own playlist file (not zipped)", async () => {
         const root = await protobufjs.load(path.join(PROTO_DIR, "playlistDocument.proto"))
         const PlaylistDocument = root.lookupType("rv.data.PlaylistDocument")

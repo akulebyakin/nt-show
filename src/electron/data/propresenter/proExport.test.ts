@@ -44,8 +44,26 @@ describe("ProPresenter 7 export", () => {
         const rtf = buildRTF(["Привет {мир}"], getTextStyle(show.slides.v1.items[0]))
         expect(rtf.startsWith("{\\rtf1")).toBe(true)
         expect(rtf).toContain("\\u1055 ")
+        // no fallback character after \\uN, else readers drop the space or comma after a Cyrillic letter
+        expect(rtf).toContain("\\uc0")
         expect(rtf).toContain("\\{")
         expect(rtf).toContain("\\fs180")
+    })
+
+    it("keeps media of groups from the 'all groups' layout without making it an arrangement", () => {
+        const withPool = {
+            ...show,
+            slides: { ...show.slides, x: { group: "Intro", color: null, settings: {}, notes: "", items: [] } },
+            layouts: { ...show.layouts, pool: { name: "All groups", notes: "", allGroups: true, slides: [{ id: "v1" }, { id: "c" }, { id: "x", background: "bg1" }] } }
+        } as any
+        const p = showToPresentation(withPool, "show1")
+        expect(p.arrangements.map((a: any) => a.name)).toEqual(["Основная", "Короткая"])
+        const intro = p.cueGroups.find((g: any) => g.group.name === "Intro")!
+        const introCue = p.cues.find((c: any) => c.uuid.string === intro.cueIdentifiers[0].string)
+        expect(introCue.actions.some((a: any) => a.media)).toBe(true)
+        // the first verse keeps its background from the main layout
+        const verseCue = p.cues.find((c: any) => c.uuid.string === p.cueGroups[0].cueIdentifiers[0].string)
+        expect(verseCue.actions.some((a: any) => a.media)).toBe(true)
     })
 
     it("maps groups, slides and arrangements", () => {
