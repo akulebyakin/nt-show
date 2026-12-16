@@ -75,44 +75,39 @@
     }
 </script>
 
-{#if users.length}
-    <div class="users" style="{isWindows ? 'top: 25px;' : ''}width: calc(17px + ((22px - 5px) * {users.length}));" data-title={translateText("settings.connections")}>
-        {#each users as user, i}
-            {@const isSameArea = $activeShow && user.activeShow?.id === $activeShow?.id}
-            {@const name = user.displayName || DEFAULT_DISPLAY_NAME}
-
-            <div class="user" class:isSameArea data-title={name} style="background-color: {user.color};transform: translateX(-{5 * i}px);" role="none" on:click={() => goToUser(user)}>
-                {#if name === DEFAULT_DISPLAY_NAME}
-                    <Icon id="profiles" size={1.2} white />
-                {:else}
-                    {name.charAt(0)}
-                {/if}
-            </div>
-        {/each}
-    </div>
-{/if}
-
 <div class="top" class:drag={!isWindows}>
     <!-- {#if !isWindows}
     <div class="dragZone" />
     {/if} -->
-    <span style="width: var(--navigation-width);">
+    <span class="brand" class:mac={$os.platform === "darwin"} style="width: var(--navigation-width);">
         {#if !$saved && $os.platform !== "win32"}
             <div class="unsaved" />
         {/if}
         <!-- logo -->
-        <h1 style="align-self: center;width: 100%;padding: 0px 10px;text-align: center;font-size: 1.8em;">FreeShow</h1>
-        <!-- <div class="logo">
-            <img style="height: 35px;" src="./import-logos/freeshow.webp" alt="FreeShow-logo" draggable={false} />
-            <h1 style="color: var(--text);font-size: 1.7em;">FreeShow</h1>
-        </div> -->
+        <h1 class="logo"><span class="nt">NT</span> Show</h1>
     </span>
-    <span>
+    <span class="modes">
         <TopButton id="show" />
         <TopButton id="edit" disabled={editDisabled} />
         <TopButton id="stage" />
     </span>
     <span style="width: var(--navigation-width);justify-content: flex-end;">
+        {#if users.length}
+            <div class="users" style="width: calc(17px + ((22px - 5px) * {users.length}));" data-title={translateText("settings.connections")}>
+                {#each users as user, i}
+                    {@const isSameArea = $activeShow && user.activeShow?.id === $activeShow?.id}
+                    {@const name = user.displayName || DEFAULT_DISPLAY_NAME}
+
+                    <div class="user" class:isSameArea data-title={name} style="background-color: {user.color};transform: translateX(-{5 * i}px);" role="none" on:click={() => goToUser(user)}>
+                        {#if name === DEFAULT_DISPLAY_NAME}
+                            <Icon id="profiles" size={1.2} white />
+                        {:else}
+                            {name.charAt(0)}
+                        {/if}
+                    </div>
+                {/each}
+            </div>
+        {/if}
         <TopButton id="draw" red={$drawTool === "fill" || ($drawTool === "zoom" && $drawSettings.zoom?.size !== 100) || !!($drawTool === "paint" && $paintCache?.length)} hideLabel />
         {#if !settingsDisabled}
             <TopButton id="settings" hideLabel />
@@ -163,17 +158,62 @@
         position: relative;
         display: flex;
         justify-content: space-between;
+        align-items: center;
         z-index: 30;
-        min-height: 40px;
-        height: 40px;
+        min-height: 44px;
+        height: 44px;
 
-        box-shadow: 0 0 4px rgb(0 0 0 / 0.4);
+        background-color: var(--primary);
+        border-bottom: 1px solid var(--primary-lighter);
 
         /* disabled because it's causing unexpected behaviour in Windows 11 */
         /* -webkit-app-region: drag; */
     }
-    .top span {
+    .top > span {
         display: flex;
+        height: 100%;
+        align-items: center;
+    }
+
+    /* brand */
+    .brand.mac {
+        /* room for the macOS traffic lights */
+        padding-inline-start: 78px;
+    }
+    .logo {
+        width: 100%;
+        padding: 0 12px;
+        font-size: 1.25em;
+        font-weight: 600;
+        letter-spacing: 0.01em;
+        white-space: nowrap;
+    }
+    .brand:not(.mac) .logo {
+        text-align: center;
+    }
+    .logo .nt {
+        color: var(--secondary);
+        font-weight: 800;
+    }
+
+    /* mode switch (segmented control) */
+    .top > span.modes {
+        height: 32px;
+        padding: 3px;
+        gap: 2px;
+        background-color: var(--primary-darkest);
+        border: 1px solid var(--primary-lighter);
+        border-radius: 8px;
+    }
+    .modes :global(button) {
+        height: 100%;
+        border-radius: 6px !important;
+        border-bottom: none !important;
+        padding: 0 1em !important;
+    }
+    .modes :global(button.isActive) {
+        background-color: var(--primary-lighter) !important;
+        border-bottom: none !important;
     }
 
     .top.drag {
@@ -205,6 +245,7 @@
 
     .unsaved {
         position: absolute;
+        top: 0;
         left: 0;
         height: 100%;
         width: 5px;
@@ -246,24 +287,15 @@
     /* USERS */
 
     .users {
-        position: absolute;
-        top: 0;
-        left: 0;
-        height: calc(40px - 4px);
-
         display: flex;
         align-items: center;
-        /* gap: 2px; */
-        margin: 2px 0;
+        height: 30px;
+        margin-inline-end: 8px;
         padding: 0 5px;
 
         background-color: var(--primary-darker);
         border: 1px solid var(--primary-lighter);
-        border-left: none;
-        border-top-right-radius: 5px;
-        border-bottom-right-radius: 5px;
-
-        z-index: 31;
+        border-radius: 15px;
     }
 
     .user {

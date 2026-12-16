@@ -4,4 +4,8 @@ win:
     azureSignOptions: null
 
 mac:
-    identity: null
+    # ad-hoc signature: required to run on Apple Silicon, no Apple Developer ID needed
+    identity: "-"
+
+# no notarization for local builds
+afterSign: null

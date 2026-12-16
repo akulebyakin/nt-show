@@ -1,79 +1,62 @@
-<p align='center'>
- <a href='https://freeshow.app/'>
-  <img src='https://github.com/ChurchApps/FreeShow/assets/17619496/02ac9807-1f47-47fc-b895-b35f857c2b57' width=150 />
- </a>
+<h1 align="center">NT Show</h1>
+
+<p align="center">
+  Программа для показа текстов песен, Писания, видео и трансляций в церкви.<br>
+  Тёмный интерфейс в духе профессиональных систем, собственное облако и работа с нескольких устройств одновременно.
 </p>
 
-<h1 align='center'>
-  FreeShow
-</h1>
-
-<p align='center'>
-  FreeShow is a free software with a user-friendly interface that offers powerful features for creating and editing slideshows. 
-</p>
-
-<p align='center'>
-  <a href="https://github.com/ChurchApps/freeshow/releases"><img alt="Download" src="https://img.shields.io/github/downloads/ChurchApps/FreeShow/total?style=for-the-badge" /></a>
+<p align="center">
+  <a href="LICENSE"><img alt="License" src="https://img.shields.io/badge/license-GPL--3.0-blue.svg?style=for-the-badge" /></a>
   &nbsp;
-  <a href="https://github.com/ChurchApps/freeshow/blob/main/LICENSE"><img alt="Licence" src="https://img.shields.io/badge/licence-GPL-blue.svg?style=for-the-badge" /></a>
-  &nbsp;
-  <a href="https://github.com/ChurchApps/FreeShow/"><img alt="GitHub Stars" src="https://img.shields.io/github/stars/ChurchApps/FreeShow?style=for-the-badge" /></a>
+  <img alt="Platform" src="https://img.shields.io/badge/platform-macOS-lightgrey.svg?style=for-the-badge" />
 </p>
-<br />
 
-## Get Started Using FreeShow
+> ⚠️ Проект в активной разработке. Готовых сборок пока нет.
 
-[![](https://markdown-videos.vercel.app/youtube/9_1lUNcrU1w)](https://youtu.be/9_1lUNcrU1w)
+## Что это
 
-## Preview
+NT Show — форк [FreeShow](https://github.com/ChurchApps/FreeShow) со своими целями:
 
-<div style="display: flex;gap: 10px;">
-    <img style="width: 49%;" src="https://github.com/ChurchApps/FreeShow/assets/1447203/0e5e832d-9bb8-4c64-98cc-04f0ce3f966e">
-    <img style="width: 49%;" src="https://github.com/ChurchApps/FreeShow/assets/1447203/c1d71b2f-d873-4125-9f04-339e234e55f9">
-</div>
-<div style="display: flex;gap: 10px;margin-top: 10px;">
-    <img style="width: 49%;" src="https://github.com/ChurchApps/FreeShow/assets/1447203/39c344fd-5c22-4019-9cae-c6307364d580">
-    <img style="width: 49%;" src="https://github.com/ChurchApps/FreeShow/assets/1447203/b1275bfc-e966-4813-962e-a7350ba6a84a">
-</div>
+- **Интерфейс как у профессиональных программ.** Тёмная тема, библиотека и плейлист служения слева, сетка слайдов с цветными группами в центре, эфир и кнопки очистки справа, медиа-корзина снизу.
+- **NT Cloud на Cloudflare R2.** Правка презентации на одном устройстве за доли секунды появляется на компьютере, который ведёт служение. Пользователей сколько угодно.
+- **Видео и трансляции.** Видео в эфире, несколько выходов (проектор, монитор сцены, NDI), RTMP-стрим и запись.
+- **macOS в первую очередь**, затем приложения для iOS и Android (пульт и правка).
 
-## Short description
+## Скриншоты
 
-FreeShow is a free and open-source presentation program that makes it easy to show text on a big screen. It supports stage display, remote control, media, and many other advanced features. It is open-sourced meaning anyone can contribute.
+Появятся после первой версии нового интерфейса. Пока смотрите [макеты](https://claude.ai/artifact/8NSccVetydZ9b8g4qKzzja).
 
-FreeShow exists because the creator found that other similar programs were either expensive or complex to use. He wanted to create a program that is easy to use and affordable for everyone, from small churches to large venues. FreeShow is now used by people all over the world.
+## План
 
-## Support Us
+Подробный план, что уже есть в коде и как будет сделано: [docs/PLAN.md](docs/PLAN.md).
 
-The only reason this program is free is because of the generous support from users. If you want to support us to keep this free, please head over to [ChurchApps](https://churchapps.org/partner) or [sponsor us on GitHub](https://github.com/sponsors/ChurchApps/). Thank you so much!
+## Запуск из исходников (macOS)
 
-## Join the Community
+1. Установите [Node.js](https://nodejs.org/) 22.12 или новее.
+2. Установите Xcode Command Line Tools: `xcode-select --install`.
+3. Установите [Python 3.12](https://www.python.org/downloads/) и пакет `setuptools`: `pip3 install setuptools`.
+4. Склонируйте репозиторий и выполните:
 
-We have a great community for end-users on [Facebook](https://www.facebook.com/groups/freeshowapp). It's a good way to ask questions, get tips and follow new updates. Come join us!
+```bash
+npm install
+npm start
+```
 
-## Report an issue or request a feature
+Сборка DMG для Mac: `npm run release:local` (результат в папке `dist`).
 
-If you notice a bug, or need a feature. Please create an [issue on GitHub](https://github.com/ChurchApps/freeshow/issues).
+<details>
+<summary>Windows и Linux</summary>
 
-## Give feedback
+- Windows: установите [Visual Studio](https://visualstudio.microsoft.com/downloads/) с «Desktop development with C++» и Windows 10 SDK.
+- Debian/Ubuntu: `sudo apt-get install build-essential pkg-config libfontconfig1-dev libudev-dev libusb-1.0-0-dev`.
 
-Feedback is welcome! Please [open a discussion here](https://github.com/orgs/ChurchApps/discussions/categories/freeshow) or send a mail to [dev@freeshow.app](mailto:dev@freeshow.app).
+Дальше те же `npm install` и `npm start`.
+</details>
 
-## Help translate
+## Ошибки и предложения
 
-Head over to [FreeShow on Transifex](https://app.transifex.com/nettbiter/freeshow/) to request a language.
+Пишите в [Issues](https://github.com/akulebyakin/nt-show/issues) этого репозитория.
 
-## Help the development
+## Лицензия и благодарности
 
-You are welcome to contribute to the code!
-
-1. Clone the code in this repo
-2. Install [Node.js](https://nodejs.org/en/download/)
-3. Install [Python 3.12](https://www.python.org/downloads/), and the [`setuptools`](https://pypi.org/project/setuptools/) package
-4. On Windows, download [Visual Studio](https://visualstudio.microsoft.com/downloads/) and install "Desktop development with C++", also select the "Windows 10 SDK"
-5. On Debian/Ubuntu, install the native build dependencies: `sudo apt-get install build-essential pkg-config libfontconfig1-dev libudev-dev libusb-1.0-0-dev`
-6. In the terminal, run: `npm install`
-7. To start the app, run: `npm start`
-
-## Join us on Slack
-
-If you would like to get involved contributing in any way, head over to our [Slack Channel](https://join.slack.com/t/livechurchsolutions/shared_invite/zt-i88etpo5-ZZhYsQwQLVclW12DKtVflg) and introduce yourself. We'd love to hear from you.
+NT Show основан на [FreeShow](https://github.com/ChurchApps/FreeShow) от ChurchApps и распространяется по той же лицензии [GPL-3.0](LICENSE). Спасибо авторам FreeShow за отличную основу.

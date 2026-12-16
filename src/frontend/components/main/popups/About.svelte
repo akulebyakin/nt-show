@@ -24,8 +24,7 @@
 
 <div style="text-align: center;">
     <div class="logo">
-        <img style="height: 35px;" src="./import-logos/freeshow.webp" alt="FreeShow-logo" draggable={false} />
-        <h1 style="color: var(--text);font-size: 1.7em;">FreeShow</h1>
+        <h1 style="color: var(--text);font-size: 1.7em;">NT Show</h1>
     </div>
 
     <p style="font-size: 0.8em;margin-top: 2px;">
@@ -45,12 +44,12 @@
 <div class="main">
     <div class="text">
         <div>
-            • <T id="about.more" />
-            <Link url="https://churchapps.org/">ChurchApps</Link>
+            • Based on
+            <Link url="https://github.com/ChurchApps/FreeShow">FreeShow</Link> by ChurchApps (GPL-3.0)
         </div>
         <div>
             • <T id="about.report" />
-            <Link url="https://github.com/ChurchApps/FreeShow/issues">GitHub Issues</Link>
+            <Link url="https://github.com/akulebyakin/nt-show/issues">GitHub Issues</Link>
         </div>
         <div>
             • <T id="about.translate" />
