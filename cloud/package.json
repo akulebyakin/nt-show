@@ -1,0 +1,20 @@
+{
+    "name": "nt-cloud",
+    "private": true,
+    "version": "0.1.0",
+    "description": "NT Cloud: real-time sync server for NT Show (Cloudflare Worker + Durable Object + D1 + R2)",
+    "type": "module",
+    "scripts": {
+        "dev": "wrangler dev",
+        "deploy": "wrangler deploy",
+        "migrate": "wrangler d1 migrations apply nt-cloud --remote",
+        "pretest": "wrangler d1 migrations apply nt-cloud --local",
+        "test": "node --test test/e2e.test.mjs",
+        "typecheck": "tsc --noEmit"
+    },
+    "devDependencies": {
+        "@cloudflare/workers-types": "^4.20250101.0",
+        "typescript": "^5.6.0",
+        "wrangler": "^4.0.0"
+    }
+}
