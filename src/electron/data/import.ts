@@ -1,6 +1,5 @@
 import Database from "better-sqlite3"
-import path, { join } from "path"
-import protobufjs from "protobufjs"
+import path from "path"
 // @ts-ignore (strange Rollup TS build problem, suddenly not realizing that the decleration exists)
 import MDBReader from "mdb-reader"
 // @ts-ignore
@@ -8,6 +7,7 @@ import WordExtractor from "word-extractor"
 import { ToMain } from "../../types/IPC/ToMain"
 import { sendToMain } from "../IPC/main"
 import { pptToShow } from "../output/ppt/pptToShow"
+import { decodePresentation, readProPlaylist, readProPresentation } from "./propresenter/proImport"
 import { asyncPool, doesPathExist, getDataFolderPath, getExtension, readFileAsync, readFileBufferAsync, toUnix } from "../utils/files"
 import { detectFileType } from "./bibleDetecter"
 import { filePathHashCode } from "./thumbnails"
@@ -158,7 +158,8 @@ async function readFile(filePath: string, encoding: BufferEncoding = "utf8", id?
     const extension: string = getExtension(filePath)
 
     try {
-        if (id === "propresenter" && extension === "pro") content = await decodeProto(filePath)
+        if (id === "propresenter" && extension === "pro") content = JSON.stringify(await readProPresentation(filePath))
+        else if (id === "propresenter" && extension === "proplaylist") content = JSON.stringify(await readProPlaylist(filePath, undefined, getDataFolderPath("imports", "ProPresenter")))
         else content = await readFileAsync(filePath, encoding)
     } catch (err) {
         console.error("Error reading file:", (err as Error).stack)
@@ -334,19 +335,8 @@ async function extractZipDataAndMedia(filePath: string, importFolder: string) {
 // https://github.com/greyshirtguy/ProPresenter7-Proto
 // https://www.npmjs.com/package/protobufjs
 
-async function decodeProto(filePath: string, fileContent: Buffer | null = null) {
-    const dir = join(__dirname, "..", "..", "..", "public", "proto", "presentation.proto")
-    const root = await protobufjs.load(dir)
-
-    const Presentation = root.lookupType("Presentation")
-
-    const buffer = fileContent || (await readFileBufferAsync(filePath))
-    const message = Presentation.decode(buffer)
-
-    return JSON.stringify(message)
-}
-
 async function checkSpecial(file: FileData) {
-    if (file.extension === "pro" && Buffer.isBuffer(file.content)) return await decodeProto("", file.content)
+    // .pro inside a .proBundle: media is in the bundle, so only decode here
+    if (file.extension === "pro" && Buffer.isBuffer(file.content)) return JSON.stringify(await decodePresentation(file.content))
     return
 }

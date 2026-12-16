@@ -2,31 +2,34 @@ import { describe, expect, it, vi } from "vitest"
 
 // the converter's UI dependencies are not needed for the slide conversion itself
 vi.mock("../utils/language", () => ({ translateText: (t: string) => t }))
+vi.mock("../components/helpers/history", () => ({ history: () => {} }))
+vi.mock("../utils/common", () => ({ newToast: () => {} }))
 vi.mock("./../stores", () => ({ activePopup: {}, alertMessage: {}, groups: {}, shows: {} }))
 vi.mock("./../classes/Show", () => ({ ShowObj: class {} }))
 vi.mock("./importHelpers", () => ({ createCategory: () => "", setTempShows: () => {} }))
-vi.mock("../components/helpers/media", () => ({ getExtension: (p: string) => p.split(".").pop(), getFileName: (p: string) => p, getMediaType: () => "video" }))
+vi.mock("../components/helpers/media", () => ({ getExtension: (p: string) => p.split(".").pop(), getFileName: (p: string) => p, getMediaType: (ext: string) => (["jpg", "png"].includes(ext) ? "image" : "video") }))
 vi.mock("./xml", () => ({ xml2json: () => ({}) }))
 vi.mock("../components/edit/scripts/itemHelpers", () => ({ DEFAULT_ITEM_STYLE: "" }))
 vi.mock("../components/helpers/show", () => ({ checkName: (n: string) => n, getGlobalGroup: () => "", initializeMetadata: () => ({}), newSlide: () => ({}) }))
 
-const { convertProToSlides, proURLToPath } = await import("./propresenter")
+const { convertPlaylistToProjects, convertProToSlides, proURLToPath } = await import("./propresenter")
 
 const uuid = (string: string) => ({ string })
 const cue = (id: string) => ({ uuid: uuid(id), actions: [{ slide: { presentation: { baseSlide: { elements: [] } } } }] })
-const group = (id: string, name: string, cues: string[]) => ({ group: { uuid: uuid(id), name }, cueIdentifiers: cues.map(uuid) })
+const group = (id: string, name: string, cues: string[], color: any = undefined) => ({ group: { uuid: uuid(id), name, color }, cueIdentifiers: cues.map(uuid) })
 
 describe("ProPresenter 7 import", () => {
     it("keeps the document's group order and groups that no arrangement uses", () => {
         const song = {
             cues: ["a", "b", "c", "d"].map(cue),
-            cueGroups: [group("g1", "Verse 1", ["a"]), group("g2", "Pre-Chorus", ["b"]), group("g3", "Chorus", ["c", "d"])],
+            cueGroups: [group("g1", "Verse 1", ["a"], { red: 0.788, green: 0.267, blue: 0.227, alpha: 1 }), group("g2", "Pre-Chorus", ["b"]), group("g3", "Chorus", ["c", "d"])],
             arrangements: [{ name: "Main", groupIdentifiers: [uuid("g1"), uuid("g3"), uuid("g1")] }]
         }
         const { slides, layouts } = convertProToSlides(song)
         const groups = Object.values(slides).filter((s) => s.group !== null)
         expect(groups.map((s) => s.group)).toEqual(["Verse 1", "Pre-Chorus", "Chorus"])
         expect(groups[2].children).toHaveLength(1)
+        expect(groups[0].color).toBe("#c9443a")
         expect(layouts[0].slides.map((s: any) => slides[s.id].group)).toEqual(["Verse 1", "Chorus", "Verse 1"])
     })
 
@@ -60,5 +63,49 @@ describe("ProPresenter 7 import", () => {
         const childData = parentA.children![childId]
         expect(showMedia![childData.background].path).toBe("/m/loop.mp4")
         expect(showMedia![childData.audio[0]].path).toBe("/m/click.mp3")
+    })
+
+    it("turns a playlist into a project with sections, songs in their arrangement and media", () => {
+        const item = (uuid: string, name: string, data: any) => ({ uuid: { string: uuid }, name, ...data })
+        const data = {
+            playlist: {
+                rootNode: {
+                    name: "PLAYLIST",
+                    type: "TYPE_ROOT",
+                    playlists: {
+                        playlists: [
+                            {
+                                name: "Zimnica",
+                                type: "TYPE_GROUP",
+                                playlists: {
+                                    playlists: [
+                                        {
+                                            name: "Friday",
+                                            items: {
+                                                items: [
+                                                    item("h", "Worship", { header: { color: { red: 1, green: 0.5, blue: 0, alpha: 1 } } }),
+                                                    item("a", "Song A", { presentation: { arrangement: { string: "arr-short" } } }),
+                                                    item("b", "Song A again", { presentation: {} }),
+                                                    item("v", "Countdown", { cue: { actions: [{ media: { element: { url: { absoluteString: "file:///m/Count%20down.mp4" } }, video: {} } }] } }),
+                                                    item("x", "Hidden", { isHidden: true, header: {} }),
+                                                    item("p", "Placeholder", { placeholder: {} })
+                                                ]
+                                            }
+                                        }
+                                    ]
+                                }
+                            }
+                        ]
+                    }
+                }
+            },
+            presentations: { a: { name: "Song A", content: { uuid: { string: "song-a" } } }, b: { name: "Song A", content: { uuid: { string: "song-a" } } } },
+            missing: []
+        }
+        const getShow = vi.fn(() => ({ id: "show-a", arrangementLayouts: { "arr-short": "layout-short" } }))
+        const projects = convertPlaylistToProjects(data, "file", getShow)
+        expect(projects).toHaveLength(1)
+        expect(projects[0].name).toBe("Zimnica / Friday")
+        expect(projects[0].shows).toEqual([{ id: expect.any(String), type: "section", name: "Worship", color: "#ff8000" }, { id: "show-a", layout: "layout-short" }, { id: "show-a" }, { id: "/m/Count down.mp4", name: "Countdown", type: "video" }])
     })
 })
