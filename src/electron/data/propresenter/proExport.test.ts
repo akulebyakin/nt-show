@@ -60,6 +60,11 @@ describe("ProPresenter 7 export", () => {
         expect(showToPresentation(show, "show1").uuid).toEqual(p.uuid)
     })
 
+    it("keeps the show's own group order, not the arrangement order", () => {
+        const reordered = { ...show, layouts: { layout1: { name: "", notes: "", slides: [{ id: "c" }, { id: "v1" }] } } } as any
+        expect(showToPresentation(reordered, "show1").cueGroups.map((g) => g.group.name)).toEqual(["Куплет 1", "Chorus"])
+    })
+
     it("round-trips through the binary .pro format", async () => {
         const buffer = await encodeShowToPro(show, "show1", PROTO)
         expect(buffer.length).toBeGreaterThan(500)

@@ -343,10 +343,9 @@ export function showToPresentation(show: Show, showId = show.id || "") {
 
     // every parent slide is one group, with the parent + children as its slides (cues)
     const parentIds = Object.keys(show.slides || {}).filter((id) => show.slides[id].group !== null)
-    // keep layout order first so the library list matches the song order
-    const ordered: string[] = []
-    layouts.forEach(([, layout]) => layout.slides?.forEach(({ id }) => !ordered.includes(id) && parentIds.includes(id) && ordered.push(id)))
-    parentIds.forEach((id) => !ordered.includes(id) && ordered.push(id))
+    // groups keep the show's own slide order (the order they were imported or created in),
+    // the song order itself lives in the arrangements
+    const ordered = parentIds
 
     ordered.forEach((parentId) => {
         const parent = show.slides[parentId]

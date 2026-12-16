@@ -190,9 +190,13 @@ function summarize(doc) {
     const files = inputs.flatMap((p) => collect(path.resolve(p)))
     if (outDir) fs.mkdirSync(outDir, { recursive: true })
     const report = []
+    const usedNames = new Set()
 
     for (const file of files) {
-        const name = path.basename(file)
+        // two inputs can share a file name (e.g. the same song in two folders): never overwrite
+        let name = path.basename(file)
+        for (let i = 2; usedNames.has(name); i++) name = path.basename(file, ".pro") + ` (${i}).pro`
+        usedNames.add(name)
         const entry = { file: name, ok: false, problems: [] }
         try {
             const original = await decodePro(fs.readFileSync(file), PROTO)
