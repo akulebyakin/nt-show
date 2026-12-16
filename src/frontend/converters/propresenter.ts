@@ -12,6 +12,7 @@ import { history } from "../components/helpers/history"
 import { newToast } from "../utils/common"
 import { createCategory, setTempShows } from "./importHelpers"
 import { xml2json } from "./xml"
+import { rtfToText } from "../../electron/data/propresenter/rtfText"
 
 type ImportFile = { content: any; name: string; extension: string }
 type ConvertedShow = { slides: Record<string, Slide>; layouts: any[]; media?: Record<string, any> }
@@ -1147,9 +1148,10 @@ function getItem(item: any) {
     }
 }
 
+// Pro7 text: a real RTF reader (keeps "?" after \\uN with \\uc0, empty lines and spaces, skips the header tables)
 function decodeRTF(text: string): string {
     if (!text) return ""
-    return RTFToText(decodeBase64(text))
+    return rtfToText(decodeBase64Chars(text))
 }
 
 // ProPresenter colors are 0-1 floats (a missing channel is 0)

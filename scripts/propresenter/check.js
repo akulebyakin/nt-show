@@ -31,72 +31,8 @@ function collect(p, list = []) {
     return list
 }
 
-// remove a "{\\keyword ...}" group including nested groups
-function stripGroups(s, keywords) {
-    for (const keyword of keywords) {
-        let index
-        while ((index = s.search(new RegExp("\\{\\\\(\\*\\\\)?" + keyword + "\\b"))) >= 0) {
-            let depth = 0
-            let end = index
-            for (; end < s.length; end++) {
-                if (s[end] === "\\") {
-                    end++
-                    continue
-                }
-                if (s[end] === "{") depth++
-                else if (s[end] === "}" && --depth === 0) break
-            }
-            s = s.slice(0, index) + s.slice(end + 1)
-        }
-    }
-    return s
-}
-
-function rtfToText(rtf) {
-    if (!rtf) return ""
-    const codepage = (rtf.match(/\\ansicpg(\d+)/) || [])[1] || "1252"
-    let decoder
-    try {
-        decoder = new TextDecoder("windows-" + codepage)
-    } catch {
-        decoder = new TextDecoder("windows-1252")
-    }
-
-    let s = stripGroups(rtf, ["fonttbl", "colortbl", "expandedcolortbl", "stylesheet", "info", "listtable", "listoverridetable"])
-    s = s.replace(/\\\\/g, "\u0001").replace(/\\\{/g, "\u0002").replace(/\\\}/g, "\u0003")
-    // \ucN: how many fallback characters follow each \uN (default 1), they must be skipped like a real RTF reader does
-    const uc = Number((s.match(/\\uc(\d)/) || [])[1] ?? 1)
-    const fallback = uc ? `(?:\\\\'[0-9a-f]{2}|[^\\\\{}]){0,${uc}}` : ""
-    s = s.replace(/\\uc\d ?/g, "")
-    s = s.replace(new RegExp(`\\\\u(-?\\d+) ?${fallback}`, "gi"), (_m, n) => {
-        const code = Number(n) < 0 ? Number(n) + 0x10000 : Number(n)
-        return code === 8232 ? "\n" : String.fromCharCode(code)
-    })
-    s = s.replace(/\\tab\b ?/g, "\t")
-    s = s.replace(/(?:\\'[0-9a-f]{2})+/gi, (m) =>
-        decoder.decode(
-            Uint8Array.from(
-                m
-                    .split("\\'")
-                    .filter(Boolean)
-                    .map((h) => parseInt(h, 16))
-            )
-        )
-    )
-    s = s.replace(/\\par[d]?\b ?|\\\n|\\line ?/g, (m) => (m.startsWith("\\pard") ? "" : "\n"))
-    s = s.replace(/\{\\\*\\[^{}]*\}/g, "")
-    s = s.replace(/\\[a-zA-Z]+-?\d* ?/g, "")
-    s = s
-        .replace(/[{}]/g, "")
-        .replace(/\u0001/g, "\\")
-        .replace(/\u0002/g, "{")
-        .replace(/\u0003/g, "}")
-    return s
-        .split("\n")
-        .map((l) => l.trim())
-        .filter(Boolean)
-        .join("\n")
-}
+// the app's own RTF reader (src/electron/data/propresenter/rtfText.ts), so the check sees what the import sees
+const { rtfToText } = require(path.join(build, "rtfText.js"))
 
 function colorToCSS(c) {
     if (!c) return null
@@ -106,7 +42,7 @@ function colorToCSS(c) {
 
 function rtfOf(element) {
     const data = element?.text?.rtfData
-    return data ? Buffer.from(data, "base64").toString("utf8") : ""
+    return data ? Buffer.from(data, "base64").toString("latin1") : ""
 }
 
 // ProPresenter document -> NT Show (FreeShow) show object
@@ -286,8 +222,9 @@ function summarize(doc) {
             const kindsB = JSON.stringify(Object.entries(b.mediaKinds).sort())
             if (kindsA !== kindsB) entry.problems.push(`media ${kindsA} -> ${kindsB}`)
             if ((a.elementKinds.media || 0) !== (b.elementKinds.media || 0)) entry.problems.push(`slide images ${a.elementKinds.media || 0} -> ${b.elementKinds.media || 0}`)
-            const textA = a.texts.join("\n").replace(/\s+/g, " ").trim()
-            const textB = b.texts.join("\n").replace(/\s+/g, " ").trim()
+            // exact: spaces, tabs and empty lines count too
+            const textA = a.texts.join("\n\u0000")
+            const textB = b.texts.join("\n\u0000")
             if (textA !== textB) entry.problems.push("text differs")
 
             Object.assign(entry, {
