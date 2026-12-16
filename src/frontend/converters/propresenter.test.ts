@@ -71,6 +71,25 @@ describe("ProPresenter 7 import", () => {
         expect(parentA.audio).toBeUndefined()
     })
 
+    it("keeps media of a group that no arrangement uses in an extra layout", () => {
+        const withMedia = (id: string, url: string) => ({ ...cue(id), actions: [...cue(id).actions, { isEnabled: true, media: { audio: {}, element: { url: { absoluteString: url }, video: {} } } }] })
+        const song = {
+            cues: [cue("a"), withMedia("b", "file:///m/intro.mp4")],
+            cueGroups: [group("g1", "Verse", ["a"]), group("g2", "Intro video", ["b"])],
+            arrangements: [{ name: "Main", groupIdentifiers: [uuid("g1")] }]
+        }
+        const { slides, layouts, media } = convertProToSlides(song)
+        expect(layouts).toHaveLength(2)
+        expect(layouts[0].allGroups).toBeUndefined()
+        expect(layouts[1].allGroups).toBe(true)
+        expect(layouts[1].slides.map((s: any) => slides[s.id].group)).toEqual(["Verse", "Intro video"])
+        expect(media![layouts[1].slides[1].background!].path).toBe("/m/intro.mp4")
+
+        // without media no extra layout is added
+        const plain = convertProToSlides({ ...song, cues: [cue("a"), cue("b")] })
+        expect(plain.layouts).toHaveLength(1)
+    })
+
     it("turns a playlist into a project with sections, songs in their arrangement and media", () => {
         const item = (uuid: string, name: string, data: any) => ({ uuid: { string: uuid }, name, ...data })
         const data = {

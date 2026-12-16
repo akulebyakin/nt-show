@@ -64,8 +64,15 @@ function rtfToText(rtf) {
 
     let s = stripGroups(rtf, ["fonttbl", "colortbl", "expandedcolortbl", "stylesheet", "info", "listtable", "listoverridetable"])
     s = s.replace(/\\\\/g, "\u0001").replace(/\\\{/g, "\u0002").replace(/\\\}/g, "\u0003")
-    s = s.replace(/\\u8232 ?\??/g, "\n")
-    s = s.replace(/\\u(-?\d+) ?\??/g, (_m, n) => String.fromCharCode(Number(n) < 0 ? Number(n) + 0x10000 : Number(n)))
+    // \ucN: how many fallback characters follow each \uN (default 1), they must be skipped like a real RTF reader does
+    const uc = Number((s.match(/\\uc(\d)/) || [])[1] ?? 1)
+    const fallback = uc ? `(?:\\\\'[0-9a-f]{2}|[^\\\\{}]){0,${uc}}` : ""
+    s = s.replace(/\\uc\d ?/g, "")
+    s = s.replace(new RegExp(`\\\\u(-?\\d+) ?${fallback}`, "gi"), (_m, n) => {
+        const code = Number(n) < 0 ? Number(n) + 0x10000 : Number(n)
+        return code === 8232 ? "\n" : String.fromCharCode(code)
+    })
+    s = s.replace(/\\tab\b ?/g, "\t")
     s = s.replace(/(?:\\'[0-9a-f]{2})+/gi, (m) =>
         decoder.decode(
             Uint8Array.from(
@@ -172,10 +179,17 @@ function proToShow(doc) {
     })
 
     const layouts = {}
-    const arrangements = doc.arrangements?.length ? doc.arrangements : [{ name: "", groupIdentifiers: (doc.cueGroups || []).map((g) => g.group?.uuid) }]
+    const allGroupIds = (doc.cueGroups || []).map((g) => g.group?.uuid)
+    const arrangements = doc.arrangements?.length ? [...doc.arrangements] : [{ name: "", groupIdentifiers: allGroupIds }]
+    // like the app: groups that no arrangement uses but that carry media go into an extra "all groups" layout
+    const used = new Set(arrangements.flatMap((a) => (a.groupIdentifiers || []).map((u) => u?.string)))
+    const hasMedia = (d) => !!(d && (d.background || d.audio?.length || (d.children && Object.keys(d.children).length)))
+    const unusedWithData = allGroupIds.some((u) => !used.has(u?.string) && hasMedia(groupLayoutData[groupParent[u?.string]]))
+    if (unusedWithData) arrangements.push({ name: "All groups", allGroups: true, groupIdentifiers: allGroupIds })
     arrangements.forEach((arr, i) => {
         layouts["l" + i] = {
             name: arr.name || "",
+            ...(arr.allGroups ? { allGroups: true } : {}),
             notes: "",
             slides: (arr.groupIdentifiers || [])
                 .map((u) => groupParent[u?.string])
@@ -218,8 +232,13 @@ function summarize(doc) {
             }
             a.slide?.presentation?.baseSlide?.elements?.forEach((e) => {
                 const el = e.element || {}
-                const kind = el.text?.rtfData ? "text" : el.fill?.media ? "media" : el.fill ? "shape" : "other"
-                elementKinds[kind] = (elementKinds[kind] || 0) + 1
+                // an element can hold both a slide image (fill) and text: count each
+                const kinds = []
+                if (el.text?.rtfData) kinds.push("text")
+                if (el.fill?.media && el.fill.enable !== false) kinds.push("media")
+                else if (el.fill && !el.text?.rtfData) kinds.push("shape")
+                if (!kinds.length) kinds.push("other")
+                kinds.forEach((kind) => (elementKinds[kind] = (elementKinds[kind] || 0) + 1))
                 if (el.text?.attributes?.font?.name) fonts.add(el.text.attributes.font.name)
                 if (el.text?.rtfData) texts.push(rtfToText(rtfOf(el)))
             })

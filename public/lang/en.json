@@ -103,6 +103,7 @@
         "restore_data": "Restore previous data"
     },
     "example": {
+        "all_groups": "All groups",
         "welcome": "Welcome",
         "meetings": "Meetings",
         "example": "Example",

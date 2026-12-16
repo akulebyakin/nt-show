@@ -187,25 +187,55 @@ export async function readProPresentation(filePath: string, buffer?: Buffer, pro
 // ----- .proPlaylist -----
 
 // a .proPlaylist is a plain zip: "data" (the playlist) and, when exported with them, the .pro files
+function getExistingOriginal(name: string, size: number): string {
+    if (!path.isAbsolute(name) && !/^[a-zA-Z]:[\\/]/.test(name)) return ""
+    for (const candidate of [name, name.normalize("NFD")]) {
+        try {
+            const stat = fs.statSync(candidate)
+            if (stat.isFile() && stat.size === size) return candidate
+        } catch {
+            // not on this computer
+        }
+    }
+    return ""
+}
+
 function readZipEntries(filePath: string, mediaFolder = ""): Promise<{ name: string; content: Buffer; savedTo?: string }[]> {
     return new Promise((resolve, reject) => {
-        yauzl.open(filePath, { lazyEntries: true, decodeStrings: true }, (err, zipfile) => {
+        // ProPresenter stores included media under their full absolute path (which yauzl refuses when it
+        // decodes names) and without the UTF-8 flag: read the raw names and decode them as UTF-8 ourselves
+        yauzl.open(filePath, { lazyEntries: true, decodeStrings: false }, (err, zipfile) => {
             if (err || !zipfile) return reject(err)
             const entries: { name: string; content: Buffer; savedTo?: string }[] = []
+            const usedTargets = new Set<string>()
             zipfile.on("entry", (entry: yauzl.Entry) => {
-                const name = entry.fileName
+                const raw = entry.fileName as unknown as Buffer | string
+                const name = (Buffer.isBuffer(raw) ? raw.toString("utf8") : raw).normalize("NFC")
                 if (/\/$/.test(name)) return zipfile.readEntry()
                 const isDocument = name === "data" || name.toLowerCase().endsWith(".pro")
 
                 // media inside the playlist (exported with "include media"): unpack next to other imports
                 if (!isDocument) {
                     if (!mediaFolder) return zipfile.readEntry()
+                    // the original file is still on this computer: use it, no need to unpack a copy
+                    const original = getExistingOriginal(name, entry.uncompressedSize)
+                    if (original) {
+                        entries.push({ name, content: Buffer.alloc(0), savedTo: original })
+                        return zipfile.readEntry()
+                    }
                     const safe = name
                         .replace(/\\/g, "/")
                         .split("/")
                         .filter((part) => part && part !== "." && part !== "..")
                     if (!safe.length) return zipfile.readEntry()
-                    const target = path.join(mediaFolder, ...safe)
+                    // an absolute path (ProPresenter's own export) is flattened to the file name
+                    const isAbsoluteName = /^([\\/]|[a-zA-Z]:)/.test(name)
+                    let target = isAbsoluteName ? path.join(mediaFolder, safe[safe.length - 1]) : path.join(mediaFolder, ...safe)
+                    if (isAbsoluteName) {
+                        const ext = path.extname(target)
+                        for (let i = 2; usedTargets.has(target.toLowerCase()); i++) target = path.join(mediaFolder, `${path.basename(safe[safe.length - 1], ext)} (${i})${ext}`)
+                    }
+                    usedTargets.add(target.toLowerCase())
                     if (!target.startsWith(mediaFolder)) return zipfile.readEntry()
                     return zipfile.openReadStream(entry, (streamErr, stream) => {
                         if (streamErr || !stream) return zipfile.readEntry()
