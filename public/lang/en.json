@@ -1857,5 +1857,27 @@
         "confidence_highest": "If confident",
         "confidence_high": "If high confidence",
         "confidence_medium": "If medium confidence"
+    },
+    "nt_cloud": {
+        "title": "NT Cloud",
+        "info": "Real-time sync of songs, projects and folders between all computers of your church",
+        "enable": "Real-time sync",
+        "join_code": "Invite code",
+        "join": "Connect",
+        "join_failed": "Could not connect",
+        "leave": "Disconnect from NT Cloud",
+        "server": "Server",
+        "online": "Online",
+        "service_mode": "Service mode",
+        "service_mode_tip": "Changes to the slide that is live are shown on the next slide",
+        "invite_editor": "Invite editor",
+        "invite_viewer": "Invite viewer (read only)",
+        "invite_created": "Invite code (copied, valid 14 days)",
+        "state_off": "Off",
+        "state_connecting": "Connecting…",
+        "state_syncing": "Syncing…",
+        "state_online": "Synced",
+        "state_offline": "Offline, changes will be sent later",
+        "state_error": "Error"
     }
 }

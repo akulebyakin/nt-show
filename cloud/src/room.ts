@@ -1,0 +1,426 @@
+// ChurchRoom: one Durable Object per church.
+// Holds every synced document (songs/shows, projects, folders) in its own SQLite storage,
+// keeps the WebSocket of every connected device and sends each change to all of them at once.
+// Changed documents are copied to R2 a minute later as a backup.
+
+import { DurableObject } from "cloudflare:workers"
+import { applyOps, diffDoc, docHash, isDocKind, normalizeDoc, pathId, type ClientMessage, type DocKind, type DocMeta, type Op, type PresenceUser, type ServerMessage } from "../../src/frontend/utils/ntCloud/ops"
+import type { Env } from "./index"
+
+export interface MemberInfo {
+    churchId: string
+    churchName: string
+    memberId: string
+    memberName: string
+    role: "owner" | "editor" | "viewer"
+}
+
+interface Attachment extends PresenceUser {
+    churchId: string
+}
+
+type DocRow = {
+    key: string
+    kind: DocKind
+    id: string
+    version: number
+    hash: string
+    name: string | null
+    deleted: number
+    json: string
+    key_versions: string
+    updated_at: number
+    updated_by: string | null
+    updated_by_name: string | null
+    history_at: number
+    backed_up: number
+} & Record<string, SqlStorageValue>
+
+type KeyVersions = Record<string, [number, string]>
+
+export type ChangeRequest = { mode: "patch"; ops: Op[]; base: number } | { mode: "put"; doc: Record<string, unknown>; base: number } | { mode: "delete" }
+
+export interface ChangeResult {
+    ok: boolean
+    status?: number
+    error?: string
+    version?: number
+    hash?: string
+    conflicts?: string[]
+    changed?: boolean
+}
+
+// a WebSocket message is limited to 1 MiB, bigger changes are fetched over HTTP
+const MAX_WS_MESSAGE = 900 * 1024
+// one SQLite value is limited to 2 MB
+const MAX_DOC_SIZE = 1900 * 1024
+const BACKUP_DELAY = 60 * 1000
+const HISTORY_INTERVAL = 60 * 60 * 1000
+
+export class ChurchRoom extends DurableObject<Env> {
+    sql: SqlStorage
+
+    constructor(ctx: DurableObjectState, env: Env) {
+        super(ctx, env)
+        this.sql = ctx.storage.sql
+        this.sql.exec(`CREATE TABLE IF NOT EXISTS docs (
+            key TEXT PRIMARY KEY,
+            kind TEXT NOT NULL,
+            id TEXT NOT NULL,
+            version INTEGER NOT NULL,
+            hash TEXT NOT NULL,
+            name TEXT,
+            deleted INTEGER NOT NULL DEFAULT 0,
+            json TEXT NOT NULL,
+            key_versions TEXT NOT NULL DEFAULT '{}',
+            updated_at INTEGER NOT NULL,
+            updated_by TEXT,
+            updated_by_name TEXT,
+            history_at INTEGER NOT NULL DEFAULT 0,
+            backed_up INTEGER NOT NULL DEFAULT 0
+        )`)
+        this.sql.exec(`CREATE TABLE IF NOT EXISTS meta (k TEXT PRIMARY KEY, v TEXT)`)
+        // answer keep-alive pings without waking the object
+        ctx.setWebSocketAutoResponse(new WebSocketRequestResponsePair('{"type":"ping"}', '{"type":"pong"}'))
+    }
+
+    // HTTP (called by the Worker after it checked the token)
+
+    async fetch(request: Request): Promise<Response> {
+        const member = readMember(request)
+        if (!member) return json({ error: "Missing member" }, 400)
+        this.rememberChurch(member)
+
+        const url = new URL(request.url)
+        const path = url.pathname
+
+        if (path === "/ws") return this.openSocket(request, member)
+        if (path === "/index" && request.method === "GET") return json({ docs: this.index(), users: this.presence() })
+
+        const match = path.match(/^\/docs\/([a-z]+)\/([^/]+)$/)
+        if (match) {
+            const kind = match[1]
+            const id = decodeURIComponent(match[2])
+            if (!isDocKind(kind)) return json({ error: "Unknown document kind" }, 400)
+
+            if (request.method === "GET") {
+                const row = this.getRow(kind, id)
+                if (!row) return json({ error: "Not found" }, 404)
+                return json({ ...this.meta(row), doc: JSON.parse(row.json) })
+            }
+
+            if (member.role === "viewer") return json({ error: "Read only access" }, 403)
+
+            let change: ChangeRequest
+            if (request.method === "DELETE") change = { mode: "delete" }
+            else {
+                const body = (await request.json().catch(() => null)) as any
+                if (!body) return json({ error: "Invalid JSON" }, 400)
+                if (request.method === "PUT") change = { mode: "put", doc: body.doc, base: Number(body.base) || 0 }
+                else if (request.method === "PATCH") change = { mode: "patch", ops: body.ops, base: Number(body.base) || 0 }
+                else return json({ error: "Method not allowed" }, 405)
+            }
+
+            const result = this.change(kind, id, change, member, null)
+            return json(result, result.ok ? 200 : result.status || 400)
+        }
+
+        return json({ error: "Not found" }, 404)
+    }
+
+    // WEBSOCKETS
+
+    openSocket(request: Request, member: MemberInfo) {
+        if (request.headers.get("Upgrade") !== "websocket") return json({ error: "Expected WebSocket" }, 426)
+
+        const pair = new WebSocketPair()
+        const [client, server] = Object.values(pair)
+
+        const url = new URL(request.url)
+        const attachment: Attachment = {
+            churchId: member.churchId,
+            sessionId: crypto.randomUUID(),
+            memberId: member.memberId,
+            name: member.memberName,
+            role: member.role,
+            deviceName: (url.searchParams.get("device") || "").slice(0, 80) || undefined
+        }
+
+        this.ctx.acceptWebSocket(server, [member.memberId])
+        server.serializeAttachment(attachment)
+
+        send(server, { type: "hello", sessionId: attachment.sessionId, memberId: member.memberId, role: member.role, churchName: member.churchName, users: this.presence() })
+        this.broadcastPresence()
+
+        return new Response(null, { status: 101, webSocket: client })
+    }
+
+    async webSocketMessage(ws: WebSocket, raw: string | ArrayBuffer) {
+        const session = ws.deserializeAttachment() as Attachment
+        if (typeof raw !== "string") return
+
+        let msg: ClientMessage
+        try {
+            msg = JSON.parse(raw)
+        } catch {
+            return send(ws, { type: "error", message: "Invalid JSON" })
+        }
+
+        if (msg.type === "ping") return send(ws, { type: "pong" })
+
+        if (msg.type === "presence") {
+            const updated: Attachment = {
+                ...session,
+                deviceName: str(msg.deviceName, 80) ?? session.deviceName,
+                color: str(msg.color, 20) ?? session.color,
+                activeShow: str(msg.activeShow, 120),
+                activePage: str(msg.activePage, 40),
+                live: !!msg.live
+            }
+            ws.serializeAttachment(updated)
+            this.broadcastPresence()
+            return
+        }
+
+        if (msg.type === "patch" || msg.type === "put" || msg.type === "delete") {
+            const reqId = msg.reqId
+            if (!isDocKind(msg.kind) || typeof msg.id !== "string" || !msg.id) return send(ws, { type: "error", reqId, message: "Invalid document" })
+            if (session.role === "viewer") return send(ws, { type: "error", reqId, message: "Read only access", code: "forbidden" })
+
+            const member: MemberInfo = { churchId: session.churchId, churchName: "", memberId: session.memberId, memberName: session.name, role: session.role as MemberInfo["role"] }
+            const change: ChangeRequest = msg.type === "patch" ? { mode: "patch", ops: msg.ops, base: Number(msg.base) || 0 } : msg.type === "put" ? { mode: "put", doc: msg.doc, base: Number(msg.base) || 0 } : { mode: "delete" }
+
+            const result = this.change(msg.kind, msg.id, change, member, session.sessionId)
+            if (!result.ok) return send(ws, { type: "error", reqId, message: result.error || "Error" })
+            return send(ws, { type: "ack", reqId, kind: msg.kind, id: msg.id, version: result.version!, hash: result.hash!, conflicts: result.conflicts?.length ? result.conflicts : undefined })
+        }
+
+        send(ws, { type: "error", message: "Unknown message" })
+    }
+
+    async webSocketClose(ws: WebSocket, code: number) {
+        try {
+            ws.close(code === 1005 ? 1000 : code, "closing")
+        } catch {
+            // already closed
+        }
+        this.broadcastPresence(ws)
+    }
+
+    async webSocketError(ws: WebSocket) {
+        this.broadcastPresence(ws)
+    }
+
+    presence(exclude?: WebSocket): PresenceUser[] {
+        return this.ctx
+            .getWebSockets()
+            .filter((ws) => ws !== exclude && ws.readyState === WebSocket.OPEN)
+            .map((ws) => {
+                const { churchId: _churchId, ...user } = (ws.deserializeAttachment() || {}) as Attachment
+                return user
+            })
+            .filter((user) => user.sessionId)
+    }
+
+    broadcastPresence(exclude?: WebSocket) {
+        this.broadcast({ type: "presence", users: this.presence(exclude) }, null, exclude)
+    }
+
+    broadcast(message: ServerMessage, skipSessionId: string | null, exclude?: WebSocket) {
+        const text = JSON.stringify(message)
+        this.ctx.getWebSockets().forEach((ws) => {
+            if (ws === exclude) return
+            if (skipSessionId && (ws.deserializeAttachment() as Attachment | null)?.sessionId === skipSessionId) return
+            try {
+                ws.send(text)
+            } catch {
+                // closed socket, removed on close event
+            }
+        })
+    }
+
+    // DOCUMENTS
+
+    index(): DocMeta[] {
+        return this.sql
+            .exec<DocRow>("SELECT key, kind, id, version, hash, name, deleted, updated_at, updated_by_name FROM docs")
+            .toArray()
+            .map((row) => this.meta(row))
+    }
+
+    meta(row: Pick<DocRow, "kind" | "id" | "version" | "hash" | "name" | "deleted" | "updated_at" | "updated_by_name">): DocMeta {
+        const meta: DocMeta = { kind: row.kind, id: row.id, version: row.version, hash: row.hash, updatedAt: row.updated_at }
+        if (row.name) meta.name = row.name
+        if (row.deleted) meta.deleted = true
+        if (row.updated_by_name) meta.updatedBy = row.updated_by_name
+        return meta
+    }
+
+    getRow(kind: DocKind, id: string): DocRow | null {
+        const rows = this.sql.exec<DocRow>("SELECT * FROM docs WHERE key = ?", kind + ":" + id).toArray()
+        return rows[0] || null
+    }
+
+    change(kind: DocKind, id: string, change: ChangeRequest, member: MemberInfo, sessionId: string | null): ChangeResult {
+        if (id.length > 200) return { ok: false, error: "Invalid id" }
+
+        const row = this.getRow(kind, id)
+        const current: Record<string, any> = row ? JSON.parse(row.json) : {}
+        const keyVersions: KeyVersions = row ? JSON.parse(row.key_versions || "{}") : {}
+        const version = row?.version || 0
+        const newVersion = version + 1
+        const now = Date.now()
+
+        if (change.mode === "delete") {
+            if (!row || row.deleted) return { ok: true, version, hash: row?.hash || "", changed: false }
+            this.sql.exec("UPDATE docs SET deleted = 1, version = ?, updated_at = ?, updated_by = ?, updated_by_name = ?, backed_up = 0 WHERE key = ?", newVersion, now, member.memberId, member.memberName, row.key)
+            this.broadcast({ type: "deleted", kind, id, version: newVersion, by: member.memberId, byName: member.memberName }, sessionId)
+            this.scheduleBackup()
+            return { ok: true, version: newVersion, hash: row.hash, changed: true }
+        }
+
+        let ops: Op[]
+        const conflicts: string[] = []
+        const changedSince = (p: string[], base: number) => {
+            const id = pathId(p)
+            const own = keyVersions[id]
+            if (own && own[0] > base && own[1] !== member.memberId) return true
+            if (p.length === 2) {
+                const parent = keyVersions[p[0]]
+                if (parent && parent[0] > base && parent[1] !== member.memberId) return true
+            } else {
+                return Object.entries(keyVersions).some(([key, [v, by]]) => key.startsWith(p[0] + "/") && v > base && by !== member.memberId)
+            }
+            return false
+        }
+
+        if (change.mode === "put") {
+            if (!change.doc || typeof change.doc !== "object" || Array.isArray(change.doc)) return { ok: false, error: "Invalid document" }
+            ops = diffDoc(kind, current, change.doc)
+            if (row && !row.deleted && change.base < version) {
+                // an offline copy: keep what others changed after this device last synced
+                ops = ops.filter((op) => {
+                    if (!changedSince(op.p, change.base)) return true
+                    conflicts.push(pathId(op.p))
+                    return false
+                })
+            }
+        } else {
+            if (!Array.isArray(change.ops)) return { ok: false, error: "Invalid ops" }
+            ops = change.ops.filter((op) => Array.isArray(op?.p) && op.p.length >= 1 && op.p.length <= 2 && op.p.every((k) => typeof k === "string" && k.length > 0))
+            // the last change wins, but tell the sender that it overwrote someone else's change
+            if (row && change.base < version) ops.forEach((op) => changedSince(op.p, change.base) && conflicts.push(pathId(op.p)))
+        }
+
+        if (!ops.length && row && !row.deleted) return { ok: true, version, hash: row.hash, conflicts, changed: false }
+
+        const next = normalizeDoc(kind, applyOps(current, ops))
+        const text = JSON.stringify(next)
+        if (text.length > MAX_DOC_SIZE) return { ok: false, status: 413, error: "Document is too large" }
+
+        const hash = docHash(kind, next)
+        ops.forEach((op) => {
+            const key = pathId(op.p)
+            keyVersions[key] = [newVersion, member.memberId]
+            // a whole map replaced: the entries inside now have this version too
+            if (op.p.length === 1) Object.keys(keyVersions).forEach((k) => k.startsWith(op.p[0] + "/") && delete keyVersions[k])
+        })
+        const name = typeof next.name === "string" ? next.name.slice(0, 300) : null
+
+        this.sql.exec(
+            `INSERT INTO docs (key, kind, id, version, hash, name, deleted, json, key_versions, updated_at, updated_by, updated_by_name, backed_up)
+             VALUES (?, ?, ?, ?, ?, ?, 0, ?, ?, ?, ?, ?, 0)
+             ON CONFLICT(key) DO UPDATE SET version = excluded.version, hash = excluded.hash, name = excluded.name, deleted = 0, json = excluded.json,
+                key_versions = excluded.key_versions, updated_at = excluded.updated_at, updated_by = excluded.updated_by, updated_by_name = excluded.updated_by_name, backed_up = 0`,
+            kind + ":" + id,
+            kind,
+            id,
+            newVersion,
+            hash,
+            name,
+            text,
+            JSON.stringify(keyVersions),
+            now,
+            member.memberId,
+            member.memberName
+        )
+
+        // a revived (previously deleted) document is sent whole
+        const sendOps: Op[] = row?.deleted ? Object.entries(next).map(([k, v]) => ({ p: [k], v })) : ops
+        const message: ServerMessage = { type: "patch", kind, id, version: newVersion, hash, ops: sendOps, by: member.memberId, byName: member.memberName }
+        if (JSON.stringify(message).length > MAX_WS_MESSAGE) this.broadcast({ type: "patch", kind, id, version: newVersion, hash, ops: [], fetch: true, by: member.memberId, byName: member.memberName }, sessionId)
+        else this.broadcast(message, sessionId)
+
+        this.scheduleBackup()
+        return { ok: true, version: newVersion, hash, conflicts, changed: true }
+    }
+
+    // BACKUP TO R2
+
+    rememberChurch(member: MemberInfo) {
+        if (!member.churchId) return
+        this.sql.exec("INSERT INTO meta (k, v) VALUES ('churchId', ?) ON CONFLICT(k) DO NOTHING", member.churchId)
+    }
+
+    scheduleBackup() {
+        this.ctx.storage.getAlarm().then((alarm) => {
+            if (!alarm) this.ctx.storage.setAlarm(Date.now() + BACKUP_DELAY)
+        })
+    }
+
+    async alarm() {
+        const churchId = this.sql.exec<{ v: string }>("SELECT v FROM meta WHERE k = 'churchId'").toArray()[0]?.v
+        if (!churchId) return
+
+        const rows = this.sql.exec<DocRow>("SELECT * FROM docs WHERE backed_up = 0 LIMIT 200").toArray()
+        const now = Date.now()
+        for (const row of rows) {
+            const base = `churches/${churchId}/docs/${row.kind}/${encodeURIComponent(row.id)}`
+            const body = JSON.stringify({ ...this.meta(row), doc: JSON.parse(row.json) })
+            await this.env.BUCKET.put(base + ".json", body, { httpMetadata: { contentType: "application/json" } })
+
+            let historyAt = row.history_at
+            if (now - row.history_at > HISTORY_INTERVAL) {
+                await this.env.BUCKET.put(`churches/${churchId}/history/${row.kind}/${encodeURIComponent(row.id)}/${row.version}.json`, body, { httpMetadata: { contentType: "application/json" } })
+                historyAt = now
+            }
+
+            // only mark as backed up if nothing changed while uploading
+            this.sql.exec("UPDATE docs SET backed_up = 1, history_at = ? WHERE key = ? AND version = ?", historyAt, row.key, row.version)
+        }
+
+        const left = this.sql.exec<{ n: number }>("SELECT COUNT(*) AS n FROM docs WHERE backed_up = 0").toArray()[0]?.n || 0
+        if (left) await this.ctx.storage.setAlarm(Date.now() + (rows.length === 200 ? 1000 : BACKUP_DELAY))
+    }
+}
+
+function readMember(request: Request): MemberInfo | null {
+    const h = request.headers
+    const memberId = h.get("x-member-id")
+    const churchId = h.get("x-church-id")
+    if (!memberId || !churchId) return null
+    return {
+        churchId,
+        churchName: decodeURIComponent(h.get("x-church-name") || ""),
+        memberId,
+        memberName: decodeURIComponent(h.get("x-member-name") || ""),
+        role: (h.get("x-role") as MemberInfo["role"]) || "viewer"
+    }
+}
+
+function send(ws: WebSocket, message: ServerMessage) {
+    try {
+        ws.send(JSON.stringify(message))
+    } catch {
+        // closed
+    }
+}
+
+function str(value: unknown, max: number): string | undefined {
+    if (typeof value !== "string") return undefined
+    return value.slice(0, max)
+}
+
+export function json(data: unknown, status = 200) {
+    return new Response(JSON.stringify(data), { status, headers: { "content-type": "application/json; charset=utf-8" } })
+}
