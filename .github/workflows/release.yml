@@ -1,8 +1,7 @@
 name: Release
+# NT Show: релиз только вручную. В исходном FreeShow он запускался на каждый push в main,
+# а у нас main обновляется автомержем после каждого PR.
 on:
-  push:
-    branches:
-      - "main"
   workflow_dispatch:
 
 jobs:
