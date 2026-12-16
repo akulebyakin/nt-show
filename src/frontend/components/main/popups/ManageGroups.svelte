@@ -43,14 +43,14 @@
     }
 
     const defaultGroups = {
-        break: { name: "break", default: true, color: "#f5255e" },
-        bridge: { name: "bridge", default: true, color: "#f52598", shortcut: "B" },
-        chorus: { name: "chorus", default: true, color: "#f525d2", shortcut: "C" },
-        intro: { name: "intro", default: true, color: "#d525f5" },
-        outro: { name: "outro", default: true, color: "#a525f5" },
-        pre_chorus: { name: "pre_chorus", default: true, color: "#8825f5" },
-        tag: { name: "tag", default: true, color: "#7525f5" },
-        verse: { name: "verse", default: true, color: "#5825f5", shortcut: "V" }
+        break: { name: "break", default: true, color: "#6b6b73" },
+        bridge: { name: "bridge", default: true, color: "#7c4fd6", shortcut: "B" },
+        chorus: { name: "chorus", default: true, color: "#c9443a", shortcut: "C" },
+        intro: { name: "intro", default: true, color: "#2f8a5b" },
+        outro: { name: "outro", default: true, color: "#2a8f8a" },
+        pre_chorus: { name: "pre_chorus", default: true, color: "#d0782a" },
+        tag: { name: "tag", default: true, color: "#b0751f" },
+        verse: { name: "verse", default: true, color: "#3a67d6", shortcut: "V" }
     }
 
     function addGroup() {

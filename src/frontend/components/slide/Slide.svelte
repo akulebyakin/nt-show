@@ -483,7 +483,8 @@
     .main {
         display: flex;
         position: relative;
-        padding: 2px;
+        padding: 4px;
+        border-radius: 8px;
         /* height: fit-content; */
     }
 
@@ -500,7 +501,13 @@
         /* height: fit-content; */
         /* border: 2px solid var(--primary-lighter); */
 
-        /* border-radius: 4px; */
+        border-radius: 6px;
+    }
+
+    /* NT: rounded thumbnails with the group plate underneath (ProPresenter-like) */
+    .slide :global(.selectElem#slide) {
+        border-radius: 6px;
+        overflow: hidden;
     }
 
     /* .slide :global(.selectElem#slide) {
@@ -544,7 +551,7 @@
     }
     .main.active {
         /* outline: 3px solid var(--secondary); */
-        outline: 2px solid var(--secondary);
+        outline: 3px solid var(--live, #ff453a);
         outline-offset: -1px;
         /* this z-index causes the button title to show behind! */
         /* z-index: 2; */
@@ -556,8 +563,9 @@
         height: 100%;
         top: 0;
         left: 0;
+        border-radius: 8px;
 
-        opacity: 0.25;
+        opacity: 0.15;
     }
 
     .slide.afterEnd {
@@ -603,10 +611,9 @@
         position: relative;
         background-color: var(--primary-darkest);
         display: flex;
-        padding: 5px;
-        padding-bottom: 3px;
+        padding: 5px 8px;
         font-size: 0.8em;
-        font-weight: bold;
+        font-weight: 600;
         align-items: center;
         /* opacity: 0.8; */
 
@@ -632,13 +639,12 @@
         position: absolute;
         left: 0;
         bottom: 0;
-        transform: translate(-100%, 100%);
-        width: 8px;
+        width: 4px;
         height: 2px;
     }
     .childLink.full {
-        transform: translate(-100%, 0);
-        height: 24px;
+        height: 100%;
+        filter: brightness(1.3);
     }
 
     .lineProgress,

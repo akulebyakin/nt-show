@@ -147,7 +147,7 @@
         /* gradient border */
         background:
             linear-gradient(var(--background), var(--background)) padding-box,
-            linear-gradient(160deg, #8000f0 0%, #9000f0 10%, #b300f0 20%, #d100db 35%, var(--secondary) 100%) border-box !important;
+            linear-gradient(160deg, #7cb0ff 0%, var(--secondary) 60%) border-box !important;
         border: 2px solid transparent;
 
         transition: 0.4s filter ease;
@@ -157,12 +157,12 @@
     .row.gradient :global(button:not(.isActive):not(:disabled):hover:active) {
         background:
             linear-gradient(var(--background), var(--background)) padding-box,
-            linear-gradient(160deg, #8000f0 0%, #9000f0 10%, #b300f0 20%, #d100db 35%, var(--secondary) 100%) border-box !important;
+            linear-gradient(160deg, #7cb0ff 0%, var(--secondary) 60%) border-box !important;
 
-        filter: hue-rotate(15deg);
+        filter: brightness(1.15);
     }
     .row.gradient :global(button:not(.isActive):not(:disabled):active) {
-        filter: hue-rotate(30deg);
+        filter: brightness(1.25);
     }
 
     .menu {

@@ -8,6 +8,28 @@ export const defaultThemes: { [key: string]: Themes } = {
             family: "",
             size: "1em"
         },
+        // NT Dark: graphite panels, blue selection, red reserved for live output
+        colors: {
+            primary: "#1c1c1f",
+            "primary-lighter": "#2a2a30",
+            "primary-darker": "#161618",
+            "primary-darkest": "#0f0f11",
+            text: "#e8e8ec",
+            textInvert: "#131313",
+            "secondary-text": "#ffffff",
+            secondary: "#4c8dff",
+            "secondary-opacity": "rgb(76 141 255 / 0.5)",
+            hover: "rgb(255 255 255 / 0.05)",
+            focus: "rgb(255 255 255 / 0.1)"
+        }
+    },
+    freeshow: {
+        name: "FreeShow",
+        default: true,
+        font: {
+            family: "",
+            size: "1em"
+        },
         colors: {
             primary: "#242832",
             "primary-lighter": "#2f3542",
