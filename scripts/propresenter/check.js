@@ -18,7 +18,7 @@ const PROTO = path.join(__dirname, "..", "..", "public", "proto", "presentation.
 const args = process.argv.slice(2)
 const outIndex = args.indexOf("--out")
 const outDir = outIndex >= 0 ? args[outIndex + 1] : ""
-const inputs = args.filter((a, i) => i !== outIndex && i !== outIndex + 1)
+const inputs = outIndex >= 0 ? args.filter((a, i) => i !== outIndex && i !== outIndex + 1) : args
 if (!inputs.length) {
     console.error("Usage: node scripts/propresenter/check.js <folder or files> [--out <folder>]")
     process.exit(1)
@@ -109,6 +109,29 @@ function proToShow(doc) {
     const cueById = {}
     ;(doc.cues || []).forEach((cue) => (cueById[cue.uuid?.string] = cue))
 
+    // media of each cue, the way the app imports it: one background (image/video) and sounds
+    const toPath = (url) => (url?.absoluteString?.startsWith("file://") ? decodeURIComponent(url.absoluteString.slice(7)) : url?.absoluteString || "")
+    const kindOf = (el) => (el.audio ? "audio" : el.image ? "image" : el.video ? "video" : /\.(mp3|wav|m4a|aac|flac|ogg|aiff?)$/i.test(toPath(el.url)) ? "audio" : /\.(jpe?g|png|gif|bmp|webp|tiff?|heic)$/i.test(toPath(el.url)) ? "image" : "video")
+    const mediaIds = new Map()
+    const mediaId = (p, kind) => {
+        if (!mediaIds.has(p)) {
+            const id = "m" + mediaIds.size
+            mediaIds.set(p, id)
+            media[id] = { path: p, type: kind }
+        }
+        return mediaIds.get(p)
+    }
+    const layoutDataOf = (cue) => {
+        const data = {}
+        const actions = (cue.actions || []).filter((a) => a.media?.element?.url && a.isEnabled !== false)
+        const visual = actions.find((a) => kindOf(a.media.element) !== "audio")
+        if (visual) data.background = mediaId(toPath(visual.media.element.url), kindOf(visual.media.element))
+        const audio = actions.filter((a) => kindOf(a.media.element) === "audio").map((a) => mediaId(toPath(a.media.element.url), "audio"))
+        if (audio.length) data.audio = audio
+        return data
+    }
+    const groupLayoutData = {}
+
     const groupParent = {}
     ;(doc.cueGroups || []).forEach((cg, gi) => {
         const ids = (cg.cueIdentifiers || []).map((u) => u.string).filter((id) => cueById[id])
@@ -118,6 +141,11 @@ function proToShow(doc) {
         ids.forEach((cueId, i) => {
             const cue = cueById[cueId]
             const base = cue.actions?.find((a) => a.slide?.presentation)?.slide?.presentation?.baseSlide || {}
+            // images placed on the slide
+            const imageItems = (base.elements || [])
+                .map((e) => e.element)
+                .filter((e) => e?.fill?.media?.url && e.fill.enable !== false)
+                .map((e) => ({ type: "media", src: toPath(e.fill.media.url), style: "" }))
             const items = (base.elements || [])
                 .map((e) => e.element)
                 .filter((e) => e?.text?.rtfData)
@@ -135,8 +163,11 @@ function proToShow(doc) {
                     }
                 })
             const id = i === 0 ? parentId : `${parentId}_${i}`
-            slides[id] = { group: i === 0 ? cg.group?.name || "" : null, color: i === 0 ? colorToCSS(cg.group?.color) : null, settings: { resolution: base.size }, notes: "", items }
+            slides[id] = { group: i === 0 ? cg.group?.name || "" : null, color: i === 0 ? colorToCSS(cg.group?.color) : null, settings: { resolution: base.size }, notes: "", items: [...imageItems, ...items] }
             if (i > 0) (slides[parentId].children ||= []).push(id)
+            const data = layoutDataOf(cue)
+            if (i === 0) groupLayoutData[parentId] = { ...data }
+            else if (Object.keys(data).length) ((groupLayoutData[parentId] ||= {}).children ||= {})[id] = data
         })
     })
 
@@ -149,7 +180,7 @@ function proToShow(doc) {
             slides: (arr.groupIdentifiers || [])
                 .map((u) => groupParent[u?.string])
                 .filter(Boolean)
-                .map((id) => ({ id }))
+                .map((id) => ({ id, ...(groupLayoutData[id] || {}) }))
         }
     })
 
@@ -171,9 +202,20 @@ function summarize(doc) {
     const fonts = new Set()
     let mediaActions = 0
     const elementKinds = {}
-    ;(doc.cues || []).forEach((cue) => {
+    // compare slides in group order: ProPresenter does not keep `cues` in group order
+    const cueById = new Map((doc.cues || []).map((c) => [c.uuid?.string, c]))
+    const ordered = []
+    ;(doc.cueGroups || []).forEach((g) => (g.cueIdentifiers || []).forEach((id) => cueById.has(id.string) && ordered.push(cueById.get(id.string))))
+    ;(doc.cues || []).forEach((c) => !ordered.includes(c) && ordered.push(c))
+    const mediaKinds = {}
+    ordered.forEach((cue) => {
         cue.actions?.forEach((a) => {
-            if (a.media) mediaActions++
+            if (a.media) {
+                mediaActions++
+                const el = a.media.element || {}
+                const kind = el.audio ? "audio" : el.image ? "image" : el.video ? "video" : "other"
+                mediaKinds[kind] = (mediaKinds[kind] || 0) + 1
+            }
             a.slide?.presentation?.baseSlide?.elements?.forEach((e) => {
                 const el = e.element || {}
                 const kind = el.text?.rtfData ? "text" : el.fill?.media ? "media" : el.fill ? "shape" : "other"
@@ -183,7 +225,7 @@ function summarize(doc) {
             })
         })
     })
-    return { groups, cues: (doc.cues || []).length, arrangements: (doc.arrangements || []).map((a) => ({ name: a.name, groups: (a.groupIdentifiers || []).length })), fonts: [...fonts], mediaActions, elementKinds, texts }
+    return { groups, cues: (doc.cues || []).length, arrangements: (doc.arrangements || []).map((a) => ({ name: a.name, groups: (a.groupIdentifiers || []).length })), fonts: [...fonts], mediaActions, mediaKinds, elementKinds, texts }
 }
 
 ;(async () => {
@@ -218,7 +260,13 @@ function summarize(doc) {
             if (groupNames(a) !== groupNames(b)) entry.problems.push("group names differ")
             const cueCount = (s) => s.groups.reduce((n, g) => n + g.cues, 0)
             if (cueCount(a) !== cueCount(b)) entry.problems.push(`slides in groups ${cueCount(a)} -> ${cueCount(b)}`)
-            if (a.arrangements.length !== b.arrangements.length) entry.problems.push(`arrangements ${a.arrangements.length} -> ${b.arrangements.length}`)
+            // a presentation without arrangements gets one on export: that is expected
+            const arrangementsOk = a.arrangements.length === b.arrangements.length || (a.arrangements.length === 0 && b.arrangements.length === 1)
+            if (!arrangementsOk) entry.problems.push(`arrangements ${a.arrangements.length} -> ${b.arrangements.length}`)
+            const kindsA = JSON.stringify(Object.entries(a.mediaKinds).sort())
+            const kindsB = JSON.stringify(Object.entries(b.mediaKinds).sort())
+            if (kindsA !== kindsB) entry.problems.push(`media ${kindsA} -> ${kindsB}`)
+            if ((a.elementKinds.media || 0) !== (b.elementKinds.media || 0)) entry.problems.push(`slide images ${a.elementKinds.media || 0} -> ${b.elementKinds.media || 0}`)
             const textA = a.texts.join("\n").replace(/\s+/g, " ").trim()
             const textB = b.texts.join("\n").replace(/\s+/g, " ").trim()
             if (textA !== textB) entry.problems.push("text differs")

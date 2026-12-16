@@ -31,13 +31,16 @@ function collect(p) {
     return fs.readdirSync(p).flatMap((name) => (name.startsWith(".") ? [] : collect(path.join(p, name))))
 }
 
-const KIND = (media) => (media.audio ? "audio" : media.image ? "image" : media.video ? "video" : "other")
+// the kind is on the media element (actions carry an empty `audio: {}` for every kind)
+const KIND = (element) => (element.audio ? "audio" : element.image ? "image" : element.video ? "video" : "other")
 function mediaOf(doc) {
     const list = []
     const walk = (v) => {
         if (!v || typeof v !== "object") return
         if (Array.isArray(v)) return v.forEach(walk)
-        if (v.media && v.media.element && v.media.element.url) list.push(v.media)
+        if (v.media && v.media.element && v.media.element.url) list.push({ element: v.media.element, kind: KIND(v.media.element) })
+        // an image placed on a slide (element fill)
+        if (v.fill && v.fill.media && v.fill.media.url && v.fill.enable !== false) list.push({ element: v.fill.media, kind: "slide image" })
         Object.values(v).forEach(walk)
     }
     walk(doc)
@@ -54,7 +57,7 @@ const toPath = (url) => {
 function mediaStats(doc) {
     const stats = { total: 0, found: 0, byKind: {}, missing: [] }
     for (const media of mediaOf(doc)) {
-        const kind = KIND(media)
+        const kind = media.kind
         const p = toPath(media.element.url)
         const ok = !!p && fs.existsSync(p)
         stats.total++
@@ -112,7 +115,8 @@ const kinds = (s) =>
             const cueMedia = mediaStats({ items: result.playlist })
             const media = songMedia.reduce((a, s) => ({ total: a.total + s.total, found: a.found + s.found }), { total: 0, found: 0 })
             const found = Object.keys(result.presentations).length
-            console.log(`${result.missing.length ? "MISS" : "OK  "} ${path.basename(file)}  songs ${found}/${items.presentation}, headers ${items.header}, media cues ${cueMedia.found}/${cueMedia.total}, song media ${media.found}/${media.total}${result.missing.length ? "  not found: " + result.missing.join(", ") : ""}`)
+            const allFound = !result.missing.length && cueMedia.found === cueMedia.total && media.found === media.total
+            console.log(`${allFound ? "OK  " : "MISS"} ${path.basename(file)}  songs ${found}/${items.presentation}, headers ${items.header}, media cues ${cueMedia.found}/${cueMedia.total}, song media ${media.found}/${media.total}${result.missing.length ? "  not found: " + result.missing.join(", ") : ""}`)
             report.playlists.push({ file, items, songsFound: found, missing: result.missing, cueMedia, songMedia: media })
         } catch (err) {
             console.log(`ERR  ${path.basename(file)}  ${err.message}`)

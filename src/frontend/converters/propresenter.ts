@@ -143,7 +143,7 @@ function convertPlaylistItem(item: any, presentations: PlaylistImportContent["pr
     if (mediaAction) {
         const path = proURLToPath(mediaAction.media.element.url)
         if (!path) return null
-        const type = isProAudioAction(mediaAction) ? "audio" : getMediaType(getExtension(path))
+        const type = getProMediaKind(mediaAction.media)
         return { id: path, name: item.name || getFileName(path), type } as ProjectShowRef
     }
 
@@ -922,7 +922,7 @@ export function convertProToSlides(song: any): ConvertedShow {
                 resolution: tempSlide.size
             },
             notes: "",
-            items: tempSlide.items.map(convertItem)
+            items: tempSlide.items.flatMap(convertItems)
         }
 
         if (isParent) {
@@ -986,6 +986,14 @@ function convertItem(item: any): Item {
         style: getItemStyle(item),
         lines: (item.text as string).split("\n").map((lineText) => ({ align: "", text: [{ value: lineText, style: "" }] }))
     }
+}
+
+// an element can be text, an image (media fill), or an image with text on top
+function convertItems(item: any): Item[] {
+    const items: Item[] = []
+    if (item.media) items.push({ type: "media", src: item.media, fit: "contain", style: getItemStyle(item) } as Item)
+    if (item.text || !item.media) items.push(convertItem(item))
+    return items
 }
 
 function getItemStyle(item: any): string {
@@ -1057,13 +1065,21 @@ function getSlides(cues: any): Record<string, any> {
 
 const AUDIO_EXTENSIONS = ["mp3", "wav", "m4a", "aac", "flac", "ogg", "aif", "aiff", "wma"]
 
+// ProPresenter writes an empty `audio: {}` on the action for every media kind,
+// so the kind comes from the media element itself (then the file extension)
+export function getProMediaKind(media: any): "audio" | "image" | "video" {
+    const element = media?.element || media || {}
+    if (element.audio) return "audio"
+    if (element.image) return "image"
+    if (element.video || element.liveVideo) return "video"
+    const path = proURLToPath(element.url) || ""
+    const ext = getExtension(path).toLowerCase()
+    if (AUDIO_EXTENSIONS.includes(ext)) return "audio"
+    return getMediaType(ext) === "image" ? "image" : "video"
+}
+
 function isProAudioAction(action: any): boolean {
-    const media = action.media
-    if (media.audio) return true
-    if (media.image || media.video || media.liveVideo) return false
-    if (media.element?.audio) return true
-    const path = proURLToPath(media.element?.url) || ""
-    return AUDIO_EXTENSIONS.includes(getExtension(path).toLowerCase())
+    return getProMediaKind(action.media) === "audio"
 }
 
 function getVideoLoop(media: any): boolean | undefined {
@@ -1110,9 +1126,14 @@ export function proURLToPath(url: any): string {
 }
 
 function getItem(item: any) {
+    // an image placed on the slide is an element filled with media
+    const fill = item.element.fill
+    const fillMedia = fill?.media?.url && fill.enable !== false ? proURLToPath(fill.media.url) : ""
+
     return {
         bounds: item.element.bounds,
-        text: decodeRTF(item.element.text?.rtfData)
+        text: decodeRTF(item.element.text?.rtfData),
+        media: fillMedia
     }
 }
 

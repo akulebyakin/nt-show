@@ -200,6 +200,39 @@ function isTextItem(item: Item) {
     return (item.type || "text") === "text" && Array.isArray(item.lines)
 }
 
+function isImageItem(item: Item) {
+    return item.type === "media" && !!item.src && getProMediaKind({ path: item.src }) === "image"
+}
+
+// an image on the slide is an element filled with that image
+function buildImageElement(item: Item, index: number, size: { width: number; height: number }, seed: string) {
+    return {
+        element: {
+            uuid: proUUID(`${seed}-element-${index}`),
+            name: `Image ${index + 1}`,
+            bounds: getItemBounds(item, size),
+            opacity: 1,
+            path: {
+                closed: true,
+                points: [
+                    { point: { x: 0, y: 0 }, q0: { x: 0, y: 0 }, q1: { x: 0, y: 0 } },
+                    { point: { x: 1, y: 0 }, q0: { x: 1, y: 0 }, q1: { x: 1, y: 0 } },
+                    { point: { x: 1, y: 1 }, q0: { x: 1, y: 1 }, q1: { x: 1, y: 1 } },
+                    { point: { x: 0, y: 1 }, q0: { x: 0, y: 1 }, q1: { x: 0, y: 1 } }
+                ],
+                shape: { type: 1 }
+            },
+            fill: {
+                enable: true,
+                media: { uuid: proUUID(`${seed}-element-${index}-media`), url: { absoluteString: toFileURL(item.src || ""), platform: process.platform === "win32" ? 2 : 1 }, metadata: {}, image: {} }
+            },
+            stroke: { width: 0, color: DEFAULT_TEXT_COLOR },
+            feather: { radius: 0.05 }
+        },
+        info: 0
+    }
+}
+
 function buildTextElement(item: Item, index: number, size: { width: number; height: number }, seed: string) {
     const style = getTextStyle(item)
     const lines = (item.lines || []).map(getLineText)
@@ -253,7 +286,7 @@ function getSlideSize(slide: Slide) {
 function buildCue(show: Show, slideId: string, slide: Slide, layoutSlide: SlideData | null, name = "") {
     const size = getSlideSize(slide)
     const seed = `${show.id || show.name}-${slideId}`
-    const elements = (slide.items || []).filter(isTextItem).map((item, i) => buildTextElement(item, i, size, seed))
+    const elements = (slide.items || []).map((item, i) => (isTextItem(item) ? buildTextElement(item, i, size, seed) : isImageItem(item) ? buildImageElement(item, i, size, seed) : null)).filter(Boolean)
 
     const background = slide.settings?.color ? cssColorToRGBA(slide.settings.color) : null
 
@@ -327,7 +360,8 @@ function buildMediaAction(media: { path?: string; type?: string; loop?: boolean 
             element: {
                 uuid: proUUID(seed),
                 url: { absoluteString: toFileURL(media.path || ""), platform: process.platform === "win32" ? 2 : 1 },
-                metadata: {}
+                metadata: {},
+                [kind]: {} // the kind ProPresenter reads (the action-level oneof is not reliable)
             },
             layerType: 0, // background layer
             ...typeData
