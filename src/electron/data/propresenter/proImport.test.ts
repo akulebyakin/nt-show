@@ -1,0 +1,150 @@
+import fs from "fs"
+import os from "os"
+import path from "path"
+import protobufjs from "protobufjs"
+import { afterAll, beforeAll, describe, expect, it, vi } from "vitest"
+import yazl from "yazl"
+import { encodeShowToPro } from "./proEncode"
+import { getResolveContext, readProPlaylist, readProPresentation, resolveURL } from "./proImport"
+
+const PROTO_DIR = path.join(__dirname, "..", "..", "..", "..", "public", "proto")
+function compressToZip(entries: { name: string; content: Buffer }[], out: string) {
+    return new Promise<void>((resolve) => {
+        const zip = new yazl.ZipFile()
+        zip.outputStream.pipe(fs.createWriteStream(out)).on("close", () => resolve())
+        entries.forEach((e) => zip.addBuffer(e.content, e.name, { compress: false }))
+        zip.end()
+    })
+}
+
+let tmp = ""
+let workspace = ""
+let home = ""
+
+const song = (name: string, background?: string) =>
+    ({
+        name,
+        settings: { activeLayout: "l1", template: null },
+        timestamps: { created: 1, modified: 1, used: null },
+        meta: {},
+        media: background ? { bg: { path: background } } : {},
+        slides: { s1: { group: "Verse", color: "#3a67d6", settings: {}, notes: "", items: [{ style: "", lines: [{ align: "", text: [{ value: "Line", style: "" }] }] }] } },
+        layouts: { l1: { name: "Main", notes: "", slides: [{ id: "s1", ...(background ? { background: "bg" } : {}) }] } }
+    }) as any
+
+beforeAll(() => {
+    tmp = fs.mkdtempSync(path.join(os.tmpdir(), "nt-pro-import-"))
+    home = path.join(tmp, "home")
+    workspace = path.join(home, "Library", "Application Support", "RenewedVision", "ProPresenter", "UserWorkspaces", "ProPresenter")
+    fs.mkdirSync(path.join(workspace, "Libraries", "Songs"), { recursive: true })
+    fs.mkdirSync(path.join(workspace, "Media", "Assets"), { recursive: true })
+    fs.writeFileSync(path.join(workspace, "Media", "Assets", "Фон 1.mp4"), "")
+})
+
+afterAll(() => fs.rmSync(tmp, { recursive: true, force: true }))
+
+describe("ProPresenter import paths", () => {
+    it("finds media by its relative path when the absolute path is stale", () => {
+        const ctx = getResolveContext(path.join(workspace, "Libraries", "Songs", "a.pro"), home)
+        const url = { absoluteString: "file:///Users/someone/Documents/ProPresenter/Media/Assets/%D0%A4%D0%BE%D0%BD%201.mp4", local: { root: "ROOT_SHOW", path: "Media/Assets/Фон 1.mp4" } }
+        expect(resolveURL(url, ctx)).toBe(path.join(workspace, "Media", "Assets", "Фон 1.mp4"))
+        // only the file name is known
+        expect(resolveURL({ absoluteString: "file:///gone/%D0%A4%D0%BE%D0%BD%201.mp4" }, ctx)).toBe(path.join(workspace, "Media", "Assets", "Фон 1.mp4"))
+        expect(resolveURL({ absoluteString: "file:///gone/none.mp4" }, ctx)).toBeNull()
+    })
+
+    it("rewrites media URLs in a presentation to files that exist", async () => {
+        const proPath = path.join(workspace, "Libraries", "Songs", "Song.pro")
+        fs.writeFileSync(proPath, await encodeShowToPro(song("Song", "/Users/someone/Movies/Фон 1.mp4"), "song", path.join(PROTO_DIR, "presentation.proto")))
+        vi.spyOn(os, "homedir").mockReturnValue(home)
+        const doc: any = await readProPresentation(proPath, undefined, PROTO_DIR)
+        const url = doc.cues[0].actions.find((a: any) => a.media).media.element.url.absoluteString
+        expect(decodeURIComponent(url)).toBe("file://" + path.join(workspace, "Media", "Assets", "Фон 1.mp4"))
+    })
+
+    it("reads a playlist: songs from the zip and from the library, headers and arrangement", async () => {
+        const root = await protobufjs.load(path.join(PROTO_DIR, "playlistDocument.proto"))
+        const PlaylistDocument = root.lookupType("rv.data.PlaylistDocument")
+        const item = (uuid: string, name: string, data: any) => ({ uuid: { string: uuid }, name, ...data })
+        const doc = PlaylistDocument.fromObject({
+            type: 1,
+            rootNode: {
+                uuid: { string: "root" },
+                name: "PLAYLIST",
+                type: 4,
+                playlists: {
+                    playlists: [
+                        {
+                            uuid: { string: "p1" },
+                            name: "Sunday",
+                            type: 1,
+                            items: {
+                                items: [
+                                    item("h1", "Worship", { header: { color: { red: 1, green: 0, blue: 0, alpha: 1 } } }),
+                                    item("i1", "Zipped", { presentation: { documentPath: { absoluteString: "file:///ProPresenter/Libraries/Songs/Zipped.pro", local: { root: 10, path: "Libraries/Songs/Zipped.pro" } }, arrangement: { string: "arr" } } }),
+                                    item("i2", "Song", { presentation: { documentPath: { absoluteString: "file:///ProPresenter/Libraries/Songs/Song.pro", local: { root: 10, path: "Libraries/Songs/Song.pro" } } } }),
+                                    item("i3", "Missing", { presentation: { documentPath: { absoluteString: "file:///nowhere/Missing.pro" } } })
+                                ]
+                            }
+                        }
+                    ]
+                }
+            }
+        })
+        const zipped = await encodeShowToPro(song("Zipped"), "zipped", path.join(PROTO_DIR, "presentation.proto"))
+        const playlistPath = path.join(tmp, "Sunday.proPlaylist")
+        await compressToZip(
+            [
+                { name: "data", content: Buffer.from(PlaylistDocument.encode(doc).finish()) },
+                { name: "Zipped.pro", content: zipped }
+            ],
+            playlistPath
+        )
+
+        vi.spyOn(os, "homedir").mockReturnValue(home)
+        const result = await readProPlaylist(playlistPath, PROTO_DIR)
+        expect(result).not.toBeNull()
+        expect(Object.keys(result!.presentations).sort()).toEqual(["i1", "i2"])
+        expect(result!.presentations.i1.name).toBe("Zipped")
+        expect(result!.missing).toEqual(["Missing"])
+        const items = result!.playlist.rootNode.playlists.playlists[0].items.items
+        expect(items[0].header).toBeDefined()
+        expect(items[1].presentation.arrangement.string).toBe("arr")
+    })
+    it("unpacks media included in a playlist and points songs at it", async () => {
+        const root = await protobufjs.load(path.join(PROTO_DIR, "playlistDocument.proto"))
+        const PlaylistDocument = root.lookupType("rv.data.PlaylistDocument")
+        const doc = PlaylistDocument.fromObject({
+            rootNode: { name: "PLAYLIST", type: 4, playlists: { playlists: [{ name: "With media", items: { items: [{ uuid: { string: "i1" }, name: "Away", presentation: { documentPath: { absoluteString: "file:///x/Away.pro" } } }] } }] } }
+        })
+        const away = await encodeShowToPro(song("Away", "/Users/someone/Pictures/Away bg.jpg"), "away", path.join(PROTO_DIR, "presentation.proto"))
+        const playlistPath = path.join(tmp, "With media.proPlaylist")
+        await compressToZip(
+            [
+                { name: "data", content: Buffer.from(PlaylistDocument.encode(doc).finish()) },
+                { name: "Away.pro", content: away },
+                { name: "Users/someone/Pictures/Away bg.jpg", content: Buffer.from("jpg") }
+            ],
+            playlistPath
+        )
+        const mediaFolder = path.join(tmp, "imports")
+        const result = await readProPlaylist(playlistPath, PROTO_DIR, mediaFolder)
+        const url = result!.presentations.i1.content.cues[0].actions.find((a: any) => a.media).media.element.url.absoluteString
+        const expected = path.join(mediaFolder, "With media", "Users", "someone", "Pictures", "Away bg.jpg")
+        expect(decodeURIComponent(url)).toBe("file://" + expected)
+        expect(fs.existsSync(expected)).toBe(true)
+    })
+    it("reads ProPresenter's own playlist file (not zipped)", async () => {
+        const root = await protobufjs.load(path.join(PROTO_DIR, "playlistDocument.proto"))
+        const PlaylistDocument = root.lookupType("rv.data.PlaylistDocument")
+        const doc = PlaylistDocument.fromObject({
+            rootNode: { name: "PLAYLIST", type: 4, playlists: { playlists: [{ name: "Lib", items: { items: [{ uuid: { string: "i1" }, name: "Song", presentation: { documentPath: { local: { root: 10, path: "Libraries/Songs/Song.pro" } } } }] } }] } }
+        })
+        fs.mkdirSync(path.join(workspace, "Playlists"), { recursive: true })
+        const file = path.join(workspace, "Playlists", "Library")
+        fs.writeFileSync(file, PlaylistDocument.encode(doc).finish())
+        vi.spyOn(os, "homedir").mockReturnValue(home)
+        const result = await readProPlaylist(file, PROTO_DIR)
+        expect(Object.keys(result!.presentations)).toEqual(["i1"])
+    })
+})

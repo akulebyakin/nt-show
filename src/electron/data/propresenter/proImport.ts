@@ -1,0 +1,333 @@
+// Reading ProPresenter 7 files for import: .pro presentations and .proPlaylist playlists.
+// Media and document paths in these files are often stale (another Mac, a moved library),
+// so every URL is resolved to a file that exists on this computer where possible.
+
+import fs from "fs"
+import os from "os"
+import path from "path"
+import protobufjs from "protobufjs"
+import yauzl from "yauzl"
+
+const JSON_OPTIONS: protobufjs.IConversionOptions = { longs: String, enums: String, bytes: String, json: true }
+
+let root: protobufjs.Root | null = null
+async function loadRoot(protoDir: string) {
+    if (root) return root
+    root = await protobufjs.load([path.join(protoDir, "presentation.proto"), path.join(protoDir, "playlistDocument.proto")])
+    return root
+}
+
+export function getProtoDir() {
+    return path.join(__dirname, "..", "..", "..", "..", "public", "proto")
+}
+
+// ----- path resolving -----
+
+const ROOT_FOLDERS: Record<string, string> = {
+    ROOT_USER_HOME: "",
+    ROOT_USER_DOCUMENTS: "Documents",
+    ROOT_USER_DOWNLOADS: "Downloads",
+    ROOT_USER_MUSIC: "Music",
+    ROOT_USER_PICTURES: "Pictures",
+    ROOT_USER_VIDEOS: "Movies",
+    ROOT_USER_DESKTOP: "Desktop"
+}
+
+export interface ResolveContext {
+    // folders that may be a ProPresenter workspace (they hold Libraries/, Media/, Playlists/)
+    workspaces: string[]
+    // extra folders to look for a file by its name
+    searchFolders: string[]
+    home: string
+    // files unpacked from a playlist, by lowercase file name
+    knownFiles?: Map<string, string>
+}
+
+const exists = (p: string) => {
+    try {
+        return !!p && fs.existsSync(p)
+    } catch {
+        return false
+    }
+}
+
+const isDir = (p: string) => {
+    try {
+        return fs.statSync(p).isDirectory()
+    } catch {
+        return false
+    }
+}
+
+function listDirs(folder: string): string[] {
+    try {
+        return fs
+            .readdirSync(folder, { withFileTypes: true })
+            .filter((e) => e.isDirectory())
+            .map((e) => path.join(folder, e.name))
+    } catch {
+        return []
+    }
+}
+
+// ProPresenter keeps its workspaces in Application Support; a file inside Libraries/<library>/ also points at its workspace
+export function getResolveContext(filePath: string, home = os.homedir()): ResolveContext {
+    const workspaces = new Set<string>()
+
+    // <workspace>/Libraries/<library>/<file>.pro
+    let dir = path.dirname(filePath)
+    for (let i = 0; i < 4 && dir !== path.dirname(dir); i++) {
+        if (path.basename(dir) === "Libraries") workspaces.add(path.dirname(dir))
+        if (exists(path.join(dir, "Libraries")) || exists(path.join(dir, "Media"))) workspaces.add(dir)
+        dir = path.dirname(dir)
+    }
+
+    const appSupport = path.join(home, "Library", "Application Support", "RenewedVision", "ProPresenter")
+    listDirs(path.join(appSupport, "UserWorkspaces")).forEach((w) => workspaces.add(w))
+    listDirs(path.join(appSupport, "Workspaces")).forEach((w) => workspaces.add(w))
+    workspaces.add(path.join(home, "Documents", "ProPresenter"))
+
+    const existing = [...workspaces].filter(isDir)
+    const searchFolders = [path.dirname(filePath), path.join(path.dirname(filePath), "Media"), ...existing.map((w) => path.join(w, "Media", "Assets")), ...existing.map((w) => path.join(w, "Media"))].filter(isDir)
+
+    return { workspaces: existing, searchFolders, home }
+}
+
+export function fileURLToLocalPath(url: string): string {
+    if (!url.startsWith("file://")) return ""
+    let p = url.slice("file://".length)
+    if (p.startsWith("localhost/")) p = p.slice("localhost".length)
+    try {
+        p = decodeURIComponent(p)
+    } catch {
+        // keep raw
+    }
+    if (/^\/[a-z]:\//i.test(p)) p = p.slice(1)
+    return p
+}
+
+export function localPathToFileURL(p: string): string {
+    const normalized = p.replace(/\\/g, "/")
+    const encoded = normalized
+        .split("/")
+        .map((part, i) => (i === 0 && /^[a-z]:$/i.test(part) ? part : encodeURIComponent(part)))
+        .join("/")
+    return "file://" + (normalized.startsWith("/") ? "" : "/") + encoded
+}
+
+// all places a ProPresenter URL could point to, best first
+export function getURLCandidates(url: any, ctx: ResolveContext): string[] {
+    const candidates: string[] = []
+    const absolute = url?.absoluteString ? fileURLToLocalPath(url.absoluteString) : ""
+    if (absolute) candidates.push(absolute)
+
+    const relative: string = url?.local?.path || url?.relativePath || ""
+    const rootName: string = url?.local?.root || ""
+    if (relative) {
+        if (rootName === "ROOT_SHOW" || rootName === "ROOT_CURRENT_RESOURCE") ctx.workspaces.forEach((w) => candidates.push(path.join(w, relative)))
+        else if (rootName in ROOT_FOLDERS) candidates.push(path.join(ctx.home, ROOT_FOLDERS[rootName], relative))
+        else if (rootName === "ROOT_BOOT_VOLUME") candidates.push(path.join("/", relative))
+    }
+
+    const name = path.basename(relative || absolute)
+    if (name) {
+        const unpacked = ctx.knownFiles?.get(name.normalize("NFC").toLowerCase())
+        if (unpacked) candidates.push(unpacked)
+        ctx.searchFolders.forEach((f) => candidates.push(path.join(f, name)))
+    }
+
+    return [...new Set(candidates)]
+}
+
+export function resolveURL(url: any, ctx: ResolveContext): string | null {
+    return getURLCandidates(url, ctx).find(exists) || null
+}
+
+const isURL = (value: any) => value && typeof value === "object" && !Array.isArray(value) && (typeof value.absoluteString === "string" || (value.local && typeof value.local === "object"))
+
+// rewrite every URL in a decoded document to a file that exists here (when one is found)
+export function resolveMediaURLs(doc: any, ctx: ResolveContext, stats = { found: 0, missing: [] as string[] }) {
+    const walk = (value: any) => {
+        if (!value || typeof value !== "object") return
+        if (Array.isArray(value)) return value.forEach(walk)
+
+        for (const key of Object.keys(value)) {
+            const child = value[key]
+            if (key === "url" && isURL(child)) {
+                const found = resolveURL(child, ctx)
+                if (found) {
+                    child.absoluteString = localPathToFileURL(found)
+                    stats.found++
+                } else {
+                    stats.missing.push(child.absoluteString || child.local?.path || "")
+                }
+                continue
+            }
+            walk(child)
+        }
+    }
+    walk(doc)
+    return stats
+}
+
+// ----- .pro -----
+
+export async function decodePresentation(buffer: Buffer, protoDir = getProtoDir()) {
+    const r = await loadRoot(protoDir)
+    const Presentation = r.lookupType("rv.data.Presentation")
+    return Presentation.toObject(Presentation.decode(buffer), JSON_OPTIONS)
+}
+
+export async function readProPresentation(filePath: string, buffer?: Buffer, protoDir = getProtoDir()) {
+    const doc = await decodePresentation(buffer || fs.readFileSync(filePath), protoDir)
+    resolveMediaURLs(doc, getResolveContext(filePath))
+    return doc
+}
+
+// ----- .proPlaylist -----
+
+// a .proPlaylist is a plain zip: "data" (the playlist) and, when exported with them, the .pro files
+function readZipEntries(filePath: string, mediaFolder = ""): Promise<{ name: string; content: Buffer; savedTo?: string }[]> {
+    return new Promise((resolve, reject) => {
+        yauzl.open(filePath, { lazyEntries: true, decodeStrings: true }, (err, zipfile) => {
+            if (err || !zipfile) return reject(err)
+            const entries: { name: string; content: Buffer; savedTo?: string }[] = []
+            zipfile.on("entry", (entry: yauzl.Entry) => {
+                const name = entry.fileName
+                if (/\/$/.test(name)) return zipfile.readEntry()
+                const isDocument = name === "data" || name.toLowerCase().endsWith(".pro")
+
+                // media inside the playlist (exported with "include media"): unpack next to other imports
+                if (!isDocument) {
+                    if (!mediaFolder) return zipfile.readEntry()
+                    const safe = name
+                        .replace(/\\/g, "/")
+                        .split("/")
+                        .filter((part) => part && part !== "." && part !== "..")
+                    if (!safe.length) return zipfile.readEntry()
+                    const target = path.join(mediaFolder, ...safe)
+                    if (!target.startsWith(mediaFolder)) return zipfile.readEntry()
+                    return zipfile.openReadStream(entry, (streamErr, stream) => {
+                        if (streamErr || !stream) return zipfile.readEntry()
+                        fs.mkdirSync(path.dirname(target), { recursive: true })
+                        const out = fs.createWriteStream(target)
+                        stream.pipe(out)
+                        out.on("close", () => {
+                            entries.push({ name, content: Buffer.alloc(0), savedTo: target })
+                            zipfile.readEntry()
+                        })
+                        out.on("error", () => zipfile.readEntry())
+                    })
+                }
+
+                zipfile.openReadStream(entry, (streamErr, stream) => {
+                    if (streamErr || !stream) return zipfile.readEntry()
+                    const chunks: Buffer[] = []
+                    stream.on("data", (c: Buffer) => chunks.push(c))
+                    stream.on("end", () => {
+                        entries.push({ name, content: Buffer.concat(chunks) })
+                        zipfile.readEntry()
+                    })
+                    stream.on("error", () => zipfile.readEntry())
+                })
+            })
+            zipfile.on("end", () => resolve(entries))
+            zipfile.on("error", reject)
+            zipfile.readEntry()
+        })
+    })
+}
+
+export interface ProPlaylistImport {
+    playlist: any
+    // decoded presentations by playlist item uuid
+    presentations: Record<string, { name: string; content: any }>
+    missing: string[]
+}
+
+const normalizeName = (name: string) => name.normalize("NFC").toLowerCase()
+
+function* playlistItems(node: any): Generator<any> {
+    for (const item of node?.items?.items || []) yield item
+    for (const child of node?.playlists?.playlists || []) yield* playlistItems(child)
+}
+
+function findInLibraries(fileName: string, ctx: ResolveContext): string | null {
+    const wanted = normalizeName(fileName)
+    for (const workspace of ctx.workspaces) {
+        for (const library of listDirs(path.join(workspace, "Libraries"))) {
+            try {
+                const match = fs.readdirSync(library).find((f) => normalizeName(f) === wanted)
+                if (match) return path.join(library, match)
+            } catch {
+                // unreadable library
+            }
+        }
+    }
+    return null
+}
+
+export async function readProPlaylist(filePath: string, protoDir = getProtoDir(), mediaFolder = ""): Promise<ProPlaylistImport | null> {
+    const folder = mediaFolder ? path.join(mediaFolder, path.basename(filePath, path.extname(filePath))) : ""
+    // a .proPlaylist is a zip; ProPresenter's own Playlists/<name> files are the bare "data" document
+    const head = Buffer.alloc(2)
+    const fd = fs.openSync(filePath, "r")
+    fs.readSync(fd, head, 0, 2, 0)
+    fs.closeSync(fd)
+    const isZipFile = head.toString("latin1") === "PK"
+    const entries = isZipFile ? await readZipEntries(filePath, folder) : [{ name: "data", content: fs.readFileSync(filePath) }]
+    const data = entries.find((e) => e.name === "data")
+    if (!data) return null
+
+    const r = await loadRoot(protoDir)
+    const PlaylistDocument = r.lookupType("rv.data.PlaylistDocument")
+    const playlist: any = PlaylistDocument.toObject(PlaylistDocument.decode(data.content as Buffer), JSON_OPTIONS)
+
+    const ctx = getResolveContext(filePath)
+    ctx.knownFiles = new Map()
+    const zipped = new Map<string, Buffer>()
+    entries.forEach((e) => {
+        if (e.savedTo) ctx.knownFiles!.set(normalizeName(path.basename(e.name)), e.savedTo)
+        else if (e.name !== "data") zipped.set(normalizeName(path.basename(e.name)), e.content)
+    })
+
+    const presentations: ProPlaylistImport["presentations"] = {}
+    const missing: string[] = []
+
+    for (const item of playlistItems(playlist.rootNode)) {
+        const documentPath = item.presentation?.documentPath
+        if (!documentPath) continue
+
+        const candidates = getURLCandidates(documentPath, ctx)
+        const fileName = path.basename(candidates[0] || item.name || "")
+        const ext = fileName.toLowerCase().endsWith(".pro") ? fileName : `${fileName}.pro`
+
+        let buffer = zipped.get(normalizeName(ext)) || null
+        let sourcePath = filePath
+        if (!buffer) {
+            const found = candidates.find(exists) || findInLibraries(ext, ctx)
+            if (found) {
+                buffer = fs.readFileSync(found)
+                sourcePath = found
+            }
+        }
+        if (!buffer) {
+            missing.push(item.name || fileName)
+            continue
+        }
+
+        try {
+            const content = await decodePresentation(buffer, protoDir)
+            resolveMediaURLs(content, sourcePath === filePath ? ctx : { ...getResolveContext(sourcePath), knownFiles: ctx.knownFiles })
+            presentations[item.uuid?.string || fileName] = { name: path.basename(ext, ".pro"), content }
+        } catch (err) {
+            console.error("Could not read playlist presentation:", fileName, err)
+            missing.push(item.name || fileName)
+        }
+    }
+
+    // media cues placed directly in the playlist
+    resolveMediaURLs(playlist, ctx)
+
+    return { playlist, presentations, missing }
+}

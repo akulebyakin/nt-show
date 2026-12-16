@@ -586,7 +586,8 @@
         "save_quit": "Save & Quit",
         "performance": "Performance",
         "ai_model_manager": "Manage models",
-        "ai_chat": "Chat"
+        "ai_chat": "Chat",
+        "pro_playlist_missing": "These songs from the playlist were not found:"
     },
     "confirm": {
         "statement_slide_exists_arrangement": "Slide exists in a different arrangement!",

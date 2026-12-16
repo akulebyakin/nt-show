@@ -1,5 +1,6 @@
 import { get } from "svelte/store"
 import { uid } from "uid"
+import type { Project, ProjectShowRef } from "../../types/Projects"
 import type { Item, Layout, Line, Slide, SlideData, Timeline } from "../../types/Show"
 import { DEFAULT_ITEM_STYLE } from "../components/edit/scripts/itemHelpers"
 import { getExtension, getFileName, getMediaType } from "../components/helpers/media"
@@ -7,6 +8,8 @@ import { checkName, getGlobalGroup, initializeMetadata, newSlide } from "../comp
 import { translateText } from "../utils/language"
 import { ShowObj } from "./../classes/Show"
 import { activePopup, alertMessage, groups, shows } from "./../stores"
+import { history } from "../components/helpers/history"
+import { newToast } from "../utils/common"
 import { createCategory, setTempShows } from "./importHelpers"
 import { xml2json } from "./xml"
 
@@ -21,7 +24,8 @@ export function convertProPresenter(data: ImportFile[]) {
     activePopup.set("alert")
 
     const categoryId = createCategory("ProPresenter")
-    const files = expandJsonBundles(data)
+    const playlists = data.filter((a) => a.extension === "proplaylist")
+    const files = expandJsonBundles(data.filter((a) => a.extension !== "proplaylist"))
     const tempShows: any[] = []
 
     setTimeout(() => {
@@ -30,8 +34,120 @@ export function convertProPresenter(data: ImportFile[]) {
             if (show) tempShows.push(show)
         })
 
-        setTempShows(tempShows)
+        if (!playlists.length) {
+            setTempShows(tempShows.map(({ id, show }) => ({ id, show })))
+            return
+        }
+
+        const missing: string[] = []
+        const newProjects = playlists.flatMap((file) => importPlaylist(file, categoryId, tempShows, missing))
+
+        if (tempShows.length) history({ id: "SHOWS", newData: { data: tempShows.map(({ id, show }) => ({ id, show })), replace: true }, location: { page: "show" } })
+        newProjects.forEach((project) => {
+            history({ id: "UPDATE", newData: { data: project }, oldData: { id: uid() }, location: { id: "project", page: "show" } })
+        })
+
+        if (missing.length) {
+            alertMessage.set(`${translateText("popup.pro_playlist_missing")}<br><br>${missing.map((name) => `• ${escapeHTML(name)}`).join("<br>")}`)
+            activePopup.set("alert")
+        } else {
+            activePopup.set(null)
+            newToast("main.finished")
+        }
     }, 50)
+}
+
+const escapeHTML = (text: string) => text.replace(/[&<>"]/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" })[c]!)
+
+// ----- Pro7 playlist (.proPlaylist) -----
+
+type PlaylistImportContent = { playlist: any; presentations: Record<string, { name: string; content: any }>; missing: string[] }
+
+function importPlaylist({ content, name }: ImportFile, categoryId: string, tempShows: any[], missing: string[]): Project[] {
+    let data: PlaylistImportContent | null = null
+    try {
+        data = typeof content === "string" ? JSON.parse(content) : content
+    } catch (err) {
+        console.error("Could not read playlist", err)
+    }
+    if (!data?.playlist) return []
+
+    missing.push(...(data.missing || []))
+    return convertPlaylistToProjects(data, name, (presentation) => {
+        // the same song can be in a playlist more than once: import it once
+        const sourceId = presentation.content?.uuid?.string
+        const existing = sourceId ? tempShows.find((a) => a.sourceId === sourceId) : null
+        if (existing) return existing
+
+        const show = importFile({ content: JSON.stringify(presentation.content), name: presentation.name, extension: "pro" }, categoryId, tempShows)
+        if (show) tempShows.push(show)
+        return show
+    })
+}
+
+// every playlist that holds items becomes a project; nested playlist folders are flattened into the project name
+export function convertPlaylistToProjects(data: PlaylistImportContent, fileName: string, getShow: (presentation: { name: string; content: any }) => { id: string; arrangementLayouts?: Record<string, string> } | null): Project[] {
+    const projects: Project[] = []
+
+    const visit = (node: any, path: string[]) => {
+        const nodeName = node?.name && node.name !== "PLAYLIST" && node.type !== "TYPE_ROOT" ? node.name : ""
+        const names = nodeName ? [...path, nodeName] : path
+
+        const items: any[] = node?.items?.items || []
+        if (items.length) {
+            const shows: ProjectShowRef[] = []
+            items.forEach((item) => {
+                const ref = convertPlaylistItem(item, data.presentations, getShow)
+                if (ref) shows.push(ref)
+            })
+            projects.push({ name: names.join(" / ") || fileName, created: Date.now(), parent: "/", shows, origin: "propresenter" } as Project)
+        }
+
+        ;(node?.playlists?.playlists || []).forEach((child: any) => visit(child, names))
+    }
+
+    visit(data.playlist.rootNode, [])
+    return projects
+}
+
+// ProPresenter colors are 0-1 floats
+export function proColorToCSS(color: any): string {
+    if (!color) return ""
+    const channel = (value: any) => Math.round(Math.min(1, Math.max(0, Number(value) || 0)) * 255)
+    const hex = [color.red, color.green, color.blue].map((v) => channel(v).toString(16).padStart(2, "0")).join("")
+    return `#${hex}`
+}
+
+function convertPlaylistItem(item: any, presentations: PlaylistImportContent["presentations"], getShow: Parameters<typeof convertPlaylistToProjects>[2]): ProjectShowRef | null {
+    if (item.isHidden) return null
+
+    if (item.header) {
+        const color = proColorToCSS(item.header.color)
+        return { id: uid(5), type: "section", name: item.name || "", ...(color ? { color } : {}) }
+    }
+
+    if (item.presentation) {
+        const presentation = presentations[item.uuid?.string]
+        if (!presentation) return null
+        const show = getShow(presentation)
+        if (!show) return null
+
+        const ref: ProjectShowRef = { id: show.id }
+        const layout = show.arrangementLayouts?.[item.presentation.arrangement?.string]
+        if (layout) ref.layout = layout
+        return ref
+    }
+
+    // a media cue (video, image or audio placed straight into the playlist)
+    const mediaAction = (item.cue?.actions || []).find((a: any) => a.media?.element?.url)
+    if (mediaAction) {
+        const path = proURLToPath(mediaAction.media.element.url)
+        if (!path) return null
+        const type = isProAudioAction(mediaAction) ? "audio" : getMediaType(getExtension(path))
+        return { id: path, name: item.name || getFileName(path), type } as ProjectShowRef
+    }
+
+    return null
 }
 
 // A single .json input may hold multiple songs bundled together — expand each one
@@ -77,7 +193,13 @@ function importFile({ content, name, extension }: ImportFile, categoryId: string
 
     applyLayouts(show, converted.layouts, layoutId, song["@notes"] || "")
 
-    return { id: showId, show }
+    // ProPresenter arrangement uuid -> NT Show layout id (playlists point to an arrangement)
+    const arrangementLayouts: Record<string, string> = {}
+    converted.layouts.forEach((layout, i) => {
+        if (layout.arrangementId) arrangementLayouts[layout.arrangementId] = i === 0 ? layoutId : layout.id
+    })
+
+    return { id: showId, show, arrangementLayouts, sourceId: song.uuid?.string || "" }
 }
 
 function parseSong(content: any, extension: string): any | null {
@@ -706,6 +828,12 @@ export function convertProToSlides(song: any): ConvertedShow {
     const layouts: any[] = []
     const tempLayouts: Record<string, SlideData> = {}
     const idMap = new Map<string, string>()
+    // one media entry per file, shared by every slide that uses it
+    const mediaIds = new Map<string, string>()
+    const getMediaId = (path: string) => {
+        if (!mediaIds.has(path)) mediaIds.set(path, uid())
+        return mediaIds.get(path)!
+    }
 
     const tempSlides = getSlides(song.cues || [])
     const tempGroups = getGroups(song.cueGroups || [])
@@ -724,8 +852,8 @@ export function convertProToSlides(song: any): ConvertedShow {
     const slidesWithoutGroup = Object.keys(tempSlides).filter((id) => !Object.values(tempGroups).find((g: any) => g.slides.includes(id)))
     slidesWithoutGroup.forEach((id) => createSlide(id))
 
-    tempArrangements.forEach(({ name = "", groups: arrGroups }: any) => {
-        layouts.push({ id: uid(), name, notes: "", slides: createLayoutSlides(arrGroups) })
+    tempArrangements.forEach(({ id: arrangementId, name = "", groups: arrGroups }: any) => {
+        layouts.push({ id: uid(), arrangementId, name, notes: "", slides: createLayoutSlides(arrGroups) })
     })
 
     function createLayoutSlides(arrGroups: string[]): SlideData[] {
@@ -746,6 +874,13 @@ export function convertProToSlides(song: any): ConvertedShow {
         const allSlides = group.slides.map((id: string, i: number) => createSlide(id, i === 0, { color: group.color, name: group.name }))
         if (allSlides.length > 1 && slides[allSlides[0].id]) {
             slides[allSlides[0].id].children = allSlides.slice(1).map(({ id }: SlideData) => id)
+
+            // media on the other slides of a group is stored on the parent's layout entry
+            const childData: Record<string, any> = {}
+            allSlides.slice(1).forEach(({ id, ...data }: SlideData) => {
+                if (Object.keys(data).length) childData[id] = data
+            })
+            if (Object.keys(childData).length) allSlides[0].children = childData
         }
 
         return allSlides[0]
@@ -764,10 +899,19 @@ export function convertProToSlides(song: any): ConvertedShow {
         if (tempSlide.disabled) layoutSlide.disabled = true
 
         if (tempSlide.media) {
-            const mediaId = uid()
             const path = tempSlide.media
+            const mediaId = getMediaId(path)
             media[mediaId] = { name: getFileName(path), path, type: getMediaType(getExtension(path)) }
+            if (tempSlide.mediaLoop !== undefined) media[mediaId].loop = tempSlide.mediaLoop
             layoutSlide.background = mediaId
+        }
+
+        if (tempSlide.audio?.length) {
+            layoutSlide.audio = tempSlide.audio.map((path: string) => {
+                const audioId = getMediaId(path)
+                media[audioId] = { name: getFileName(path), path, type: "audio" }
+                return audioId
+            })
         }
 
         const slide: Slide = {
@@ -859,6 +1003,7 @@ function getArrangements(arrangements: any): any[] {
 
     return arrangements
         .map((arr) => ({
+            id: arr.uuid?.string || "",
             name: arr.name,
             groups: arr.groupIdentifiers?.map((a: any) => a.string) || []
         }))
@@ -888,10 +1033,19 @@ function getSlides(cues: any): Record<string, any> {
         const baseSlide = slide.actions?.find((a: any) => a.slide?.presentation)?.slide?.presentation?.baseSlide || {}
         if (!baseSlide) return
 
+        const mediaActions = (slide.actions || []).filter((a: any) => a.media?.element?.url && a.isEnabled !== false)
+        const visual = mediaActions.find((a: any) => !isProAudioAction(a))
+        const audio = mediaActions
+            .filter(isProAudioAction)
+            .map((a: any) => proURLToPath(a.media.element.url))
+            .filter(Boolean)
+
         slides[slide.uuid.string] = {
             name: slide.name,
             disabled: !slide.isEnabled,
-            media: slide.actions?.find((a: any) => a.media?.element)?.media?.element?.url?.absoluteString,
+            media: visual ? proURLToPath(visual.media.element.url) : "",
+            mediaLoop: visual ? getVideoLoop(visual.media) : undefined,
+            audio,
             backgroundColor: getColorValue(baseSlide.backgroundColor),
             size: baseSlide.size,
             items: baseSlide.elements?.map(getItem) || []
@@ -899,6 +1053,60 @@ function getSlides(cues: any): Record<string, any> {
     })
 
     return slides
+}
+
+const AUDIO_EXTENSIONS = ["mp3", "wav", "m4a", "aac", "flac", "ogg", "aif", "aiff", "wma"]
+
+function isProAudioAction(action: any): boolean {
+    const media = action.media
+    if (media.audio) return true
+    if (media.image || media.video || media.liveVideo) return false
+    if (media.element?.audio) return true
+    const path = proURLToPath(media.element?.url) || ""
+    return AUDIO_EXTENSIONS.includes(getExtension(path).toLowerCase())
+}
+
+function getVideoLoop(media: any): boolean | undefined {
+    const behavior = media.video?.playbackBehavior
+    if (behavior === undefined) return undefined
+    return behavior !== 0 && behavior !== "PLAYBACK_BEHAVIOR_STOP"
+}
+
+const PRO_ROOT_FOLDERS: Record<string, string> = {
+    ROOT_USER_HOME: "",
+    ROOT_USER_DOCUMENTS: "Documents",
+    ROOT_USER_DOWNLOADS: "Downloads",
+    ROOT_USER_MUSIC: "Music",
+    ROOT_USER_PICTURES: "Pictures",
+    ROOT_USER_VIDEOS: "Movies",
+    ROOT_USER_DESKTOP: "Desktop"
+}
+
+// ProPresenter stores media as a file:// URL (percent-encoded), sometimes with a path relative to a known folder
+export function proURLToPath(url: any): string {
+    if (!url) return ""
+    const absolute: string = url.absoluteString || ""
+    if (absolute.startsWith("file://")) {
+        let path = absolute.slice("file://".length)
+        if (path.startsWith("localhost/")) path = path.slice("localhost".length)
+        try {
+            path = decodeURIComponent(path)
+        } catch {
+            // keep the raw path if it is not valid percent-encoding
+        }
+        // Windows: file:///C:/...
+        if (/^\/[a-z]:\//i.test(path)) path = path.slice(1).replace(/\//g, "\\")
+        return path
+    }
+    if (absolute) return absolute
+
+    const local = url.local
+    const relative: string = local?.path || url.relativePath || ""
+    if (!relative) return ""
+    const root = typeof local?.root === "string" ? local.root : ""
+    const home: string = (globalThis as any).process?.env?.HOME || ""
+    if (root in PRO_ROOT_FOLDERS && home) return [home, PRO_ROOT_FOLDERS[root], relative].filter(Boolean).join("/")
+    return relative
 }
 
 function getItem(item: any) {
@@ -913,15 +1121,7 @@ function decodeRTF(text: string): string {
     return RTFToText(decodeBase64(text))
 }
 
+// ProPresenter colors are 0-1 floats (a missing channel is 0)
 function getColorValue(color: { red: number; green: number; blue: number; alpha: number }): string {
-    if (!color) return ""
-
-    const rgba = {
-        red: color.red || 255,
-        green: color.green || 255,
-        blue: color.blue || 255,
-        alpha: color.alpha || 1
-    }
-
-    return `rgb(${rgba.red.toFixed(2)} ${rgba.green.toFixed(2)} ${rgba.blue.toFixed(2)} / ${rgba.alpha.toFixed(1)})`
+    return proColorToCSS(color)
 }
