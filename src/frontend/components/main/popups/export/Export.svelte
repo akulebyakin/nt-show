@@ -51,7 +51,8 @@
         txt: "txt",
         pdf: "pdf",
         project: "zip",
-        image: "jpg"
+        image: "jpg",
+        pro: "propresenter"
     }
 
     $: typeName = exportTypes.find((a) => a.id === exportType)?.name || ""

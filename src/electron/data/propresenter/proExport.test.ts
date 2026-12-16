@@ -1,0 +1,92 @@
+import { join } from "path"
+import { describe, expect, it } from "vitest"
+import type { Show } from "../../../types/Show"
+import { buildRTF, cssColorToRGBA, getTextStyle, showToPresentation } from "./proExport"
+import { decodePro, encodeShowToPro } from "./proEncode"
+
+const PROTO = join(__dirname, "..", "..", "..", "..", "public", "proto", "presentation.proto")
+
+function line(text: string, style = "font-size: 90px;font-family: Montserrat;color: #ffd166;font-weight: 700;") {
+    return { align: "text-align: center;", text: [{ value: text, style }] }
+}
+
+const show: Show = {
+    name: "Благодать Твоя",
+    category: "song",
+    settings: { activeLayout: "layout1", template: null },
+    timestamps: { created: 1, modified: 1_700_000_000_000, used: null },
+    meta: { title: "Благодать Твоя", author: "Автор", CCLI: "1234567", year: "2024", key: "G" },
+    media: { bg1: { path: "/Users/test/Media/Фон.mp4", type: "video" } },
+    slides: {
+        v1: { group: "Куплет 1", color: "#3a67d6", globalGroup: "verse", settings: {}, notes: "Тихо", items: [{ style: "left:100px;top:200px;width:1720px;height:680px;", lines: [line("Ты нашёл меня в пути,"), line("когда я был один")] }], children: ["v1b"] },
+        v1b: { group: null, color: null, settings: {}, notes: "", items: [{ style: "left:100px;top:200px;width:1720px;height:680px;", lines: [line("Ты зажёг во мне огонь")] }] },
+        c: { group: "", color: null, globalGroup: "chorus", settings: {}, notes: "", items: [{ style: "", lines: [line("Благодать Твоя {ведёт} меня домой")] }] }
+    },
+    layouts: {
+        layout1: { name: "Основная", notes: "", slides: [{ id: "v1", background: "bg1" }, { id: "c" }, { id: "v1" }, { id: "c" }] },
+        layout2: { name: "Короткая", notes: "", slides: [{ id: "c" }] }
+    }
+} as any
+
+describe("ProPresenter 7 export", () => {
+    it("parses CSS colors", () => {
+        expect(cssColorToRGBA("#ff0000")).toEqual({ red: 1, green: 0, blue: 0, alpha: 1 })
+        expect(cssColorToRGBA("rgb(0 255 0 / 0.5)")).toMatchObject({ green: 1, alpha: 0.5 })
+        expect(cssColorToRGBA("rgba(0, 0, 255, 1)")).toMatchObject({ blue: 1 })
+    })
+
+    it("reads text style from FreeShow items", () => {
+        const style = getTextStyle(show.slides.v1.items[0])
+        expect(style).toMatchObject({ family: "Montserrat", fontName: "Montserrat-Bold", size: 90, bold: true, align: "center" })
+    })
+
+    it("writes unicode-escaped RTF", () => {
+        const rtf = buildRTF(["Привет {мир}"], getTextStyle(show.slides.v1.items[0]))
+        expect(rtf.startsWith("{\\rtf1")).toBe(true)
+        expect(rtf).toContain("\\u1055 ")
+        expect(rtf).toContain("\\{")
+        expect(rtf).toContain("\\fs180")
+    })
+
+    it("maps groups, slides and arrangements", () => {
+        const p = showToPresentation(show, "show1")
+        expect(p.cueGroups.map((g) => g.group.name)).toEqual(["Куплет 1", "Chorus"])
+        expect(p.cueGroups[0].cueIdentifiers).toHaveLength(2) // parent + child
+        expect(p.cues).toHaveLength(3)
+        expect(p.arrangements.map((a) => a.name)).toEqual(["Основная", "Короткая"])
+        expect(p.arrangements[0].groupIdentifiers).toHaveLength(4)
+        expect(p.selectedArrangement).toEqual(p.arrangements[0].uuid)
+        // stable ids
+        expect(showToPresentation(show, "show1").uuid).toEqual(p.uuid)
+    })
+
+    it("round-trips through the binary .pro format", async () => {
+        const buffer = await encodeShowToPro(show, "show1", PROTO)
+        expect(buffer.length).toBeGreaterThan(500)
+
+        const decoded = await decodePro(buffer, PROTO)
+        expect(decoded.name).toBe("Благодать Твоя")
+        expect(decoded.applicationInfo.application).toBe(1)
+        expect(decoded.cueGroups).toHaveLength(2)
+        expect(decoded.cueGroups[0].group.color.blue).toBeCloseTo(0xd6 / 255, 2)
+        expect(decoded.ccli).toMatchObject({ songNumber: 1234567, copyrightYear: 2024, author: "Автор" })
+        expect(decoded.musicKey).toBe("G")
+
+        const firstCue = decoded.cues[0]
+        const slideAction = firstCue.actions.find((a: any) => a.slide)
+        const element = slideAction.slide.presentation.baseSlide.elements[0].element
+        expect(element.bounds).toMatchObject({ origin: { x: 100, y: 200 }, size: { width: 1720, height: 680 } })
+        expect(element.text.attributes.font).toMatchObject({ name: "Montserrat-Bold", size: 90 })
+
+        const rtf = Buffer.from(element.text.rtfData, "base64").toString("utf8")
+        const unescaped = rtf.replace(/\\u(-?\d+) /g, (_m, n) => String.fromCharCode(Number(n) < 0 ? Number(n) + 0x10000 : Number(n)))
+        expect(unescaped).toContain("Ты нашёл меня в пути,")
+        expect(unescaped).toContain("когда я был один")
+
+        const media = firstCue.actions.find((a: any) => a.media)
+        expect(media.media.element.url.absoluteString).toBe("file:///Users/test/Media/%D0%A4%D0%BE%D0%BD.mp4")
+
+        const notes = Buffer.from(slideAction.slide.presentation.notes.rtfData, "base64").toString("utf8")
+        expect(notes).toContain("\\u1058 ")
+    })
+})

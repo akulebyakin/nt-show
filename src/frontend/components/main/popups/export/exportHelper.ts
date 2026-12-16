@@ -9,7 +9,8 @@ export const exportFormats: Option[] = [
     { name: "formats.show", id: "show" }, // (json) - can also just be copied from the Shows folder
     { name: "edit.text", id: "txt" },
     { name: "PDF", id: "pdf" },
-    { name: "items.image", id: "image" }
+    { name: "items.image", id: "image" },
+    { name: "ProPresenter 7", id: "pro" }
     // {name: "CSV", id: "csv"} // probably not needed
     // {name: "ChordPro", id: "chordpro"}
 ]

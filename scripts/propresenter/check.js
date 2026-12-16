@@ -1,0 +1,251 @@
+// Checks ProPresenter 7 files against NT Show's .pro support.
+// Usage (after `npm run build:electron:dev`): node scripts/propresenter/check.js <folder or .pro files...> [--out <folder>]
+// For every .pro file it decodes the document, rebuilds it as an NT Show song, exports it back to .pro
+// and compares groups, slides, arrangements and text. With --out the re-exported files are written there
+// so they can be opened in ProPresenter. Prints a summary only (no song text), plus a JSON report.
+
+const fs = require("fs")
+const path = require("path")
+
+const build = path.join(__dirname, "..", "..", "build", "electron", "data", "propresenter")
+if (!fs.existsSync(path.join(build, "proEncode.js"))) {
+    console.error("Run `npm run build:electron:dev` first.")
+    process.exit(1)
+}
+const { decodePro, encodeShowToPro } = require(path.join(build, "proEncode.js"))
+const PROTO = path.join(__dirname, "..", "..", "public", "proto", "presentation.proto")
+
+const args = process.argv.slice(2)
+const outIndex = args.indexOf("--out")
+const outDir = outIndex >= 0 ? args[outIndex + 1] : ""
+const inputs = args.filter((a, i) => i !== outIndex && i !== outIndex + 1)
+if (!inputs.length) {
+    console.error("Usage: node scripts/propresenter/check.js <folder or files> [--out <folder>]")
+    process.exit(1)
+}
+
+function collect(p, list = []) {
+    const stat = fs.statSync(p)
+    if (stat.isDirectory()) fs.readdirSync(p).forEach((name) => !name.startsWith(".") && collect(path.join(p, name), list))
+    else if (p.toLowerCase().endsWith(".pro")) list.push(p)
+    return list
+}
+
+// remove a "{\\keyword ...}" group including nested groups
+function stripGroups(s, keywords) {
+    for (const keyword of keywords) {
+        let index
+        while ((index = s.search(new RegExp("\\{\\\\(\\*\\\\)?" + keyword + "\\b"))) >= 0) {
+            let depth = 0
+            let end = index
+            for (; end < s.length; end++) {
+                if (s[end] === "\\") {
+                    end++
+                    continue
+                }
+                if (s[end] === "{") depth++
+                else if (s[end] === "}" && --depth === 0) break
+            }
+            s = s.slice(0, index) + s.slice(end + 1)
+        }
+    }
+    return s
+}
+
+function rtfToText(rtf) {
+    if (!rtf) return ""
+    const codepage = (rtf.match(/\\ansicpg(\d+)/) || [])[1] || "1252"
+    let decoder
+    try {
+        decoder = new TextDecoder("windows-" + codepage)
+    } catch {
+        decoder = new TextDecoder("windows-1252")
+    }
+
+    let s = stripGroups(rtf, ["fonttbl", "colortbl", "expandedcolortbl", "stylesheet", "info", "listtable", "listoverridetable"])
+    s = s.replace(/\\\\/g, "\u0001").replace(/\\\{/g, "\u0002").replace(/\\\}/g, "\u0003")
+    s = s.replace(/\\u8232 ?\??/g, "\n")
+    s = s.replace(/\\u(-?\d+) ?\??/g, (_m, n) => String.fromCharCode(Number(n) < 0 ? Number(n) + 0x10000 : Number(n)))
+    s = s.replace(/(?:\\'[0-9a-f]{2})+/gi, (m) =>
+        decoder.decode(
+            Uint8Array.from(
+                m
+                    .split("\\'")
+                    .filter(Boolean)
+                    .map((h) => parseInt(h, 16))
+            )
+        )
+    )
+    s = s.replace(/\\par[d]?\b ?|\\\n|\\line ?/g, (m) => (m.startsWith("\\pard") ? "" : "\n"))
+    s = s.replace(/\{\\\*\\[^{}]*\}/g, "")
+    s = s.replace(/\\[a-zA-Z]+-?\d* ?/g, "")
+    s = s
+        .replace(/[{}]/g, "")
+        .replace(/\u0001/g, "\\")
+        .replace(/\u0002/g, "{")
+        .replace(/\u0003/g, "}")
+    return s
+        .split("\n")
+        .map((l) => l.trim())
+        .filter(Boolean)
+        .join("\n")
+}
+
+function colorToCSS(c) {
+    if (!c) return null
+    const v = (x) => Math.round((x || 0) * 255)
+    return `rgb(${v(c.red)} ${v(c.green)} ${v(c.blue)} / ${c.alpha ?? 1})`
+}
+
+function rtfOf(element) {
+    const data = element?.text?.rtfData
+    return data ? Buffer.from(data, "base64").toString("utf8") : ""
+}
+
+// ProPresenter document -> NT Show (FreeShow) show object
+function proToShow(doc) {
+    const slides = {}
+    const media = {}
+    const cueById = {}
+    ;(doc.cues || []).forEach((cue) => (cueById[cue.uuid?.string] = cue))
+
+    const groupParent = {}
+    ;(doc.cueGroups || []).forEach((cg, gi) => {
+        const ids = (cg.cueIdentifiers || []).map((u) => u.string).filter((id) => cueById[id])
+        if (!ids.length) return
+        const parentId = "g" + gi
+        groupParent[cg.group?.uuid?.string] = parentId
+        ids.forEach((cueId, i) => {
+            const cue = cueById[cueId]
+            const base = cue.actions?.find((a) => a.slide?.presentation)?.slide?.presentation?.baseSlide || {}
+            const items = (base.elements || [])
+                .map((e) => e.element)
+                .filter((e) => e?.text?.rtfData)
+                .map((e) => {
+                    const font = e.text.attributes?.font || {}
+                    const color = colorToCSS(e.text.attributes?.textSolidFill) || "#ffffff"
+                    const family = (font.family || font.name || "").replace(/-.*$/, "")
+                    const style = `font-size:${font.size || 100}px;font-family:${family};color:${color};${font.bold ? "font-weight:700;" : ""}${font.italic ? "font-style:italic;" : ""}`
+                    const b = e.bounds || {}
+                    return {
+                        style: `left:${b.origin?.x || 0}px;top:${b.origin?.y || 0}px;width:${b.size?.width || 1920}px;height:${b.size?.height || 1080}px;`,
+                        lines: rtfToText(rtfOf(e))
+                            .split("\n")
+                            .map((value) => ({ align: "text-align: center;", text: [{ value, style }] }))
+                    }
+                })
+            const id = i === 0 ? parentId : `${parentId}_${i}`
+            slides[id] = { group: i === 0 ? cg.group?.name || "" : null, color: i === 0 ? colorToCSS(cg.group?.color) : null, settings: { resolution: base.size }, notes: "", items }
+            if (i > 0) (slides[parentId].children ||= []).push(id)
+        })
+    })
+
+    const layouts = {}
+    const arrangements = doc.arrangements?.length ? doc.arrangements : [{ name: "", groupIdentifiers: (doc.cueGroups || []).map((g) => g.group?.uuid) }]
+    arrangements.forEach((arr, i) => {
+        layouts["l" + i] = {
+            name: arr.name || "",
+            notes: "",
+            slides: (arr.groupIdentifiers || [])
+                .map((u) => groupParent[u?.string])
+                .filter(Boolean)
+                .map((id) => ({ id }))
+        }
+    })
+
+    return {
+        name: doc.name || "",
+        category: null,
+        settings: { activeLayout: "l0", template: null },
+        timestamps: { created: Date.now(), modified: null, used: null },
+        meta: { title: doc.ccli?.songTitle, author: doc.ccli?.author, CCLI: doc.ccli?.songNumber ? String(doc.ccli.songNumber) : "" },
+        slides,
+        layouts,
+        media
+    }
+}
+
+function summarize(doc) {
+    const groups = (doc.cueGroups || []).map((g) => ({ name: g.group?.name || "", cues: (g.cueIdentifiers || []).length }))
+    const texts = []
+    const fonts = new Set()
+    let mediaActions = 0
+    const elementKinds = {}
+    ;(doc.cues || []).forEach((cue) => {
+        cue.actions?.forEach((a) => {
+            if (a.media) mediaActions++
+            a.slide?.presentation?.baseSlide?.elements?.forEach((e) => {
+                const el = e.element || {}
+                const kind = el.text?.rtfData ? "text" : el.fill?.media ? "media" : el.fill ? "shape" : "other"
+                elementKinds[kind] = (elementKinds[kind] || 0) + 1
+                if (el.text?.attributes?.font?.name) fonts.add(el.text.attributes.font.name)
+                if (el.text?.rtfData) texts.push(rtfToText(rtfOf(el)))
+            })
+        })
+    })
+    return { groups, cues: (doc.cues || []).length, arrangements: (doc.arrangements || []).map((a) => ({ name: a.name, groups: (a.groupIdentifiers || []).length })), fonts: [...fonts], mediaActions, elementKinds, texts }
+}
+
+;(async () => {
+    const files = inputs.flatMap((p) => collect(path.resolve(p)))
+    if (outDir) fs.mkdirSync(outDir, { recursive: true })
+    const report = []
+
+    for (const file of files) {
+        const name = path.basename(file)
+        const entry = { file: name, ok: false, problems: [] }
+        try {
+            const original = await decodePro(fs.readFileSync(file), PROTO)
+            const a = summarize(original)
+            const show = proToShow(original)
+            const buffer = await encodeShowToPro(show, name, PROTO)
+            const again = await decodePro(buffer, PROTO)
+            const b = summarize(again)
+
+            if (outDir) fs.writeFileSync(path.join(outDir, name), buffer)
+
+            const groupNames = (s) =>
+                s.groups
+                    .filter((g) => g.cues)
+                    .map((g) => g.name)
+                    .join(" | ")
+            if (groupNames(a) !== groupNames(b)) entry.problems.push("group names differ")
+            const cueCount = (s) => s.groups.reduce((n, g) => n + g.cues, 0)
+            if (cueCount(a) !== cueCount(b)) entry.problems.push(`slides in groups ${cueCount(a)} -> ${cueCount(b)}`)
+            if (a.arrangements.length !== b.arrangements.length) entry.problems.push(`arrangements ${a.arrangements.length} -> ${b.arrangements.length}`)
+            const textA = a.texts.join("\n").replace(/\s+/g, " ").trim()
+            const textB = b.texts.join("\n").replace(/\s+/g, " ").trim()
+            if (textA !== textB) entry.problems.push("text differs")
+
+            Object.assign(entry, {
+                ok: !entry.problems.length,
+                name: original.name,
+                groups: a.groups.length,
+                slides: a.cues,
+                arrangements: a.arrangements.length,
+                fonts: a.fonts,
+                mediaActions: a.mediaActions,
+                elementKinds: a.elementKinds,
+                appVersion: original.applicationInfo?.applicationVersion
+            })
+            if (textA !== textB) {
+                const wa = textA.split(" "),
+                    wb = textB.split(" ")
+                const i = wa.findIndex((w, k) => w !== wb[k])
+                entry.firstTextDifference = { at: i, original: wa.slice(Math.max(0, i - 3), i + 4).join(" "), exported: wb.slice(Math.max(0, i - 3), i + 4).join(" ") }
+            }
+        } catch (err) {
+            entry.problems.push("error: " + (err?.message || String(err)))
+        }
+        report.push(entry)
+        console.log(`${entry.ok ? "OK  " : "FAIL"} ${name}${entry.problems.length ? "  -> " + entry.problems.join("; ") : ""}`)
+    }
+
+    const ok = report.filter((r) => r.ok).length
+    console.log(`\n${ok}/${report.length} files round-trip cleanly`)
+    const fonts = [...new Set(report.flatMap((r) => r.fonts || []))]
+    console.log("Fonts used:", fonts.join(", ") || "-")
+    const reportPath = path.join(outDir || process.cwd(), "propresenter-check.json")
+    fs.writeFileSync(reportPath, JSON.stringify(report, null, 2))
+    console.log("Report:", reportPath)
+})()
