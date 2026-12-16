@@ -194,9 +194,11 @@ function summarize(doc) {
 
     for (const file of files) {
         // two inputs can share a file name (e.g. the same song in two folders): never overwrite
+        // compare like macOS does: NFC-normalized and case-insensitive
+        const key = (n) => n.normalize("NFC").toLowerCase()
         let name = path.basename(file)
-        for (let i = 2; usedNames.has(name); i++) name = path.basename(file, ".pro") + ` (${i}).pro`
-        usedNames.add(name)
+        for (let i = 2; usedNames.has(key(name)); i++) name = path.basename(file, ".pro") + ` (${i}).pro`
+        usedNames.add(key(name))
         const entry = { file: name, ok: false, problems: [] }
         try {
             const original = await decodePro(fs.readFileSync(file), PROTO)
