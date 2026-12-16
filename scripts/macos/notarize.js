@@ -7,10 +7,16 @@ exports.default = async function notarizing(context) {
     const { electronPlatformName, appOutDir } = context
     if (electronPlatformName !== "darwin") return
 
+    // skip when no Apple credentials are set (local / unsigned builds)
+    if (!process.env.APPLE_ID || !process.env.APPLE_APP_SPECIFIC_PASSWORD || !process.env.APPLE_TEAM_ID) {
+        console.log("Skipping notarization: APPLE_ID, APPLE_APP_SPECIFIC_PASSWORD or APPLE_TEAM_ID is not set")
+        return
+    }
+
     const appName = context.packager.appInfo.productFilename
 
     return await notarize({
-        appBundleId: "app.freeshow",
+        appBundleId: context.packager.appInfo.id,
         appPath: `${appOutDir}/${appName}.app`,
         appleId: process.env.APPLE_ID,
         appleIdPassword: process.env.APPLE_APP_SPECIFIC_PASSWORD,
