@@ -65,6 +65,31 @@ describe("ProPresenter 7 export", () => {
         expect(showToPresentation(reordered, "show1").cueGroups.map((g) => g.group.name)).toEqual(["Куплет 1", "Chorus"])
     })
 
+    it("exports images, videos and audio, child slides keep their own media", () => {
+        const withMedia = {
+            ...show,
+            media: { ...show.media, img: { path: "/m/Фон #1.jpg" }, snd: { path: "/m/click.mp3", type: "audio" } },
+            layouts: { layout1: { name: "", notes: "", slides: [{ id: "v1", background: "img", children: { v1b: { background: "bg1", audio: ["snd"] } } }, { id: "c" }] } }
+        } as any
+        const p = showToPresentation(withMedia, "show1")
+        const mediaOf = (cue: any) => cue.actions.filter((a: any) => a.media).map((a: any) => a.media)
+        const [parent, child, chorus] = p.cues.map(mediaOf)
+        expect(parent).toHaveLength(1)
+        expect(parent[0].image).toEqual({})
+        expect(parent[0].element.url.absoluteString).toBe("file:///m/%D0%A4%D0%BE%D0%BD%20%231.jpg")
+        expect(child.map((m: any) => Object.keys(m).find((k) => ["image", "video", "audio"].includes(k)))).toEqual(["video", "audio"])
+        expect(chorus).toHaveLength(0)
+    })
+
+    it("keeps media kinds through the binary format", async () => {
+        const withAudio = { ...show, media: { ...show.media, snd: { path: "/m/click.mp3", type: "audio" } }, layouts: { layout1: { name: "", notes: "", slides: [{ id: "v1", background: "bg1", audio: ["snd"] }] } } } as any
+        const decoded: any = await decodePro(await encodeShowToPro(withAudio, "show1", PROTO), PROTO)
+        const media = decoded.cues[0].actions.filter((a: any) => a.media).map((a: any) => a.media)
+        expect(media[0].video).toBeDefined()
+        expect(media[1].audio).toBeDefined()
+        expect(media[1].element.url.absoluteString).toBe("file:///m/click.mp3")
+    })
+
     it("round-trips through the binary .pro format", async () => {
         const buffer = await encodeShowToPro(show, "show1", PROTO)
         expect(buffer.length).toBeGreaterThan(500)

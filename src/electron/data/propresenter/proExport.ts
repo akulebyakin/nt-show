@@ -279,24 +279,14 @@ function buildCue(show: Show, slideId: string, slide: Slide, layoutSlide: SlideD
         }
     ]
 
-    // background media on the layout slide
+    // background media and audio on the layout slide
     const mediaId = layoutSlide?.background
     const media = mediaId ? show.media?.[mediaId] : null
-    if (media?.path) {
-        actions.push({
-            uuid: proUUID(`${seed}-media-action`),
-            isEnabled: true,
-            type: 2, // ACTION_TYPE_MEDIA
-            media: {
-                element: {
-                    uuid: proUUID(`${seed}-media`),
-                    url: { absoluteString: toFileURL(media.path), platform: process.platform === "win32" ? 2 : 1 },
-                    metadata: {}
-                },
-                layerType: 0 // background
-            }
-        })
-    }
+    if (media?.path) actions.push(buildMediaAction(media, `${seed}-media`))
+    ;(layoutSlide?.audio || []).forEach((audioId, i) => {
+        const audio = show.media?.[audioId]
+        if (audio?.path) actions.push(buildMediaAction({ ...audio, type: "audio" }, `${seed}-audio-${i}`))
+    })
 
     return {
         uuid: proUUID(`${seed}-cue`),
@@ -308,10 +298,51 @@ function buildCue(show: Show, slideId: string, slide: Slide, layoutSlide: SlideD
     }
 }
 
-function toFileURL(path: string): string {
+const AUDIO_EXTENSIONS = ["mp3", "wav", "m4a", "aac", "flac", "ogg", "aif", "aiff", "wma"]
+const IMAGE_EXTENSIONS = ["jpg", "jpeg", "png", "gif", "bmp", "webp", "tif", "tiff", "heic", "svg"]
+
+export function getProMediaKind(media: { path?: string; type?: string }): "image" | "video" | "audio" {
+    if (media.type === "audio") return "audio"
+    if (media.type === "image") return "image"
+    if (media.type === "video") return "video"
+    const ext = (media.path || "").split(".").pop()?.toLowerCase() || ""
+    if (AUDIO_EXTENSIONS.includes(ext)) return "audio"
+    if (IMAGE_EXTENSIONS.includes(ext)) return "image"
+    return "video"
+}
+
+function buildMediaAction(media: { path?: string; type?: string; loop?: boolean }, seed: string) {
+    const kind = getProMediaKind(media)
+    const typeData: any = {}
+    if (kind === "image") typeData.image = {}
+    else if (kind === "video")
+        typeData.video = { playbackBehavior: media.loop === false ? 0 : 1 } // loop by default, like backgrounds in Pro
+    else typeData.audio = { playbackBehavior: media.loop ? 1 : 0, audioType: 0 }
+
+    return {
+        uuid: proUUID(`${seed}-action`),
+        isEnabled: true,
+        type: 2, // ACTION_TYPE_MEDIA
+        media: {
+            element: {
+                uuid: proUUID(seed),
+                url: { absoluteString: toFileURL(media.path || ""), platform: process.platform === "win32" ? 2 : 1 },
+                metadata: {}
+            },
+            layerType: 0, // background layer
+            ...typeData
+        }
+    }
+}
+
+export function toFileURL(path: string): string {
     if (/^[a-z]+:\/\//i.test(path)) return path
     const normalized = path.replace(/\\/g, "/")
-    return "file://" + (normalized.startsWith("/") ? "" : "/") + encodeURI(normalized)
+    const encoded = normalized
+        .split("/")
+        .map((part, i) => (i === 0 && /^[a-z]:$/i.test(part) ? part : encodeURIComponent(part)))
+        .join("/")
+    return "file://" + (normalized.startsWith("/") ? "" : "/") + encoded
 }
 
 function capitalize(text: string) {
@@ -354,7 +385,10 @@ export function showToPresentation(show: Show, showId = show.id || "") {
 
         const slideIds = [parentId, ...(parent.children || [])].filter((id) => show.slides[id])
         const cueIds = slideIds.map((id) => {
-            const cue = buildCue({ ...show, id: seed }, id, show.slides[id], layoutSlideById[parentId] || null)
+            const parentLayout = layoutSlideById[parentId] || null
+            // a child slide's own media lives in the parent's layout entry under `children`
+            const layoutData = id === parentId ? parentLayout : ({ ...(parentLayout?.children?.[id] || {}), disabled: parentLayout?.disabled } as SlideData)
+            const cue = buildCue({ ...show, id: seed }, id, show.slides[id], layoutData)
             cues.push(cue)
             return cue.uuid
         })

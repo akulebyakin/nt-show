@@ -706,6 +706,12 @@ export function convertProToSlides(song: any): ConvertedShow {
     const layouts: any[] = []
     const tempLayouts: Record<string, SlideData> = {}
     const idMap = new Map<string, string>()
+    // one media entry per file, shared by every slide that uses it
+    const mediaIds = new Map<string, string>()
+    const getMediaId = (path: string) => {
+        if (!mediaIds.has(path)) mediaIds.set(path, uid())
+        return mediaIds.get(path)!
+    }
 
     const tempSlides = getSlides(song.cues || [])
     const tempGroups = getGroups(song.cueGroups || [])
@@ -746,6 +752,13 @@ export function convertProToSlides(song: any): ConvertedShow {
         const allSlides = group.slides.map((id: string, i: number) => createSlide(id, i === 0, { color: group.color, name: group.name }))
         if (allSlides.length > 1 && slides[allSlides[0].id]) {
             slides[allSlides[0].id].children = allSlides.slice(1).map(({ id }: SlideData) => id)
+
+            // media on the other slides of a group is stored on the parent's layout entry
+            const childData: Record<string, any> = {}
+            allSlides.slice(1).forEach(({ id, ...data }: SlideData) => {
+                if (Object.keys(data).length) childData[id] = data
+            })
+            if (Object.keys(childData).length) allSlides[0].children = childData
         }
 
         return allSlides[0]
@@ -764,10 +777,19 @@ export function convertProToSlides(song: any): ConvertedShow {
         if (tempSlide.disabled) layoutSlide.disabled = true
 
         if (tempSlide.media) {
-            const mediaId = uid()
             const path = tempSlide.media
+            const mediaId = getMediaId(path)
             media[mediaId] = { name: getFileName(path), path, type: getMediaType(getExtension(path)) }
+            if (tempSlide.mediaLoop !== undefined) media[mediaId].loop = tempSlide.mediaLoop
             layoutSlide.background = mediaId
+        }
+
+        if (tempSlide.audio?.length) {
+            layoutSlide.audio = tempSlide.audio.map((path: string) => {
+                const audioId = getMediaId(path)
+                media[audioId] = { name: getFileName(path), path, type: "audio" }
+                return audioId
+            })
         }
 
         const slide: Slide = {
@@ -888,10 +910,19 @@ function getSlides(cues: any): Record<string, any> {
         const baseSlide = slide.actions?.find((a: any) => a.slide?.presentation)?.slide?.presentation?.baseSlide || {}
         if (!baseSlide) return
 
+        const mediaActions = (slide.actions || []).filter((a: any) => a.media?.element?.url && a.isEnabled !== false)
+        const visual = mediaActions.find((a: any) => !isProAudioAction(a))
+        const audio = mediaActions
+            .filter(isProAudioAction)
+            .map((a: any) => proURLToPath(a.media.element.url))
+            .filter(Boolean)
+
         slides[slide.uuid.string] = {
             name: slide.name,
             disabled: !slide.isEnabled,
-            media: slide.actions?.find((a: any) => a.media?.element)?.media?.element?.url?.absoluteString,
+            media: visual ? proURLToPath(visual.media.element.url) : "",
+            mediaLoop: visual ? getVideoLoop(visual.media) : undefined,
+            audio,
             backgroundColor: getColorValue(baseSlide.backgroundColor),
             size: baseSlide.size,
             items: baseSlide.elements?.map(getItem) || []
@@ -899,6 +930,60 @@ function getSlides(cues: any): Record<string, any> {
     })
 
     return slides
+}
+
+const AUDIO_EXTENSIONS = ["mp3", "wav", "m4a", "aac", "flac", "ogg", "aif", "aiff", "wma"]
+
+function isProAudioAction(action: any): boolean {
+    const media = action.media
+    if (media.audio) return true
+    if (media.image || media.video || media.liveVideo) return false
+    if (media.element?.audio) return true
+    const path = proURLToPath(media.element?.url) || ""
+    return AUDIO_EXTENSIONS.includes(getExtension(path).toLowerCase())
+}
+
+function getVideoLoop(media: any): boolean | undefined {
+    const behavior = media.video?.playbackBehavior
+    if (behavior === undefined) return undefined
+    return behavior !== 0 && behavior !== "PLAYBACK_BEHAVIOR_STOP"
+}
+
+const PRO_ROOT_FOLDERS: Record<string, string> = {
+    ROOT_USER_HOME: "",
+    ROOT_USER_DOCUMENTS: "Documents",
+    ROOT_USER_DOWNLOADS: "Downloads",
+    ROOT_USER_MUSIC: "Music",
+    ROOT_USER_PICTURES: "Pictures",
+    ROOT_USER_VIDEOS: "Movies",
+    ROOT_USER_DESKTOP: "Desktop"
+}
+
+// ProPresenter stores media as a file:// URL (percent-encoded), sometimes with a path relative to a known folder
+export function proURLToPath(url: any): string {
+    if (!url) return ""
+    const absolute: string = url.absoluteString || ""
+    if (absolute.startsWith("file://")) {
+        let path = absolute.slice("file://".length)
+        if (path.startsWith("localhost/")) path = path.slice("localhost".length)
+        try {
+            path = decodeURIComponent(path)
+        } catch {
+            // keep the raw path if it is not valid percent-encoding
+        }
+        // Windows: file:///C:/...
+        if (/^\/[a-z]:\//i.test(path)) path = path.slice(1).replace(/\//g, "\\")
+        return path
+    }
+    if (absolute) return absolute
+
+    const local = url.local
+    const relative: string = local?.path || url.relativePath || ""
+    if (!relative) return ""
+    const root = typeof local?.root === "string" ? local.root : ""
+    const home: string = (globalThis as any).process?.env?.HOME || ""
+    if (root in PRO_ROOT_FOLDERS && home) return [home, PRO_ROOT_FOLDERS[root], relative].filter(Boolean).join("/")
+    return relative
 }
 
 function getItem(item: any) {
