@@ -267,6 +267,43 @@ function findInLibraries(fileName: string, ctx: ResolveContext): string | null {
     return null
 }
 
+// .pro files near the playlist (e.g. Propresenter/Songs next to Propresenter/Playlists), by normalized name
+function indexNearbyPresentations(playlistPath: string, levelsUp = 3, maxDepth = 3, maxEntries = 20000): Map<string, string> {
+    const index = new Map<string, string>()
+    let seen = 0
+    const visited = new Set<string>()
+
+    const walk = (folder: string, depth: number) => {
+        if (depth > maxDepth || seen > maxEntries || visited.has(folder)) return
+        visited.add(folder)
+        let entries: fs.Dirent[] = []
+        try {
+            entries = fs.readdirSync(folder, { withFileTypes: true })
+        } catch {
+            return
+        }
+        for (const entry of entries) {
+            if (++seen > maxEntries || entry.name.startsWith(".")) continue
+            const full = path.join(folder, entry.name)
+            if (entry.isDirectory()) walk(full, depth + 1)
+            else if (entry.name.toLowerCase().endsWith(".pro")) {
+                const key = normalizeName(entry.name)
+                if (!index.has(key)) index.set(key, full)
+            }
+        }
+    }
+
+    // closest folders first, so a song next to the playlist wins over one further away
+    let folder = path.dirname(playlistPath)
+    for (let i = 0; i <= levelsUp; i++) {
+        walk(folder, 0)
+        const parent = path.dirname(folder)
+        if (parent === folder || parent === os.homedir() || parent === path.parse(parent).root) break
+        folder = parent
+    }
+    return index
+}
+
 export async function readProPlaylist(filePath: string, protoDir = getProtoDir(), mediaFolder = ""): Promise<ProPlaylistImport | null> {
     const folder = mediaFolder ? path.join(mediaFolder, path.basename(filePath, path.extname(filePath))) : ""
     // a .proPlaylist is a zip; ProPresenter's own Playlists/<name> files are the bare "data" document
@@ -291,6 +328,7 @@ export async function readProPlaylist(filePath: string, protoDir = getProtoDir()
         else if (e.name !== "data") zipped.set(normalizeName(path.basename(e.name)), e.content)
     })
 
+    let nearby: Map<string, string> | null = null
     const presentations: ProPlaylistImport["presentations"] = {}
     const missing: string[] = []
 
@@ -305,7 +343,8 @@ export async function readProPlaylist(filePath: string, protoDir = getProtoDir()
         let buffer = zipped.get(normalizeName(ext)) || null
         let sourcePath = filePath
         if (!buffer) {
-            const found = candidates.find(exists) || findInLibraries(ext, ctx)
+            nearby ||= indexNearbyPresentations(filePath)
+            const found = candidates.find(exists) || findInLibraries(ext, ctx) || nearby.get(normalizeName(ext)) || null
             if (found) {
                 buffer = fs.readFileSync(found)
                 sourcePath = found

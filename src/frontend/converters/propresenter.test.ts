@@ -41,7 +41,11 @@ describe("ProPresenter 7 import", () => {
     })
 
     it("imports background images and videos, and audio as slide sound", () => {
-        const media = (url: string, extra: any = {}) => ({ isEnabled: true, media: { element: { url: { absoluteString: url } }, ...extra } })
+        // like real ProPresenter files: an empty `audio: {}` on every media action, the kind on the element
+        const media = (url: string, extra: any = {}) => {
+            const { video, image, audio } = extra
+            return { isEnabled: true, media: { audio: {}, ...(video ? { video } : {}), element: { url: { absoluteString: url }, ...(image ? { image: {} } : {}), ...(video ? { video: {} } : {}), ...(audio ? { audio: {} } : {}) } } }
+        }
         const withMedia = (id: string, actions: any[]) => ({ ...cue(id), actions: [...cue(id).actions, ...actions] })
         const song = {
             cues: [withMedia("a", [media("file:///m/bg.jpg", { image: {} })]), withMedia("b", [media("file:///m/loop.mp4", { video: { playbackBehavior: "PLAYBACK_BEHAVIOR_LOOP" } }), media("file:///m/click.mp3", { audio: {} })]), withMedia("c", [media("file:///m/bg.jpg", { image: {} })])],
@@ -63,6 +67,8 @@ describe("ProPresenter 7 import", () => {
         const childData = parentA.children![childId]
         expect(showMedia![childData.background].path).toBe("/m/loop.mp4")
         expect(showMedia![childData.audio[0]].path).toBe("/m/click.mp3")
+        expect(childData.audio).toHaveLength(1)
+        expect(parentA.audio).toBeUndefined()
     })
 
     it("turns a playlist into a project with sections, songs in their arrangement and media", () => {
@@ -107,5 +113,34 @@ describe("ProPresenter 7 import", () => {
         expect(projects).toHaveLength(1)
         expect(projects[0].name).toBe("Zimnica / Friday")
         expect(projects[0].shows).toEqual([{ id: expect.any(String), type: "section", name: "Worship", color: "#ff8000" }, { id: "show-a", layout: "layout-short" }, { id: "show-a" }, { id: "/m/Count down.mp4", name: "Countdown", type: "video" }])
+    })
+
+    it("imports images placed on a slide as media items", () => {
+        const element = (extra: any) => ({ element: { bounds: { origin: { x: 10, y: 20 }, size: { width: 300, height: 200 } }, ...extra } })
+        const song = {
+            cues: [
+                {
+                    uuid: uuid("a"),
+                    actions: [
+                        {
+                            slide: {
+                                presentation: {
+                                    baseSlide: {
+                                        elements: [element({ fill: { enable: true, media: { url: { absoluteString: "file:///m/Logo%201.png" }, image: {} } } }), element({ fill: { enable: false, media: { url: { absoluteString: "file:///m/off.png" } } } })]
+                                    }
+                                }
+                            }
+                        }
+                    ]
+                }
+            ],
+            cueGroups: [group("g1", "Slide", ["a"])],
+            arrangements: []
+        }
+        const { slides } = convertProToSlides(song)
+        const items = Object.values(slides)[0].items
+        expect(items[0]).toMatchObject({ type: "media", src: "/m/Logo 1.png", style: "left:10px;top:20px;width:300px;height:200px;" })
+        // a disabled fill is not an image: only an (empty) text box is kept
+        expect(items.filter((i: any) => i.type === "media")).toHaveLength(1)
     })
 })

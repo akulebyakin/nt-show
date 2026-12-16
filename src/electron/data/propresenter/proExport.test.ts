@@ -76,6 +76,9 @@ describe("ProPresenter 7 export", () => {
         const [parent, child, chorus] = p.cues.map(mediaOf)
         expect(parent).toHaveLength(1)
         expect(parent[0].image).toEqual({})
+        // ProPresenter reads the kind from the media element
+        expect(parent[0].element.image).toEqual({})
+        expect(child[1].element.audio).toEqual({})
         expect(parent[0].element.url.absoluteString).toBe("file:///m/%D0%A4%D0%BE%D0%BD%20%231.jpg")
         expect(child.map((m: any) => Object.keys(m).find((k) => ["image", "video", "audio"].includes(k)))).toEqual(["video", "audio"])
         expect(chorus).toHaveLength(0)
@@ -118,5 +121,13 @@ describe("ProPresenter 7 export", () => {
 
         const notes = Buffer.from(slideAction.slide.presentation.notes.rtfData, "base64").toString("utf8")
         expect(notes).toContain("\\u1058 ")
+    })
+
+    it("exports an image placed on a slide as an element filled with it", () => {
+        const withImage = { ...show, slides: { ...show.slides, c: { ...show.slides.c, items: [{ type: "media", src: "/m/logo.png", style: "left:10px;top:20px;width:300px;height:200px;" }, ...show.slides.c.items] } } } as any
+        const chorus = showToPresentation(withImage, "show1").cues[2]
+        const elements = chorus.actions[0].slide.presentation.baseSlide.elements
+        expect(elements).toHaveLength(2)
+        expect(elements[0].element.fill).toMatchObject({ enable: true, media: { url: { absoluteString: "file:///m/logo.png" }, image: {} } })
     })
 })
