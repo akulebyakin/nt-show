@@ -1,0 +1,82 @@
+name: pr-checks
+
+# Быстрые проверки каждого PR в main (по образцу ci.yml из Church Planning, без тестов).
+# Репозиторий публичный, поэтому GitHub-hosted раннеры бесплатны и без лимита минут.
+# Сборку под Mac проверяем локально перед пушем; здесь собирается то же самое на Linux.
+#   - secrets: запрещённые файлы (.env, ключи, сертификаты) и gitleaks по коммитам PR;
+#   - build: npm run build (фронтенд, серверы, electron) и npm audit на critical в зависимостях приложения;
+#   - workflows: actionlint, если PR меняет .github/workflows;
+#   - ci-ok: единственная обязательная проверка в защите main, auto-merge ждёт именно её.
+on:
+  pull_request:
+    branches: [main]
+
+permissions:
+  contents: read
+
+concurrency:
+  group: pr-checks-${{ github.event.pull_request.number }}
+  cancel-in-progress: true
+
+jobs:
+  secrets:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v5
+        with:
+          fetch-depth: 0
+          ref: ${{ github.event.pull_request.head.sha }}
+      - name: Install gitleaks
+        env:
+          GITLEAKS_VERSION: "8.30.0"
+          GITLEAKS_SHA256: "79a3ab579b53f71efd634f3aaf7e04a0fa0cf206b7ed434638d1547a2470a66e"
+        run: |
+          curl -sSfL -o /tmp/gitleaks.tgz "https://github.com/gitleaks/gitleaks/releases/download/v${GITLEAKS_VERSION}/gitleaks_${GITLEAKS_VERSION}_linux_x64.tar.gz"
+          echo "${GITLEAKS_SHA256}  /tmp/gitleaks.tgz" | sha256sum -c -
+          tar -xzf /tmp/gitleaks.tgz -C /usr/local/bin gitleaks
+      - name: Secret scan of the PR's commits
+        run: scripts/ci/secret-scan.sh "${{ github.event.pull_request.base.sha }}"
+
+  build:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v5
+      - uses: actions/setup-node@v5
+        with:
+          node-version: 22
+          cache: npm
+      # без postinstall: нативные модули нужны только для запуска, не для сборки
+      - run: npm ci --ignore-scripts
+      - name: Audit app dependencies (critical)
+        run: npm audit --omit=dev --audit-level=critical
+      - name: Build
+        run: npm run build
+
+  workflows:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v5
+      - name: actionlint
+        run: docker run --rm -v "$PWD:/repo" -w /repo rhysd/actionlint:1.7.12 -color
+
+  # Единственная обязательная проверка main: всегда запускается и падает, если упала или отменена любая из задач выше.
+  # Новая задача добавляется в needs.
+  ci-ok:
+    if: always()
+    needs: [secrets, build, workflows]
+    runs-on: ubuntu-latest
+    timeout-minutes: 2
+    steps:
+      - name: Every job passed
+        env:
+          NEEDS: ${{ toJSON(needs) }}
+        run: |
+          bad=$(echo "$NEEDS" | jq -r 'to_entries[] | select(.value.result != "success" and .value.result != "skipped") | "::error::\(.key): \(.value.result)"')
+          if [ -n "$bad" ]; then
+            echo "$bad"
+            exit 1
+          fi
+          echo "$NEEDS" | jq -r 'to_entries[] | "\(.key): \(.value.result)"'
