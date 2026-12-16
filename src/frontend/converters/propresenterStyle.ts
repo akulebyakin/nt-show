@@ -12,6 +12,7 @@ export type RTFStyle = {
     color?: string
     align?: "left" | "center" | "right" | "justify"
     caps?: boolean
+    spacing?: number // letter spacing in px
 }
 
 export type ResolvedFont = { family: string; weight?: string; italic?: boolean }
@@ -99,7 +100,7 @@ export function parseRTFStyle(rtf: string): RTFStyle {
     const colors = parseRTFColorTable(rtf)
 
     const defaultFont = rtf.match(/\\deff(\d+)/)
-    type State = { font?: number; fs?: number; bold?: boolean; italic?: boolean; color?: number; align?: RTFStyle["align"]; caps?: boolean }
+    type State = { font?: number; fs?: number; bold?: boolean; italic?: boolean; color?: number; align?: RTFStyle["align"]; caps?: boolean; expndtw?: number }
     let state: State = { font: defaultFont ? Number(defaultFont[1]) : undefined }
     const stack: State[] = []
     let firstTextState: State | null = null
@@ -161,6 +162,9 @@ export function parseRTFStyle(rtf: string): RTFStyle {
                 case "cf":
                     state.color = value
                     break
+                case "expndtw":
+                    state.expndtw = value
+                    break
                 case "caps":
                     state.caps = value !== 0
                     break
@@ -198,6 +202,7 @@ export function parseRTFStyle(rtf: string): RTFStyle {
     if (result.color !== undefined && colors[result.color]) style.color = colors[result.color]!
     if (result.align) style.align = result.align
     if (result.caps) style.caps = true
+    if (result.expndtw) style.spacing = result.expndtw / 20
 
     return style
 }
@@ -295,15 +300,16 @@ export function resolveFont(name: string, lookup: LocalFontLookup | null, hint?:
     const local = name ? lookup?.get(normalizeName(name)) : undefined
     if (local) return { font: fromStyleName(local.family, local.style), found: true }
 
-    if (hint?.family) {
-        const found = !lookup?.size || !!lookup.get(normalizeName(hint.family))
-        return { font: fromStyleName(hint.family, hint.face || ""), found }
-    }
-
     // not installed (or fonts can't be listed): guess from the PostScript name
     const dash = name.indexOf("-")
     const familyPart = dash > 0 ? name.slice(0, dash) : name
     const stylePart = dash > 0 ? name.slice(dash + 1).replace(/(PSMT|MT|PS)$/, "") : ""
+
+    if (hint?.family) {
+        // Pro7 leaves out the face for some fonts ("Montserrat-Medium" has only the family)
+        const found = !lookup?.size || !!lookup.get(normalizeName(hint.family))
+        return { font: fromStyleName(hint.family, hint.face || stylePart), found }
+    }
 
     const family = name.includes(" ") ? name : postscriptFamilyToName(familyPart)
     const found = !lookup?.size || !!lookup.get(normalizeName(family))
@@ -311,6 +317,15 @@ export function resolveFont(name: string, lookup: LocalFontLookup | null, hint?:
 }
 
 // ----- CSS -----
+
+function pro7ShadowToCss(shadow: any): string {
+    const angle = ((shadow.angle || 0) * Math.PI) / 180
+    const offset = shadow.offset || 0
+    const x = Number((Math.cos(angle) * offset).toFixed(1))
+    const y = Number((-Math.sin(angle) * offset).toFixed(1))
+    const color = { ...(shadow.color || {}), alpha: (shadow.color?.alpha ?? 1) * (shadow.opacity ?? 1) }
+    return `text-shadow: ${x}px ${y}px ${shadow.radius || 0}px ${pro7ColorToCss(color)};`
+}
 
 function quoteFamily(family: string) {
     return `'${family.replace(/'/g, "")}'`
@@ -385,6 +400,13 @@ export function buildTextStyle({ rtf, pro7Text, pro6Element, lookup = null }: Bu
     if (color) style += `color: ${color};`
 
     if (rtfStyle.caps || attributes.capitalization === "CAPITALIZATION_ALL_CAPS") style += "text-transform: uppercase;"
+
+    // character spacing (RTF \expndtw is in twips, Pro7 kerning in points)
+    const spacing = attributes.kerning ?? rtfStyle.spacing
+    if (spacing) style += `letter-spacing: ${Number(Number(spacing).toFixed(2))}px;`
+
+    const shadow = pro7Text?.shadow
+    if (shadow?.enable) style += pro7ShadowToCss(shadow)
 
     // horizontal alignment (FreeShow default is center)
     // (a missing alignment means left, both in RTF and in Pro7 files)

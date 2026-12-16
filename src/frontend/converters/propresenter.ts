@@ -879,10 +879,12 @@ function getItemStyle(item: any): string {
     const bounds = item.bounds
     if (!bounds) return DEFAULT_ITEM_STYLE
 
-    const { origin: pos, size } = bounds
-    if (Object.keys(pos).length !== 2 || Object.keys(size).length !== 2) return DEFAULT_ITEM_STYLE
+    // Pro7 leaves out values that are 0 (e.g. a box at the left edge has no "x")
+    const pos = bounds.origin || {}
+    const size = bounds.size || {}
+    if (!size.width || !size.height) return DEFAULT_ITEM_STYLE
 
-    return `left:${pos.x}px;top:${pos.y}px;width:${size.width}px;height:${size.height}px;`
+    return `left:${pos.x || 0}px;top:${pos.y || 0}px;width:${size.width}px;height:${size.height}px;`
 }
 
 function getArrangements(arrangements: any): any[] {

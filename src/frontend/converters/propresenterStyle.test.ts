@@ -53,6 +53,8 @@ describe("font names", () => {
 
     it("uses the Pro7 family and face when given", () => {
         expect(resolveFont("Gotham-Bold", null, { family: "Gotham", face: "Bold" })?.font).toEqual({ family: "Gotham", weight: "700" })
+        // Pro7 sometimes leaves out the face (seen with Montserrat-Medium)
+        expect(resolveFont("Montserrat-Medium", null, { family: "Montserrat" })?.font).toEqual({ family: "Montserrat", weight: "500" })
     })
 })
 
@@ -68,6 +70,14 @@ describe("buildTextStyle", () => {
         expect(result.lineAlign).toBe("")
         expect(result.itemAlign).toBe("align-items: flex-end;")
         expect(result.textFit).toBe("shrinkToFit")
+    })
+
+    it("adds letter spacing and enabled shadows", () => {
+        const pro7Text = { attributes: { font: { name: "Montserrat-Medium", size: 87, family: "Montserrat" }, kerning: 1 }, shadow: { angle: 315, offset: 5, radius: 5, color: { alpha: 1 }, opacity: 0.75, enable: true } }
+        const result = buildTextStyle({ pro7Text, lookup: null })
+        expect(result.textStyle).toBe("font-family: 'Montserrat';font-weight: 500;font-size: 87px;letter-spacing: 1px;text-shadow: 3.5px 3.5px 5px rgb(0 0 0 / 0.75);")
+        // disabled shadows are left out
+        expect(buildTextStyle({ pro7Text: { ...pro7Text, shadow: { ...pro7Text.shadow, enable: false } }, lookup: null }).textStyle).not.toContain("text-shadow")
     })
 
     it("falls back to Pro7 attributes without RTF", () => {
