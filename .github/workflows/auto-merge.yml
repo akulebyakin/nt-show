@@ -1,0 +1,57 @@
+name: auto-merge
+
+# Каждому новому PR в main включается auto-merge (squash): GitHub мержит его сам, как только обязательная
+# проверка ci-ok (pr-checks.yml) зелёная. Пропускаются черновики (до "Ready for review"), Dependabot
+# и PR с меткой `no auto-merge` или `blocked`. Чтобы придержать уже включённый PR: поставить метку и нажать
+# "Disable auto-merge" в PR.
+# PR, который меняет .github/workflows/, тоже пропускается: токен workflow не может его смержить
+# ("without `workflows` permission"). В такой PR пишется комментарий, auto-merge включается вручную после просмотра.
+on:
+  pull_request:
+    types: [opened, reopened, ready_for_review]
+
+permissions:
+  contents: write
+  pull-requests: write
+
+jobs:
+  enable:
+    if: >-
+      !github.event.pull_request.draft &&
+      github.event.pull_request.base.ref == 'main' &&
+      github.event.pull_request.head.repo.full_name == github.repository &&
+      github.event.pull_request.user.login != 'dependabot[bot]' &&
+      !contains(github.event.pull_request.labels.*.name, 'no auto-merge') &&
+      !contains(github.event.pull_request.labels.*.name, 'blocked')
+    runs-on: ubuntu-latest
+    timeout-minutes: 2
+    steps:
+      - name: Does it change a workflow?
+        id: files
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          FILES_URL: ${{ github.event.pull_request.url }}/files?per_page=100
+        run: |
+          n=$(curl -sS -H "Authorization: Bearer $GH_TOKEN" "$FILES_URL&page=1" "$FILES_URL&page=2" "$FILES_URL&page=3" \
+            | jq -s '[.[][] | .filename | select(startswith(".github/workflows/"))] | length')
+          echo "workflows=$n" >> "$GITHUB_OUTPUT"
+      - name: Say why it's skipped
+        if: steps.files.outputs.workflows != '0'
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          COMMENTS_URL: ${{ github.event.pull_request.comments_url }}
+        run: |
+          jq -n --arg b "Auto-merge не включён: PR меняет \`.github/workflows/\`, а токен workflow не может такое мержить. Включается вручную после просмотра (кнопка Enable auto-merge)." '{body: $b}' \
+            | curl -sS -X POST -H "Authorization: Bearer $GH_TOKEN" -H "Content-Type: application/json" -d @- "$COMMENTS_URL" >/dev/null
+      - name: Turn on auto-merge (squash)
+        if: steps.files.outputs.workflows == '0'
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          PR_ID: ${{ github.event.pull_request.node_id }}
+        run: |
+          # shellcheck disable=SC2016 # $id is a GraphQL variable, not a shell one
+          body=$(printf '{"query":"mutation($id:ID!){enablePullRequestAutoMerge(input:{pullRequestId:$id,mergeMethod:SQUASH}){clientMutationId}}","variables":{"id":"%s"}}' "$PR_ID")
+          out=$(curl -sS -X POST https://api.github.com/graphql \
+            -H "Authorization: bearer $GH_TOKEN" -H "Content-Type: application/json" -d "$body")
+          echo "$out"
+          echo "$out" | jq -e '(.errors // []) | length == 0' >/dev/null

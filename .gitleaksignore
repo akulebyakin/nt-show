@@ -1,0 +1,4 @@
+# Ложные срабатывания gitleaks: одна строка = fingerprint из вывода gitleaks, над ней причина.
+# Публичные web-ключи Firebase из исходного FreeShow: они вшиваются в клиент по замыслу Firebase и секретом не являются.
+src/frontend/components/drawer/pages/firebaseUtils.ts:gcp-api-key:5
+src/frontend/utils/remoteController.ts:gcp-api-key:8
