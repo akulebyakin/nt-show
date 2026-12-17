@@ -1792,6 +1792,26 @@
         "cloud_error": "ошибка",
         "cloud_off": "не подключено",
         "cloud_open": "Открыть настройки NT Cloud",
-        "no_outputs": "Нет окон вывода. Нажмите, чтобы добавить."
+        "no_outputs": "Нет окон вывода. Нажмите, чтобы добавить.",
+        "output_live": "В эфире",
+        "output_on": "Включён",
+        "output_preview": "Только превью",
+        "output_locked": "Заблокирован",
+        "clear_slide": "Слайд",
+        "clear_media": "Медиа",
+        "clear_audio": "Аудио",
+        "clear_overlay": "Оверлей",
+        "clear_all": "Всё",
+        "stage_monitor": "Сцена · монитор для музыкантов",
+        "open_stage": "открыть макет сцены",
+        "timers_messages": "Таймеры и сообщения",
+        "show_message": "Показать",
+        "hide": "Скрыть",
+        "stream": "Стрим",
+        "ready": "готов",
+        "on": "идёт",
+        "off": "выкл.",
+        "set_up": "Настроить",
+        "show_tools": "Группы, данные и медиа"
     }
 }

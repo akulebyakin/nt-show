@@ -101,7 +101,7 @@ import {
     videoMarkers
 } from "./../stores"
 import { checkForUpdates } from "./checkForUpdates"
-import { isMainWindow, startAutosave } from "./common"
+import { DEFAULT_WIDTH, isMainWindow, PANEL_WIDTHS, startAutosave } from "./common"
 import { setLanguage } from "./language"
 import { startRemoteController } from "./remoteController"
 import { send } from "./request"
@@ -390,7 +390,12 @@ const updateList: { [key in SaveListSettings | SaveListSyncedSettings]: any } = 
     outLocked: (v: any) => outLocked.set(v),
     overlayCategories: (v: any) => overlayCategories.set(v),
     playerVideos: (v: any) => playerVideos.set(v),
-    resized: (v: any) => resized.set(v),
+    resized: (v: any) => {
+        // NT Show: panels that were never resized get the new default widths
+        if (v?.leftPanel === DEFAULT_WIDTH) v.leftPanel = PANEL_WIDTHS.leftPanel
+        if (v?.rightPanel === DEFAULT_WIDTH) v.rightPanel = PANEL_WIDTHS.rightPanel
+        resized.set(v)
+    },
     scriptures: (v: any) => scriptures.set(v),
     scriptureSettings: (v: any) => scriptureSettings.set(v),
     slidesOptions: (v: any) => slidesOptions.set(v),

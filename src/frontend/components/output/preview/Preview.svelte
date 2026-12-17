@@ -25,6 +25,9 @@
     import ClearButtons from "./ClearButtons.svelte"
     import IcecastStatus from "./IcecastStatus.svelte"
     import MultiOutputs from "./MultiOutputs.svelte"
+    import StageMonitor from "./StageMonitor.svelte"
+    import StreamStatus from "./StreamStatus.svelte"
+    import TimersMessages from "./TimersMessages.svelte"
     import SpotifyController from "./SpotifyController.svelte"
 
     $: allActiveOutputs = getActiveOutputs($outputs, true, true, true)
@@ -251,54 +254,63 @@
 
 <svelte:window on:keydown={keydown} />
 
-<div id="previewArea" class="main">
-    {#if enablePreview}
-        <div class="top">
-            <MaterialButton class="hide" icon="hide" style="z-index: 2;" title="preview._hide_preview" on:click={() => (enablePreview = false)} />
-            <!-- disable before hiding: disableTransitions={!enablePreview} -->
-            <MultiOutputs />
-            <div class="preview-meter">
-                <AudioMeter channelId="main" preview />
+<div id="previewArea" class="main" class:showPage={$activePage === "show"}>
+    <div class="fixed">
+        {#if enablePreview}
+            <div class="top">
+                <MaterialButton class="hide" icon="hide" style="z-index: 2;" title="preview._hide_preview" on:click={() => (enablePreview = false)} />
+                <!-- disable before hiding: disableTransitions={!enablePreview} -->
+                <MultiOutputs />
+                <div class="preview-meter">
+                    <AudioMeter channelId="main" preview />
+                </div>
             </div>
-        </div>
-    {:else}
-        <Button on:click={() => (enablePreview = true)} style="width: 100%;" center dark>
-            <Icon id="eye" right />
-            <T id="preview.show_preview" />
-        </Button>
-    {/if}
+        {:else}
+            <Button on:click={() => (enablePreview = true)} style="width: 100%;" center dark>
+                <Icon id="eye" right />
+                <T id="preview.show_preview" />
+            </Button>
+        {/if}
 
-    {#if enablePreview}
-        <div class="section" style="margin-bottom: 2px;" class:float={!isSplitted && $activePage !== "show" && $activePage !== "settings"} class:light class:isOptimized>
-            <ShowActions {currentOutput} {ref} {linesIndex} {maxLines} />
-        </div>
-    {/if}
+        {#if enablePreview}
+            <div class="section actions" class:float={!isSplitted && $activePage !== "show" && $activePage !== "settings"} class:light class:isOptimized>
+                <ShowActions {currentOutput} {ref} {linesIndex} {maxLines} />
+            </div>
+        {/if}
 
-    {#if $activePage === "show"}
-        <div class="section clear-btns" style="margin-top: 2px;">
+        {#if $activePage === "show"}
             <ClearButtons bind:autoChange activeClear={updatedActiveClear} on:update={(e) => (activeClear = e.detail)} />
 
-            {#if updatedActiveClear === "background"}
-                <MediaControls currentOutput={currentBgOutput} outputId={backgroundOutputId} />
-            {:else if updatedActiveClear === "slide"}
-                <Show {currentOutput} {ref} {linesIndex} {maxLines} />
-            {:else if updatedActiveClear === "overlays"}
-                <Overlay {currentOutput} />
-            {:else if updatedActiveClear === "audio"}
-                <Audio />
-            {:else if updatedActiveClear === "nextTimer"}
-                {#if Object.keys($overlayTimers).length}
-                    <!-- WIP display overlay timer time -->
-                {:else if timer?.timer}
-                    <NextTimer {currentOutput} timer={timer?.timer ? timer : { time: 0, paused: true, timer: {} }} />
-                {:else if $activeTimers}
-                    <TimerControls />
+            <div class="section controls">
+                {#if updatedActiveClear === "background"}
+                    <MediaControls currentOutput={currentBgOutput} outputId={backgroundOutputId} />
+                {:else if updatedActiveClear === "slide"}
+                    <Show {currentOutput} {ref} {linesIndex} {maxLines} />
+                {:else if updatedActiveClear === "overlays"}
+                    <Overlay {currentOutput} />
+                {:else if updatedActiveClear === "audio"}
+                    <Audio />
+                {:else if updatedActiveClear === "nextTimer"}
+                    {#if Object.keys($overlayTimers).length}
+                        <!-- WIP display overlay timer time -->
+                    {:else if timer?.timer}
+                        <NextTimer {currentOutput} timer={timer?.timer ? timer : { time: 0, paused: true, timer: {} }} />
+                    {:else if $activeTimers}
+                        <TimerControls />
+                    {/if}
                 {/if}
-            {/if}
-        </div>
+            </div>
+        {/if}
+    </div>
+
+    {#if $activePage === "show"}
+        <StageMonitor />
+        <TimersMessages />
 
         <IcecastStatus />
         <SpotifyController />
+
+        <StreamStatus />
     {/if}
 </div>
 
@@ -357,10 +369,45 @@
         transition: transform 0.2s ease;
     }
 
-    .section.clear-btns {
+    .section.controls:empty {
+        display: none;
+    }
+
+    /* NT Show: the right column of the show page */
+    .main.showPage {
+        flex: none;
+        display: flex;
+        flex-direction: column;
+        gap: 12px;
+        padding: 14px 14px 0;
+    }
+    /* always in view, the other sections scroll below */
+    .main.showPage .fixed {
         position: sticky;
-        bottom: 5px;
-        z-index: 10;
+        top: -14px;
+        z-index: 3;
+
+        display: flex;
+        flex-direction: column;
+        gap: 12px;
+        margin: -14px -14px 0;
+        padding: 14px 14px 4px;
+        background-color: var(--primary);
+    }
+    .main.showPage .section {
+        margin: 0;
+        border-radius: 6px;
+        flex-shrink: 0;
+    }
+    .main.showPage .section.actions {
+        margin-top: -4px;
+        background-color: transparent;
+        border-color: transparent;
+    }
+    .main.showPage .section.controls {
+        margin-top: -6px;
+        background-color: var(--control);
+        border-color: var(--border);
     }
 
     .section.float {
