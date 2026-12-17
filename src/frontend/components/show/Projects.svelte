@@ -16,7 +16,6 @@
     import Icon from "../helpers/Icon.svelte"
     import { checkInput } from "../helpers/showActions"
     import T from "../helpers/T.svelte"
-    import FloatingInputs from "../input/FloatingInputs.svelte"
     import HiddenInput from "../inputs/HiddenInput.svelte"
     import MaterialButton from "../inputs/MaterialButton.svelte"
     import MaterialTextInput from "../inputs/MaterialTextInput.svelte"
@@ -239,61 +238,15 @@
         sendMain(Main.IMPORT, { channel: "freeshow_project", format: { extensions, name } })
     }
 
-    let contentScrollElem: HTMLElement | undefined
-    let listScrollY = 0
-    let isScrollbarVisible = true
-    let stopListScrollListener: (() => void) | undefined
-    let stopContentScrollListener: (() => void) | undefined
-    $: {
-        stopListScrollListener?.()
-        stopListScrollListener = listScrollElem ? startScrollListener(listScrollElem) : undefined
-    }
-    $: {
-        stopContentScrollListener?.()
-        stopContentScrollListener = contentScrollElem ? startScrollListener(contentScrollElem) : undefined
-    }
-    $: if (!listScrollElem && !contentScrollElem) {
-        listScrollY = 0
-        isScrollbarVisible = false
-    }
-    function startScrollListener(scrollElem: HTMLElement | undefined) {
-        listScrollY = 0
-        isScrollbarVisible = false
-
-        const dropAreaElem = scrollElem?.querySelector(".droparea") as HTMLElement | undefined
-        if (!dropAreaElem) return
-        const elem = dropAreaElem
-
-        elem.addEventListener("scroll", updateState)
-        const resizeObserver = new ResizeObserver(updateState)
-        resizeObserver.observe(elem)
-
-        updateState()
-
-        function updateState() {
-            listScrollY = elem.scrollTop || 0
-            isScrollbarVisible = elem.scrollHeight > elem.clientHeight
-        }
-
-        return () => {
-            elem.removeEventListener("scroll", updateState)
-            resizeObserver.disconnect()
-        }
-    }
-
     let addMenuOpen = false
-    $: if (projectActive) addMenuOpen = false
+    // content of the opened project or template, otherwise the list of projects
+    $: showsContent = !recentlyUsedList.length && (projectActive || !!$editingProjectTemplate)
+    $: if (showsContent !== undefined) addMenuOpen = false
+    let canAddContent = false
+    $: canAdd = showsContent ? canAddContent : !recentlyUsedList.length && !showProjectsOptions
 
     let showProjectsOptions = false
     let showProjectDropdown = false
-
-    let isDragging = false
-    function dragStart() {
-        isDragging = true
-    }
-    function dragEnd() {
-        isDragging = false
-    }
 
     function mousedown(e: any) {
         if (!e.target.closest(".projectDropdown") && !e.target.closest(".header .right")) showProjectDropdown = false
@@ -367,13 +320,31 @@
     }
 </script>
 
-<svelte:window on:keydown={checkInput} on:keydown|capture={handleKeydown} on:mousedown={mousedown} on:dragenter={dragStart} on:dragstart={dragStart} on:dragend={dragEnd} on:drop={dragEnd} on:mouseup={dragEnd} />
+<svelte:window on:keydown={checkInput} on:keydown|capture={handleKeydown} on:mousedown={mousedown} />
 
 <div class="main" class:focusMode={$focusMode}>
+    {#if !$focusMode}
+        <div class="sectionTitle">
+            <p>{translateText(showsContent ? "nt.playlist" : "nt.playlists", $dictionary)}</p>
+
+            {#if canAdd && !showsContent}
+                <MaterialButton title="edit.options" style="width: 24px;height: 24px;min-height: 0;padding: 0;margin-left: auto;border-radius: 6px;" on:click={() => (showProjectsOptions = true)}>
+                    <Icon id="options" size={0.8} white />
+                </MaterialButton>
+            {/if}
+
+            {#if canAdd}
+                <MaterialButton class="addButton" title={addMenuOpen ? "actions.close" : showsContent ? "nt.add_to_playlist" : "nt.add_playlist"} style="width: 24px;height: 24px;min-height: 0;padding: 0;border-radius: 6px;" on:click={() => (addMenuOpen = !addMenuOpen)} on:dblclick={() => (addMenuOpen || showsContent ? null : createProject())}>
+                    <Icon id="add" size={1.1} style={addMenuOpen ? "transform: rotate(135deg);" : ""} />
+                </MaterialButton>
+            {/if}
+        </div>
+    {/if}
+
     <span class="tabs">
         {#if projectActive || recentlyUsedList.length}
             {#if !$focusMode}
-                <div class="header {recentlyUsedList.length ? '' : 'context #projectTab'}" class:shadow={listScrollY > 0} class:isScrollbarVisible class:passThrough={isDragging} data-title={translateText("remote.project: ", $dictionary) + `<b>${currentProject?.name || ""}</b>`}>
+                <div class="header {recentlyUsedList.length ? '' : 'context #projectTab'}" data-title={translateText("remote.project: ", $dictionary) + `<b>${currentProject?.name || ""}</b>`}>
                     <div class="left context">
                         <MaterialButton style="width: 42px;height: 100%;padding: 0.3em 0.5em;" icon="back" iconSize={1.1} title="remote.projects" on:click={back} />
                     </div>
@@ -381,9 +352,9 @@
 
                     <!-- <Icon id="project" white right /> -->
                     {#if recentlyUsedList.length}
-                        <p style="margin-left: 42px;font-style: italic;opacity: 0.7;font-size: 1.08em;"><T id="info.recently_used" /></p>
+                        <p style="margin-left: 42px;font-style: italic;opacity: 0.7;"><T id="info.recently_used" /></p>
                     {:else}
-                        <p style="max-width: 80%;font-size: 1.08em;display: flex;align-items: center;gap: 8px;">
+                        <p style="max-width: 80%;display: flex;align-items: center;gap: 8px;">
                             {#if currentProjectPcoFolderId}
                                 {@const hasUpdates = $pcoPlansWithUpdates.includes($activeProject || "")}
                                 <Icon id={hasUpdates ? "cloud_download" : "cloud"} title={hasUpdates ? "Changes available" : "Planning Center"} size={0.9} white />
@@ -397,7 +368,7 @@
                         </p>
 
                         <div class="right context">
-                            <MaterialButton style="width: 32px;height: 100%;padding: 0.3em 0.5em;border-bottom-right-radius: 10px;{showProjectDropdown ? '' : 'opacity: 0.8;'}" title="create_show.more_options" icon="more" on:click={() => (showProjectDropdown = !showProjectDropdown)} white={!showProjectDropdown}>
+                            <MaterialButton style="width: 32px;height: 100%;padding: 0.3em 0.5em;{showProjectDropdown ? '' : 'opacity: 0.8;'}" title="create_show.more_options" icon="more" on:click={() => (showProjectDropdown = !showProjectDropdown)} white={!showProjectDropdown}>
                                 <!-- prevent force "white" -->
                                 <span style="display: none;"></span>
                             </MaterialButton>
@@ -469,7 +440,7 @@
                 </div>
             {/if}
         {:else if $editingProjectTemplate}
-            <div class="header {recentlyUsedList.length ? '' : 'context #projectTab'}" class:shadow={listScrollY > 0} class:isScrollbarVisible class:passThrough={isDragging} data-title={translateText("remote.project: ") + `<b>${currentProject?.name || ""}</b>`}>
+            <div class="header {recentlyUsedList.length ? '' : 'context #projectTab'}" data-title={translateText("remote.project: ") + `<b>${currentProject?.name || ""}</b>`}>
                 <div class="left context">
                     <MaterialButton style="width: 42px;height: 100%;padding: 0.3em 0.5em;" icon="back" iconSize={1.1} title="remote.projects" on:click={back} />
                 </div>
@@ -480,38 +451,19 @@
                     <Icon id="templates" size={0.9} white />
                 </div>
             </div>
-        {:else}
-            <div class="header context #projects" class:shadow={listScrollY > 0} class:isScrollbarVisible class:passThrough={isDragging} data-title={translateText("<b>remote.projects</b><br>guide_description.project_manage<br>guide_description.project_create")}>
-                {#if showProjectsOptions}
-                    <div class="left context">
-                        <MaterialButton style="width: 42px;height: 100%;padding: 0.3em 0.5em;" icon="back" iconSize={1.1} title="actions.back" on:click={() => (showProjectsOptions = false)} />
-                    </div>
-                {/if}
+        {:else if showProjectsOptions}
+            <div class="header">
+                <div class="left context">
+                    <MaterialButton style="width: 42px;height: 100%;padding: 0.3em 0.5em;" icon="back" iconSize={1.1} title="actions.back" on:click={() => (showProjectsOptions = false)} />
+                </div>
 
-                <!-- <Icon id="folder" white right /> -->
-                <p style="font-size: 1.08em;{showProjectsOptions ? 'margin-left: 20px;' : 'margin-right: 20px;'}"><T id="remote.projects" /></p>
-
-                {#if !showProjectsOptions}
-                    <div class="right">
-                        <MaterialButton style="width: 32px;height: 100%;padding: 0.3em 0.5em;border-bottom-right-radius: 10px;{showProjectDropdown ? '' : 'opacity: 0.8;'}" title="create_show.more_options" icon="more" on:click={() => (showProjectDropdown = !showProjectDropdown)} white={!showProjectDropdown}>
-                            <span style="display: none;"></span>
-                        </MaterialButton>
-
-                        {#if showProjectDropdown}
-                            <div class="projectDropdown" transition:fade={{ duration: 100 }} role="none" on:click={() => (showProjectDropdown = false)}>
-                                <MaterialButton title="edit.options" icon="options" on:click={() => (showProjectsOptions = !showProjectsOptions)} white>
-                                    <T id="edit.options" />
-                                </MaterialButton>
-                            </div>
-                        {/if}
-                    </div>
-                {/if}
+                <p><T id="edit.options" /></p>
             </div>
         {/if}
     </span>
 
     {#if recentlyUsedList.length}
-        <div id="projectsArea" class="list projects" style="overflow: auto;padding-top: 30px;">
+        <div id="projectsArea" class="list projects" style="overflow: auto;">
             {#each recentlyUsedList as project}
                 {@const rootParentId = getRootFolder(project)}
                 {@const isVisible = profile[rootParentId] !== "none"}
@@ -525,7 +477,7 @@
             {/each}
         </div>
     {:else if $editingProjectTemplate}
-        <ProjectContentList tree={[]} on:scrollElem={(e) => (contentScrollElem = e.detail)} isTemplate />
+        <ProjectContentList bind:addMenuOpen bind:canAdd={canAddContent} tree={[]} isTemplate />
     {:else if !projectActive && showProjectsOptions}
         <div class="options">
             <MaterialTextInput label="settings.default_project_name<span style='opacity: 0.5;padding-left: 8px;font-size: 0.8em;color: var(--text);'>{getProjectName('', $special)}</span>" title={projectReplacerTitle} value={projectName} defaultValue={getDefaultProjectName()} on:change={(e) => updateSpecial(e.detail, "default_project_name", true)} />
@@ -538,14 +490,6 @@
                     <ProjectList {tree} {readOnly} />
                 </DropArea>
             </Autoscroll>
-
-            <!-- <FloatingInputs>
-                <MaterialButton icon="folder" title="new.folder" on:click={() => createProject(true)} white />
-                <div class="divider"></div>
-                <MaterialButton icon="add" title="<b>new.project</b><br>tooltip.project" on:click={() => createProject()}>
-                    {#if !$labelsDisabled}<T id="new.project" />{/if}
-                </MaterialButton>
-            </FloatingInputs> -->
 
             {#if addMenuOpen}
                 <div class="addMenu" transition:fade={{ duration: 80 }} role="none" on:click={() => (addMenuOpen = false)}>
@@ -579,12 +523,6 @@
                     {/if}
                 </div>
             {/if}
-
-            <FloatingInputs gradient style="width: 50px;height: 50px;border: none;">
-                <MaterialButton class="addButton" title={addMenuOpen ? "actions.close" : "context.addToProject"} style="width: 50px;height: 50px;" on:click={() => (addMenuOpen = !addMenuOpen)} on:dblclick={() => (addMenuOpen ? null : createProject())}>
-                    <Icon id="add" size={1.5} style={addMenuOpen ? "transform: rotate(135deg);" : ""} white />
-                </MaterialButton>
-            </FloatingInputs>
         </div>
 
         {#if templates.length}
@@ -601,7 +539,7 @@
             </div>
         {/if}
     {:else}
-        <ProjectContentList {tree} {recentlyUsedList} on:scrollElem={(e) => (contentScrollElem = e.detail)} />
+        <ProjectContentList bind:addMenuOpen bind:canAdd={canAddContent} {tree} {recentlyUsedList} />
     {/if}
 </div>
 
@@ -623,48 +561,39 @@
     justify-content: space-between; */
     }
 
-    .tabs .header {
-        position: absolute;
-        top: 0;
-        left: 0;
-        width: 100%;
-        /* left: 5px;
-        width: calc(100% - (5px * 2)); */
+    .sectionTitle {
+        display: flex;
+        align-items: center;
+        justify-content: space-between;
+        flex-shrink: 0;
+        height: 24px;
+        margin: 4px 10px 6px 18px;
 
-        padding: 0.2em 0.8em;
+        font-size: 11px;
         font-weight: 600;
+        letter-spacing: 0.06em;
+        text-transform: uppercase;
+        color: var(--text-muted);
+    }
 
-        height: 30px;
-
-        /* padding: 5px 0; */
+    .tabs .header {
+        position: relative;
+        flex: 1;
+        min-width: 0;
+        height: 32px;
+        margin: 0 10px 4px;
+        padding: 0 8px;
 
         display: flex;
         justify-content: center;
         align-items: center;
 
-        backdrop-filter: blur(10px);
-
-        border-bottom-left-radius: 10px;
-        border-bottom-right-radius: 10px;
-
-        background-color: rgb(0 0 10 / 0.3);
+        font-size: 13px;
+        font-weight: 600;
+        background-color: #24242a;
+        border-radius: 7px;
 
         z-index: 200;
-        transition: box-shadow 0.2s ease;
-    }
-    .tabs .header.shadow {
-        background-color: rgb(0 0 10 / 0.12);
-        box-shadow: 0 2px 4px rgb(0 0 10 / 0.3);
-    }
-    .tabs .header.isScrollbarVisible {
-        left: 0;
-        width: calc(100% - 8px);
-        /* left: 8px;
-        width: calc(100% - (8px * 2)); */
-    }
-    /* allow scroll up to work while dragging */
-    .tabs .header.passThrough {
-        pointer-events: none;
     }
 
     .header .left,
@@ -680,13 +609,6 @@
         right: 0;
     }
 
-    /* #projectsArea :global(.scroll) {
-        padding-top: 33px;
-    } */
-    .main:not(.focusMode) :global(.scroll .droparea) {
-        padding-top: 30px;
-    }
-
     .list {
         position: relative;
         display: flex;
@@ -699,8 +621,7 @@
     }
 
     .list.projects :global(.droparea) {
-        /* "new project" buttons */
-        padding-bottom: 57px;
+        padding: 0 10px 16px;
     }
 
     .list :global(.section) {
@@ -750,41 +671,36 @@
 
     .addMenu {
         position: absolute;
-        bottom: 70px; /* 10px + 50px + 10px */
-        right: 12px;
+        top: 0;
+        right: 10px;
+        z-index: 201;
 
         display: flex;
         flex-direction: column;
         gap: 2px;
 
-        max-height: calc(100% - 100px);
+        max-height: calc(100% - 10px);
         overflow-y: auto;
         overflow-x: hidden;
 
-        background: rgba(0, 0, 0, 0.15);
-        backdrop-filter: blur(15px);
-        border-radius: 25px;
-        border: 1px solid rgba(255, 255, 255, 0.08);
+        background-color: var(--primary-darkest);
+        border-radius: 10px;
+        border: 1px solid var(--border);
         padding: 6px;
-        box-shadow: 0 8px 32px rgba(0, 0, 0, 0.25);
+        box-shadow: 0 8px 24px rgb(0 0 0 / 0.4);
     }
 
     .addMenu :global(button) {
+        flex-shrink: 0;
         justify-content: start;
-        padding: 10px 16px;
+        min-height: 32px;
+        padding: 6px 36px 6px 12px;
 
-        border-radius: 50px;
-
-        box-shadow: 0 1px 3px rgba(0, 0, 0, 0.2);
-
-        /* for overflow shrinking */
-        min-height: 35px;
+        border: none;
+        border-radius: 6px;
     }
-
-    /* remove blur from individual buttons to avoid double blur */
-    .addMenu :global(button .surface) {
-        backdrop-filter: none !important;
-        background: rgba(255, 255, 255, 0.03) !important;
+    .addMenu :global(button:hover) {
+        background-color: var(--control) !important;
     }
 
     .group-spacer {
@@ -806,8 +722,6 @@
     /* options */
 
     .options {
-        margin-top: 30px;
-
         padding: 8px;
         padding-top: 10px;
     }
@@ -816,8 +730,8 @@
 
     .projectDropdown {
         position: absolute;
-        top: 31px;
-        right: 5px;
+        top: 34px;
+        right: 0;
         overflow: hidden;
 
         display: flex;
@@ -850,10 +764,5 @@
         width: 100%;
         height: 1px;
         background-color: var(--primary-lighter);
-    }
-
-    /* +/x rotate animation */
-    :global(.addButton svg) {
-        transition: transform 0.2s ease !important;
     }
 </style>

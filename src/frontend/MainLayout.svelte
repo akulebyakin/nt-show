@@ -6,11 +6,13 @@
     import Navigation from "./components/edit/Navigation.svelte"
     import LazyLoad from "./components/helpers/LazyLoad.svelte"
     import ChatWidget from "./components/chat/ChatWidget.svelte"
+    import CloudLastChange from "./components/main/CloudLastChange.svelte"
     import PanelSection from "./components/main/PanelSection.svelte"
     import ProfileChangerMenu from "./components/main/ProfileChangerMenu.svelte"
     import Top from "./components/main/Top.svelte"
     import Preview from "./components/output/preview/Preview.svelte"
     import SettingsTabs from "./components/settings/SettingsTabs.svelte"
+    import Library from "./components/show/Library.svelte"
     import Projects from "./components/show/Projects.svelte"
     import Show from "./components/show/Show.svelte"
     import ShowTools from "./components/show/ShowTools.svelte"
@@ -47,7 +49,13 @@
             <div class="left">
                 {#if page === "show"}
                     {#key $activeProfile}
+                        {#if !$focusMode}
+                            <div class="librarySection"><Library /></div>
+                        {/if}
                         <Projects />
+                        {#if !$focusMode}
+                            <CloudLastChange />
+                        {/if}
                     {/key}
                 {:else if page === "edit"}
                     <Navigation />
@@ -194,6 +202,14 @@
         justify-content: space-between;
         overflow: hidden;
     }
+    .librarySection {
+        flex-shrink: 0;
+        padding: 14px 10px 10px;
+    }
+    .librarySection :global(header) {
+        padding: 0 8px;
+    }
+
     .right.row {
         flex-direction: row-reverse;
     }

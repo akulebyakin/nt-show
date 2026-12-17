@@ -1823,6 +1823,25 @@
         "bin_library": "Библиотека",
         "bin_info": "Подробности",
         "arrangement": "Аранжировка",
-        "slide_size": "Размер"
+        "slide_size": "Размер",
+        "library": "Библиотека",
+        "all_songs": "Все песни",
+        "playlist": "Плейлист служения",
+        "playlists": "Плейлисты",
+        "changes_from": "Изменения от",
+        "kind_show": "Песня",
+        "kind_presentation": "Презентация",
+        "kind_scripture": "Писание",
+        "kind_video": "Видео",
+        "kind_image": "Картинка",
+        "kind_audio": "Аудио",
+        "kind_overlay": "Оверлей",
+        "kind_effect": "Эффект",
+        "kind_player": "Видео из сети",
+        "kind_document": "Документ",
+        "kind_input": "Видеовход",
+        "kind_folder": "Папка",
+        "add_to_playlist": "Добавить в плейлист",
+        "add_playlist": "Новый плейлист или папка"
     }
 }
