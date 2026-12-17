@@ -4,7 +4,7 @@
         <meta charset="UTF-8" />
         <meta http-equiv="X-UA-Compatible" content="IE=edge" />
         <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-        <title>FreeShow - Loading</title>
+        <title>NT Show</title>
 
         <link rel="stylesheet" href="global.css" />
 
@@ -15,57 +15,61 @@
             }
 
             main {
-                /* background-color: var(--primary); */
-                background-color: #28276d;
-                background: linear-gradient(140deg, #28276d 20%, #150f30);
+                position: relative;
                 width: 100%;
                 height: 100%;
                 border-radius: var(--radius);
-
-                display: flex;
-                flex-direction: column;
-                gap: 10px;
-                justify-content: center;
-                align-items: center;
+                background: radial-gradient(circle at 85% 20%, #24314f 0%, transparent 60%), linear-gradient(140deg, #1c1c1f 20%, #0f0f11);
                 -webkit-app-region: drag;
 
                 overflow: hidden;
             }
 
-            img {
-                height: calc(100% - var(--loader-height));
-                width: 42%;
-                object-fit: cover;
-                object-position: top left;
-
-                left: 0;
-                /* max-width: 40%; */
+            /* the app window, seen from the side and fading into the background */
+            .preview {
                 position: absolute;
-                top: var(--loader-height);
+                left: 0;
+                top: 0;
+                width: 58%;
+                height: 100%;
+                perspective: 900px;
 
-                border-bottom-left-radius: var(--radius);
-                border-top-right-radius: var(--radius);
+                -webkit-mask-image: linear-gradient(90deg, #000 55%, transparent);
+                mask-image: linear-gradient(90deg, #000 55%, transparent);
+            }
+
+            img {
+                position: absolute;
+                left: 24px;
+                top: 34px;
+                height: 222px;
+                transform: rotateY(16deg);
+                transform-origin: left center;
+
+                border-radius: 6px;
+                border: 1px solid var(--border);
+                box-shadow: 0 12px 40px rgb(0 0 0 / 0.6);
             }
 
             .text {
                 position: absolute;
                 right: 0;
-                width: 58%;
+                top: 50%;
+                width: 46%;
+                transform: translateY(-50%);
 
                 text-align: center;
             }
 
             .v {
-                opacity: 0.3;
-                font-size: 0.9em;
+                color: var(--text-muted);
+                font-size: 0.85em;
             }
 
             h1 {
-                font-size: 3em;
-                background: -webkit-linear-gradient(340deg, var(--secondary), #ef4684);
-                background-clip: text;
-                -webkit-background-clip: text;
-                -webkit-text-fill-color: transparent;
+                font-size: 2.6em;
+                line-height: 1.2;
+                color: var(--secondary);
             }
 
             .loader {
@@ -128,10 +132,10 @@
         </div>
 
         <main>
-            <img src="./assets/startup.webp" alt="Loading..." draggable="false" />
+            <div class="preview"><img src="./assets/startup.webp" alt="" draggable="false" /></div>
 
             <div class="text">
-                <h1>FreeShow</h1>
+                <h1>NT Show</h1>
                 <p class="v">v<span class="version">0.0.0</span></p>
             </div>
         </main>
