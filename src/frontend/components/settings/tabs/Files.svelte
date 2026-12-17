@@ -11,7 +11,6 @@
     import { save } from "../../../utils/save"
     import { convertAutosave } from "../../../values/autosave"
     import T from "../../helpers/T.svelte"
-    import NtCloudSettings from "./NtCloudSettings.svelte"
     import { getTimeFromInterval, joinTimeBig } from "../../helpers/time"
     import InputRow from "../../input/InputRow.svelte"
     import Title from "../../input/Title.svelte"
@@ -305,8 +304,6 @@
 
 <!-- Enable without cloud sync? (People with existing custom media management/drives should know to not enable this) -->
 <!-- <MaterialToggleSwitch label="media.media_sync_folder" title="media.media_sync_folder_tip" style="width: 100%;" checked={$special.cloudSyncMediaFolder} on:change={mediaFolder} /> -->
-
-<NtCloudSettings />
 
 <!-- cloud -->
 <Title label="settings.cloud" icon="cloud" title="cloud.info" />

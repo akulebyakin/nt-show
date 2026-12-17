@@ -19,6 +19,7 @@ import { loadShows, setShow } from "../../components/helpers/setShow"
 import { activeEdit, activePage, activeShow, cloudUsers, deletedShows, folders, outputs, projects, renamedShows, shows, showsCache, special } from "../../stores"
 import { newToast } from "../common"
 import { save } from "../save"
+import { addEntry, addMissed, describeOps, type FeedEntry } from "./feed"
 import { applyOps, diffDoc, docHash, docKey, normalizeDoc, stableStringify, type DocKind, type DocMeta, type Op, type PresenceUser, type ServerMessage } from "./ops"
 
 // CONFIG & STATUS
@@ -39,7 +40,18 @@ export interface NtCloudConfig {
 
 export type NtCloudState = "off" | "connecting" | "syncing" | "online" | "offline" | "error"
 
-export const ntCloudStatus = writable<{ state: NtCloudState; error?: string; pending: number; lastSync?: number; lastChange?: { by: string; at: number }; users: PresenceUser[] }>({ state: "off", pending: 0, users: [] })
+export const ntCloudStatus = writable<{
+    state: NtCloudState
+    error?: string
+    pending: number
+    lastSync?: number
+    lastChange?: { by: string; at: number }
+    users: PresenceUser[]
+    /** time to the server and back, in ms */ latency?: number
+}>({ state: "off", pending: 0, users: [] })
+
+/** latest changes, newest first */
+export const ntCloudFeed = writable<FeedEntry[]>([])
 
 export const DEFAULT_CLOUD_URL = "https://nt-cloud.wowand.workers.dev"
 
@@ -62,7 +74,11 @@ function baseUrl() {
 
 export async function joinChurch(code: string, deviceName: string, url = DEFAULT_CLOUD_URL) {
     url = url.replace(/\/+$/, "")
-    const res = await fetch(url + "/api/join", { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ code, name: deviceName }) })
+    const res = await fetch(url + "/api/join", {
+        method: "POST",
+        headers: { "content-type": "application/json" },
+        body: JSON.stringify({ code, name: deviceName })
+    })
     const data = await res.json().catch(() => ({}))
     if (!res.ok) throw new Error(data.error || "Could not join")
 
@@ -85,8 +101,20 @@ export async function joinChurch(code: string, deviceName: string, url = DEFAULT
 export function leaveChurch() {
     stopNtCloud()
     const churchId = getConfig().churchId
-    if (churchId) localStorage.removeItem(STATE_KEY + churchId)
-    setConfig({ enabled: false, token: "", churchId: "", churchName: "", memberId: "", memberName: "", role: undefined })
+    if (churchId) {
+        localStorage.removeItem(STATE_KEY + churchId)
+        localStorage.removeItem(FEED_KEY + churchId)
+    }
+    ntCloudFeed.set([])
+    setConfig({
+        enabled: false,
+        token: "",
+        churchId: "",
+        churchName: "",
+        memberId: "",
+        memberName: "",
+        role: undefined
+    })
 }
 
 export async function cloudApi<T = any>(path: string, init: RequestInit = {}): Promise<T> {
@@ -105,7 +133,61 @@ export async function cloudApi<T = any>(path: string, init: RequestInit = {}): P
 }
 
 export async function createInvite(role: "owner" | "editor" | "viewer" = "editor") {
-    return cloudApi<{ code: string; expiresAt: number }>("/api/invites", { method: "POST", body: JSON.stringify({ role }) })
+    return cloudApi<{ code: string; expiresAt: number }>("/api/invites", {
+        method: "POST",
+        body: JSON.stringify({ role })
+    })
+}
+
+export interface CloudMember {
+    id: string
+    name: string
+    role: "owner" | "editor" | "viewer"
+    created_at: number
+    last_seen: number | null
+}
+
+export async function getMembers() {
+    return (await cloudApi<{ members: CloudMember[] }>("/api/members")).members
+}
+
+// FEED (who changed what)
+
+const FEED_KEY = "ntCloud.feed."
+
+function loadFeed() {
+    try {
+        const feed = JSON.parse(localStorage.getItem(FEED_KEY + getConfig().churchId) || "[]")
+        ntCloudFeed.set(Array.isArray(feed) ? feed : [])
+    } catch {
+        ntCloudFeed.set([])
+    }
+}
+
+function updateFeed(update: (feed: FeedEntry[]) => FeedEntry[]) {
+    ntCloudFeed.update(update)
+    try {
+        localStorage.setItem(FEED_KEY + getConfig().churchId, JSON.stringify(get(ntCloudFeed)))
+    } catch (err) {
+        console.error("NT Cloud: could not store the list of changes", err)
+    }
+}
+
+/** adds a change to the feed; call it before a deleted document is removed, so its name is known */
+function addToFeed(by: string | undefined, kind: DocKind, id: string, change: Pick<FeedEntry, "action" | "slide"> | null, name?: string) {
+    if (!by || !change) return
+    name = name || nameOf(kind, id)
+    if (!name) return
+    updateFeed((a) => addEntry(a, { by, at: Date.now(), kind, id, name: name!, ...change }))
+}
+
+function nameOf(kind: DocKind, id: string): string {
+    const store = kind === "show" ? shows : kind === "project" ? projects : folders
+    return (get(store as any) as any)[id]?.name || ""
+}
+
+function slideIdsOf(show: any): string[] {
+    return show?.layouts ? flatLayout(show, show.settings?.activeLayout) : []
 }
 
 // SYNC STATE (per document: last synced version and content hash)
@@ -184,7 +266,11 @@ const adapters: Record<DocKind, Adapter> = {
             if (!existing) {
                 // new song from another device
                 const show = applyOps({} as any, ops) as Show
-                if (!show.settings) show.settings = { activeLayout: Object.keys(show.layouts || {})[0] || "", template: null }
+                if (!show.settings)
+                    show.settings = {
+                        activeLayout: Object.keys(show.layouts || {})[0] || "",
+                        template: null
+                    }
                 if (!show.timestamps) show.timestamps = { created: Date.now(), modified: null, used: null }
                 if (!show.slides) show.slides = {}
                 if (!show.layouts) show.layouts = {}
@@ -222,7 +308,14 @@ const adapters: Record<DocKind, Adapter> = {
             if (show && oldName !== show.name) {
                 renamedShows.update((a) => {
                     const previous = a.find((r) => r.id === id)
-                    return [...a.filter((r) => r.id !== id), { id, name: show.name || id, oldName: previous?.oldName || oldName }]
+                    return [
+                        ...a.filter((r) => r.id !== id),
+                        {
+                            id,
+                            name: show.name || id,
+                            oldName: previous?.oldName || oldName
+                        }
+                    ]
                 })
             }
         },
@@ -289,7 +382,11 @@ const baseline = new Map<string, { str: string; obj: Record<string, unknown> }>(
 /** a change for this document was sent and has no answer yet */
 const inflight = new Map<string, string>()
 const waiting = new Map<string, { resolve: (msg: any) => void; timer: ReturnType<typeof setTimeout> }>()
-let previousIds: Record<DocKind, Set<string>> = { show: new Set(), project: new Set(), folder: new Set() }
+let previousIds: Record<DocKind, Set<string>> = {
+    show: new Set(),
+    project: new Set(),
+    folder: new Set()
+}
 
 export async function startNtCloud() {
     const config = getConfig()
@@ -300,6 +397,7 @@ export async function startNtCloud() {
     if (running) return
     running = true
     loadState()
+    loadFeed()
     baseline.clear()
     inflight.clear()
     connect()
@@ -320,7 +418,13 @@ export function stopNtCloud() {
 }
 
 function setStatus(state: NtCloudState, error?: string) {
-    ntCloudStatus.update((a) => ({ ...a, state, error, pending: inflight.size, ...(state === "online" ? { lastSync: Date.now() } : {}) }))
+    ntCloudStatus.update((a) => ({
+        ...a,
+        state,
+        error,
+        pending: inflight.size,
+        ...(state === "online" ? { lastSync: Date.now() } : {})
+    }))
 }
 
 function connect() {
@@ -375,6 +479,11 @@ function sendRaw(msg: any) {
     return true
 }
 
+let pingedAt = 0
+function ping() {
+    if (sendRaw({ type: "ping" })) pingedAt = performance.now()
+}
+
 let reqCounter = 0
 function request(msg: any): Promise<any> {
     const reqId = String(++reqCounter)
@@ -405,7 +514,8 @@ async function handleMessage(msg: ServerMessage) {
             else if (msg.role !== getConfig().role) setConfig({ role: msg.role as any })
             updateUsers(msg.users)
             if (pingTimer) clearInterval(pingTimer)
-            pingTimer = setInterval(() => sendRaw({ type: "ping" }), 25000)
+            pingTimer = setInterval(ping, 25000)
+            ping()
             await reconcile()
             return
         case "presence":
@@ -414,7 +524,16 @@ async function handleMessage(msg: ServerMessage) {
         case "patch":
             await receivePatch(msg)
             return
+        case "pong":
+            if (pingedAt)
+                ntCloudStatus.update((a) => ({
+                    ...a,
+                    latency: Math.round(performance.now() - pingedAt)
+                }))
+            pingedAt = 0
+            return
         case "deleted":
+            addToFeed(msg.byName, msg.kind, msg.id, { action: "deleted" })
             receiveDelete(msg.kind, msg.id, msg.version)
             return
         case "error":
@@ -453,7 +572,14 @@ function updateUsers(users: PresenceUser[] = latestUsers) {
 let lastPresence = ""
 function sendPresence() {
     const live = Object.values(get(outputs)).some((o: any) => o?.enabled && !o.stageOutput && o.out?.slide?.id)
-    const data = { type: "presence", deviceName: getConfig().deviceName, activeShow: get(activeShow)?.id || undefined, activePage: get(activePage), activeSlide: get(activePage) === "edit" ? (get(activeEdit).slide ?? undefined) : undefined, live }
+    const data = {
+        type: "presence",
+        deviceName: getConfig().deviceName,
+        activeShow: get(activeShow)?.id || undefined,
+        activePage: get(activePage),
+        activeSlide: get(activePage) === "edit" ? (get(activeEdit).slide ?? undefined) : undefined,
+        live
+    }
     const text = JSON.stringify(data)
     if (text === lastPresence) return
     if (sendRaw(data)) lastPresence = text
@@ -468,6 +594,7 @@ async function reconcile() {
 
     try {
         const { docs } = await cloudApi<{ docs: DocMeta[] }>("/api/docs")
+        updateFeed((a) => addMissed(a, docs))
         const server = new Map(docs.map((d) => [docKey(d.kind, d.id), d]))
 
         // folders first, then projects, then songs (projects refer to songs)
@@ -511,7 +638,11 @@ async function reconcile() {
                     if (!doc) return
                     const hash = docHash(kind, doc)
                     if (hash === meta.hash) {
-                        setDocState(key, { v: meta.version, h: hash, m: adapter.modified?.(meta.id) })
+                        setDocState(key, {
+                            v: meta.version,
+                            h: hash,
+                            m: adapter.modified?.(meta.id)
+                        })
                         setBaseline(key, kind, doc)
                         return
                     }
@@ -610,13 +741,17 @@ async function download(kind: DocKind, id: string, localDoc?: any, prefetched?: 
     if (local) setBaseline(key, kind, local)
     else baseline.delete(key)
     if (ops.length) await applyRemote(kind, id, ops, true)
-    setDocState(key, { v: data.version, h: data.hash, m: adapter.modified?.(id) })
+    setDocState(key, {
+        v: data.version,
+        h: data.hash,
+        m: adapter.modified?.(id)
+    })
 }
 
 /** sends the whole document; the server works out what changed */
 async function push(kind: DocKind, id: string, doc: any, base: number) {
     const key = docKey(kind, id)
-    if (getConfig().role === "viewer") return
+    if (getConfig().role === "viewer") return false
 
     const normalized = normalizeDoc(kind, doc)
     const hash = docHash(kind, normalized)
@@ -627,7 +762,11 @@ async function push(kind: DocKind, id: string, doc: any, base: number) {
     inflight.set(key, "put")
     try {
         // a WebSocket message is limited to 1 MB
-        if (body.length > 800 * 1024) result = await cloudApi(`/api/docs/${kind}/${encodeURIComponent(id)}`, { method: "PUT", body })
+        if (body.length > 800 * 1024)
+            result = await cloudApi(`/api/docs/${kind}/${encodeURIComponent(id)}`, {
+                method: "PUT",
+                body
+            })
         else result = await request({ type: "put", kind, id, base, doc: normalized })
     } finally {
         inflight.delete(key)
@@ -635,13 +774,18 @@ async function push(kind: DocKind, id: string, doc: any, base: number) {
     if (!result || result.type === "error" || result.ok === false) {
         // try again on the next change or reconnect
         baseline.delete(key)
-        return
+        return false
     }
 
-    setDocState(key, { v: result.version, h: result.hash, m: adapters[kind].modified?.(id) })
+    setDocState(key, {
+        v: result.version,
+        h: result.hash,
+        m: adapters[kind].modified?.(id)
+    })
     if (result.conflicts?.length) notifyConflict(kind, id, doc)
     // the server kept some changes from others: get its version
     if (result.hash !== hash) await download(kind, id)
+    return true
 }
 
 // LOCAL CHANGES
@@ -682,9 +826,12 @@ async function scan() {
             if (ids.has(id)) return
             const key = docKey(kind, id)
             if (!docState[key]) return
+            const name = String(baseline.get(key)?.obj.name || get(ntCloudFeed).find((a) => a.kind === kind && a.id === id)?.name || "")
             baseline.delete(key)
             request({ type: "delete", kind, id }).then((ack) => {
-                if (ack?.type === "ack") setDocState(key, { v: ack.version, h: ack.hash })
+                if (ack?.type !== "ack") return
+                setDocState(key, { v: ack.version, h: ack.hash })
+                addToFeed(getConfig().memberName, kind, id, { action: "deleted" }, name)
             })
         })
         previousIds[kind] = ids
@@ -713,7 +860,8 @@ async function scan() {
                     baseline.set(key, { obj, str })
                     continue
                 }
-                await push(kind, id, obj, state?.v || 0)
+                const sent = await push(kind, id, obj, state?.v || 0)
+                if (sent) addToFeed(getConfig().memberName, kind, id, { action: state?.h ? "changed" : "created" }, String(obj.name || ""))
                 continue
             }
 
@@ -735,7 +883,11 @@ async function sendPatch(kind: DocKind, id: string, ops: Op[], base: number, doc
     let ack: any
     const message = { type: "patch", kind, id, base, ops }
     try {
-        if (JSON.stringify(message).length > 800 * 1024) ack = await cloudApi(`/api/docs/${kind}/${encodeURIComponent(id)}`, { method: "PATCH", body: JSON.stringify({ base, ops }) })
+        if (JSON.stringify(message).length > 800 * 1024)
+            ack = await cloudApi(`/api/docs/${kind}/${encodeURIComponent(id)}`, {
+                method: "PATCH",
+                body: JSON.stringify({ base, ops })
+            })
         else ack = await request(message)
     } catch {
         ack = null
@@ -750,8 +902,17 @@ async function sendPatch(kind: DocKind, id: string, ops: Op[], base: number, doc
         return
     }
 
-    setDocState(key, { v: ack.version, h: ack.hash, m: adapters[kind].modified?.(id) })
-    ntCloudStatus.update((a) => ({ ...a, lastSync: Date.now(), pending: inflight.size }))
+    setDocState(key, {
+        v: ack.version,
+        h: ack.hash,
+        m: adapters[kind].modified?.(id)
+    })
+    ntCloudStatus.update((a) => ({
+        ...a,
+        lastSync: Date.now(),
+        pending: inflight.size
+    }))
+    addToFeed(getConfig().memberName, kind, id, describeOps(kind, ops, slideIdsOf(doc)), String(doc.name || ""))
     if (ack.conflicts?.length) notifyConflict(kind, id, doc)
     // someone else changed the same document meanwhile
     if (ack.hash !== hash && ack.version !== base + 1) await download(kind, id)
@@ -770,16 +931,26 @@ async function receivePatch(msg: Extract<ServerMessage, { type: "patch" }>) {
     const state = docState[key]
     if (state && msg.version <= state.v) return
 
-    if (msg.byName) ntCloudStatus.update((a) => ({ ...a, lastChange: { by: msg.byName!, at: Date.now() } }))
+    if (msg.byName)
+        ntCloudStatus.update((a) => ({
+            ...a,
+            lastChange: { by: msg.byName!, at: Date.now() }
+        }))
 
     // missed a version, or the change was too big to send: fetch the whole document
     if (msg.fetch || !state || msg.version !== state.v + 1) {
         await download(msg.kind, msg.id)
+        addToFeed(msg.byName, msg.kind, msg.id, state?.h ? describeOps(msg.kind, msg.ops) || { action: "changed" } : { action: "created" })
         return
     }
 
     await applyRemote(msg.kind, msg.id, msg.ops, false)
-    setDocState(key, { v: msg.version, h: msg.hash, m: adapters[msg.kind].modified?.(msg.id) })
+    addToFeed(msg.byName, msg.kind, msg.id, describeOps(msg.kind, msg.ops, msg.kind === "show" ? slideIdsOf(get(showsCache)[msg.id]) : []))
+    setDocState(key, {
+        v: msg.version,
+        h: msg.hash,
+        m: adapters[msg.kind].modified?.(msg.id)
+    })
     ntCloudStatus.update((a) => ({ ...a, lastSync: Date.now() }))
 }
 

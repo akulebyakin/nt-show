@@ -15,7 +15,7 @@
     $: title = $ntCloudStatus.error || ($special.ntCloud?.churchName && connected ? `${$special.ntCloud.churchName}: ${label}` : translateText("nt.cloud_open", $dictionary))
 
     function openSettings() {
-        settingsTab.set("files")
+        settingsTab.set("nt_cloud")
         activePage.set("settings")
     }
 </script>
