@@ -1,10 +1,10 @@
 <script lang="ts">
-    import { createEventDispatcher, onDestroy, onMount } from "svelte"
+    import { onDestroy, onMount } from "svelte"
     import { fade } from "svelte/transition"
     import type { ProjectShowRef, Tree } from "../../../types/Projects"
     import type { ShowType } from "../../../types/Show"
     import { addProjectItem, addToProject, updateRecentlyAddedFiles } from "../../converters/project"
-    import { actions, activeFocus, activePopup, activeProject, activeShow, contentProviderData, contextActive, drawer, drawerTabsData, editingProjectTemplate, focusMode, fullColors, playerVideos, popupData, projects, projectTemplates, projectView, providerItemLinks, recentFiles, selected, special } from "../../stores"
+    import { actions, activeFocus, activePopup, activeProject, activeShow, contentProviderData, contextActive, drawer, drawerTabsData, editingProjectTemplate, focusMode, playerVideos, popupData, projects, projectTemplates, projectView, providerItemLinks, recentFiles, selected, special } from "../../stores"
     import { triggerFunction } from "../../utils/common"
     import { getAccess } from "../../utils/profile"
     import { isProjectItemLinked } from "../../utils/providerItemLinks"
@@ -12,13 +12,12 @@
     import { getTimeUntilClock } from "../drawer/timers/timers"
     import { openDrawer } from "../edit/scripts/edit"
     import { clone } from "../helpers/array"
-    import { brightenDarkColor, fadeColor, getContrast } from "../helpers/color"
+    import { fadeColor } from "../helpers/color"
     import { history } from "../helpers/history"
     import Icon from "../helpers/Icon.svelte"
     import { getExtension, getFileName, getMediaType, removeExtension } from "../helpers/media"
     import T from "../helpers/T.svelte"
     import { joinTimeBig } from "../helpers/time"
-    import FloatingInputs from "../input/FloatingInputs.svelte"
     import MaterialButton from "../inputs/MaterialButton.svelte"
     import ShowButton from "../inputs/ShowButton.svelte"
     import Autoscroll from "../system/Autoscroll.svelte"
@@ -30,6 +29,9 @@
     export let tree: Tree[]
     export let recentlyUsedList: any[] = []
     export let isTemplate: boolean = false
+    // the add button is in the title above the list
+    export let addMenuOpen = false
+    export let canAdd = false
 
     let profile = getAccess("projects")
     let readOnly = profile.global === "read"
@@ -49,9 +51,6 @@
             offset = Math.max(0, ((activeProjectItem.closest("#show") as HTMLElement)?.offsetTop || 0) + scrollElem.offsetTop - ($drawer.height < 400 ? 120 : 20))
         }, time)
     }
-
-    const dispatch = createEventDispatcher()
-    $: if (scrollElem) dispatch("scrollElem", scrollElem)
 
     $: projectId = isTemplate ? $editingProjectTemplate : $activeProject
 
@@ -247,7 +246,7 @@
         contextActive.set(false)
     }
 
-    let addMenuOpen = false
+    $: canAdd = !!projectId && !$projectView && !$focusMode && !recentlyUsedList.length && !projectReadOnly
 
     function mousedown(e: any) {
         if (!e.target.closest(".addMenu") && !e.target.closest(".addButton")) addMenuOpen = false
@@ -275,14 +274,12 @@
                 {#each splittedProjectsList as splittedItemsList}
                     {@const isCollapsed = currentProject?.sectionsCollapsed && splittedItemsList.items?.[0]?.type === "section" && !splittedItemsList.items?.some((a) => (activeIndex === undefined ? a.id === activeId : a.index === activeIndex))}
 
-                    <div class="listSection" style="{splittedItemsList.color ? `--border-color: ${splittedItemsList.color};` : ''}{isCollapsed && splittedItemsList.items.length > 1 ? 'border-bottom: 3px solid var(--primary-lighter);' : ''}">
+                    <div class="listSection">
                         {#each splittedItemsList.items as show, i}
                             {@const index = show.index ?? 0}
                             {@const triggerAction = show.data?.settings?.triggerAction || $special.sectionTriggerAction}
                             {@const providerLink = isProviderProject && isProjectItemLinked(currentProject, show, $providerItemLinks)}
                             {@const isFirst = i === 0}
-                            {@const isLast = i === splittedItemsList.items.length - 1}
-                            {@const borderRadiusStyle = `${isFirst ? "border-top-right-radius: 10px;" : ""}${isLast ? "border-bottom-right-radius: 10px;" : ""}`}
                             {@const sectionTime = show.data?.time ? getTimeUntilClock(show.data.time, today) : 0}
                             {@const isActive = show.type === "section" ? ($focusMode ? $activeFocus.id === show.id : $activeShow?.id === show.id) : false}
                             {@const isLocked = show.type === "section" && currentProject?.sectionsLocked}
@@ -290,14 +287,14 @@
                             {#if isCollapsed && i > 0}
                                 <!-- hide collapsed items (except for the section itself) -->
                             {:else if show.type === "DIVIDER"}
-                                <div style="border-top: 1px solid var(--primary-lighter);margin: 5px 0;"></div>
+                                <div style="border-top: 1px solid var(--primary-lighter);margin: 5px 8px;"></div>
                             {:else}
                                 <SelectElem id="show" dropAbove={isFirst} triggerOnHover data={projectSelectData[index]} shiftRange={projectSelectData} {fileOver} borders={show.type === "show_placeholder" ? "all" : "edges"} trigger="column" draggable={!isLocked} selectable={!isLocked}>
                                     {#if show.type === "section"}
                                         <MaterialButton
                                             {isActive}
                                             class="section {projectReadOnly || isLocked ? '' : `context #project_section ${show.color ? 'color-border' : ''}`}"
-                                            style="{borderRadiusStyle}justify-content: left;background-color: var(--primary-darkest);border-top: 1px solid var(--primary-lighter);padding: 0.1em 1em;{$fullColors ? `background-color: ${show.color || 'var(--primary-darker)'} !important;color: ${getContrast(show.color || '')};` : `background-color: ${fadeColor(show.color || '', 0.2)} !important;color: ${show.color ? brightenDarkColor(show.color) : ''};`}"
+                                            style="--section-color: {show.color || 'var(--text-muted)'};--section-bg: {show.color ? fadeColor(show.color, 0.22) : 'transparent'};"
                                             on:click={(e) => {
                                                 if (e.detail.ctrl) return
                                                 if ($focusMode) activeFocus.set({ id: show.id, index, type: show.type })
@@ -344,7 +341,7 @@
                                             {/if}
                                         </MaterialButton>
                                     {:else}
-                                        <ShowButton id={show.id} {show} {index} class={projectReadOnly ? "" : `context #${isProviderProject ? `provider_item${providerLink ? "" : "_unlinked"}` : `project_${getContextMenuId(show.type)}`}`} style={borderRadiusStyle} icon isProject />
+                                        <ShowButton id={show.id} {show} {index} class={projectReadOnly ? "" : `context #${isProviderProject ? `provider_item${providerLink ? "" : "_unlinked"}` : `project_${getContextMenuId(show.type)}`}`} color={splittedItemsList.color} icon isProject />
                                     {/if}
                                 </SelectElem>
                             {/if}
@@ -437,7 +434,7 @@
     {/if}
 </div>
 
-{#if projectId && !$projectView && !$focusMode && !recentlyUsedList.length && !projectReadOnly}
+{#if canAdd}
     {#if addMenuOpen}
         <!-- new show, new media, new PDF/PPT?, new scripture, new section -->
         <div class="addMenu" transition:fade={{ duration: 80 }} role="none" on:click={() => (addMenuOpen = false)}>
@@ -512,13 +509,6 @@
             </MaterialButton>
         </div>
     {/if}
-
-    <FloatingInputs gradient style="width: 50px;height: 50px;border: none;">
-        <!-- {addMenuOpen ? 'border-color: white;' : ''} -->
-        <MaterialButton class="addButton" title={addMenuOpen ? "actions.close" : "context.addToProject"} style="width: 50px;height: 50px;" on:click={() => (addMenuOpen = !addMenuOpen)} on:dblclick={() => (addMenuOpen ? null : addSection())}>
-            <Icon id="add" size={1.5} style={addMenuOpen ? "transform: rotate(135deg);" : ""} white />
-        </MaterialButton>
-    </FloatingInputs>
 {/if}
 
 <style>
@@ -536,28 +526,34 @@
     .listSection {
         display: flex;
         flex-direction: column;
-
-        margin: 8px 0;
-        margin-right: 5px;
-
-        background-color: var(--primary-darker);
-
-        --border-color: var(--primary-lighter);
-        border: 1px solid var(--border-color);
-        border-left: 0;
-
-        border-radius: 10px;
-        border-top-left-radius: 0;
-        border-bottom-left-radius: 0;
+        gap: 2px;
+        margin-bottom: 8px;
     }
 
     .list#projectArea :global(.droparea) {
-        /* "new section" button */
-        padding-bottom: 57px;
+        padding: 0 10px 16px;
     }
 
     .listSection :global(button) {
         outline-offset: -2px;
+    }
+
+    /* section title: its color as a tint with a bar on the side */
+    .listSection :global(button.section) {
+        justify-content: flex-start !important;
+        min-height: 26px;
+        padding: 0 10px !important;
+
+        font-size: 11px !important;
+        font-weight: 600;
+        letter-spacing: 0.04em;
+        background-color: var(--section-bg) !important;
+        border: none !important;
+        border-radius: 6px !important;
+        box-shadow: inset 3px 0 0 var(--section-color) !important;
+    }
+    .listSection :global(button.section.isActive) {
+        background-color: var(--selected) !important;
     }
 
     .list :global(.section) {
@@ -621,41 +617,36 @@
 
     .addMenu {
         position: absolute;
-        bottom: 70px; /* 10px + 50px + 10px */
-        right: 12px;
+        top: 32px;
+        right: 10px;
+        z-index: 201;
 
         display: flex;
         flex-direction: column;
         gap: 2px;
 
-        max-height: calc(100% - 100px);
+        max-height: calc(100% - 42px);
         overflow-y: auto;
         overflow-x: hidden;
 
-        background: rgba(0, 0, 0, 0.15);
-        backdrop-filter: blur(15px);
-        border-radius: 25px;
-        border: 1px solid rgba(255, 255, 255, 0.08);
+        background-color: var(--primary-darkest);
+        border-radius: 10px;
+        border: 1px solid var(--border);
         padding: 6px;
-        box-shadow: 0 8px 32px rgba(0, 0, 0, 0.25);
+        box-shadow: 0 8px 24px rgb(0 0 0 / 0.4);
     }
 
     .addMenu :global(button) {
+        flex-shrink: 0;
         justify-content: start;
-        padding: 10px 16px;
+        min-height: 32px;
+        padding: 6px 36px 6px 12px;
 
-        border-radius: 50px;
-
-        box-shadow: 0 1px 3px rgba(0, 0, 0, 0.2);
-
-        /* for overflow shrinking */
-        min-height: 35px;
+        border: none;
+        border-radius: 6px;
     }
-
-    /* remove blur from individual buttons to avoid double blur */
-    .addMenu :global(button .surface) {
-        backdrop-filter: none !important;
-        background: rgba(255, 255, 255, 0.03) !important;
+    .addMenu :global(button:hover) {
+        background-color: var(--control) !important;
     }
 
     .group-spacer {
@@ -686,11 +677,6 @@
         align-items: center;
 
         opacity: 0.2;
-    }
-
-    /* +/x rotate animation */
-    :global(.addButton svg) {
-        transition: transform 0.2s ease !important;
     }
 
     .recommended {

@@ -1925,6 +1925,25 @@
         "bin_library": "Library",
         "bin_info": "Details",
         "arrangement": "Arrangement",
-        "slide_size": "Size"
+        "slide_size": "Size",
+        "library": "Library",
+        "all_songs": "All songs",
+        "playlist": "Service playlist",
+        "playlists": "Playlists",
+        "changes_from": "Changes by",
+        "kind_show": "Song",
+        "kind_presentation": "Presentation",
+        "kind_scripture": "Scripture",
+        "kind_video": "Video",
+        "kind_image": "Image",
+        "kind_audio": "Audio",
+        "kind_overlay": "Overlay",
+        "kind_effect": "Effect",
+        "kind_player": "Online video",
+        "kind_document": "Document",
+        "kind_input": "Live input",
+        "kind_folder": "Folder",
+        "add_to_playlist": "Add to the playlist",
+        "add_playlist": "New playlist or folder"
     }
 }

@@ -200,15 +200,15 @@ const intervals = [
     { label: "second", seconds: 1 }
 ]
 
-export function timeAgo(time: number) {
+export function timeAgo(time: number, locale = getSystemLocale()) {
     if (!time) return ""
     const diffSec = Math.round((time - Date.now()) / 1000)
     const absSec = Math.abs(diffSec)
 
-    if (absSec < 10) return "just now"
-
-    const locale = getSystemLocale()
     try {
+        // "now" in the language of the user
+        if (absSec < 10) return new Intl.RelativeTimeFormat(locale, { numeric: "auto" }).format(0, "second")
+
         const rtf = new Intl.RelativeTimeFormat(locale, { numeric: "always" })
         if (absSec < 60) return rtf.format(diffSec, "second")
         const diffMin = Math.round(diffSec / 60)

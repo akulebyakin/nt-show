@@ -1,7 +1,7 @@
 <script lang="ts">
     import type { ClickEvent } from "../../../types/Main"
     import { AudioPlayer } from "../../audio/audioPlayer"
-    import { activeEdit, activeFocus, activePage, activeProject, activeShow, categories, editingProjectTemplate, effects, focusMode, globalTags, media, notFound, outLocked, outputs, overlayCategories, overlays, playerVideos, playingAudio, projects, projectTemplates, refreshEditSlide, shows, showsCache, special, styles, textCache } from "../../stores"
+    import { activeEdit, activeFocus, activePage, activeProject, activeShow, categories, dictionary, editingProjectTemplate, effects, focusMode, globalTags, media, notFound, outLocked, outputs, overlayCategories, overlays, playerVideos, playingAudio, projects, projectTemplates, refreshEditSlide, shows, showsCache, special, styles, textCache } from "../../stores"
     import { translateText } from "../../utils/language"
     import { getAccess } from "../../utils/profile"
     import { customIconsColors } from "../../values/customIcons"
@@ -25,6 +25,8 @@
     export let index: null | number = null
     export let isFirst: boolean = false
     export let isProject: boolean = false
+    /** color of the section in a project */
+    export let color = ""
     $: type = show.type || "show"
     $: name = type === "show" ? $shows[show.id]?.name : type === "overlay" ? $overlays[show.id]?.name : type === "effect" ? $effects[show.id]?.name : type === "player" ? ($playerVideos[id] || show.data?.id ? $playerVideos[id]?.name || show.data?.name || show.data?.id : setNotFound(id)) : show.name
     // export let page: "side" | "drawer" = "drawer"
@@ -267,6 +269,20 @@
         }
     }
 
+    // second line in a project
+    const kinds: { [key: string]: string } = { video: "video", image: "image", audio: "audio", overlay: "overlay", effect: "effect", player: "player", pdf: "document", ppt: "document", camera: "input", screen: "input", ndi: "input", folder: "folder" }
+    const kindColors: { [key: string]: string } = { show: "#3a67d6", presentation: "#7c4fd6", scripture: "#2f8a5b", video: "#b0751f", image: "#b0751f", player: "#b0751f", audio: "#2a8f8a" }
+    $: kind = isProject ? getKind($shows[id], $showsCache[id]) : ""
+    function getKind(trimmed: any, cached: any) {
+        if (type !== "show") return kinds[type] || ""
+        if (cached?.reference?.type === "scripture") return "scripture"
+        const categoryIcon = $categories[trimmed?.category || ""]?.icon
+        return categoryIcon === "scripture" || categoryIcon === "presentation" ? categoryIcon : "show"
+    }
+    $: details = [kind ? translateText("nt.kind_" + kind, $dictionary) : "", show.layoutInfo?.name || "", Number(showDuration) ? joinTime(secondsToTime(showDuration)) : ""].filter(Boolean).join(" · ")
+    // only icons that tell something about the state
+    $: showIcon = !isProject || show.played || show.locked || iconID === "private"
+
     // placeholder title with index
     // $: showTemplateName = type === "show_placeholder" ? `${translateText("new.placeholder: formats.show")} ${index !== null ? ($editingProjectTemplate ? $projectTemplates[$editingProjectTemplate] : $projects[$activeProject || ""])?.shows?.reduce((c, show, i) => (show.type === "show_placeholder" && i < index ? c + 1 : c), 1) : ""}` : ""
     $: showPlaceholderShowName = type === "show_placeholder" && show.data?.showId ? $shows[show.data.showId]?.name || "" : ""
@@ -276,35 +292,39 @@
 <div id="show_{id}" class="main" class:isProject class:played={show.played}>
     <MaterialButton on:click={click} on:dblclick={doubleClick} {isActive} showOutline={outline} class="context {$$props.class}{readOnly ? '_readonly' : ''}" style="font-weight: normal;--outline-color: {activeOutput || 'var(--secondary)'};{$notFound.show?.includes(id) && isProject ? 'background-color: rgb(255 0 0 / 0.2);' : ''}{$$props.style || ''}" tab>
         <div class="row" style={type === "show_placeholder" ? "font-style: italic;" : ""}>
-            <span class="cell" style={isProject ? `width: 100%;max-width: ${show.layoutInfo?.name || show.scheduleLength ? 92 : 100}%;` : `width: 75%;min-width: 120px;max-width: calc(100% ${showNumber ? "- var(--number-width)" : ""} - var(--modified-width, 0px));`}>
-                <div class="icon" class:isMedia style="position: relative;">
-                    {#if type === "show_placeholder"}
-                        <Icon id="swap" white right />
-                    {:else if thumbnailPath}
-                        <img class="thumbnail" src={encodeFilePath(thumbnailPath)} alt="thumbnail" style={mediaStyleString} />
-                    {:else if icon || show.locked}
-                        <Icon id={show.played ? "check" : iconID ? iconID : show.locked ? "locked" : "noIcon"} custom={!show.played && custom} box={iconID === "ppt" ? 50 : 24} color={show.played ? "#97ff95" : customIconsColors[iconID || ""] || ""} white right={!isMedia} boxed={!show.locked} />
-                    {/if}
+            <span class="cell" style={isProject ? "width: 100%;max-width: 100%;" : `width: 75%;min-width: 120px;max-width: calc(100% ${showNumber ? "- var(--number-width)" : ""} - var(--modified-width, 0px));`}>
+                {#if isProject}
+                    <span class="bar" style="background-color: {color || kindColors[kind] || 'var(--text-muted)'};"></span>
+                {/if}
 
-                    {#if duration}
-                        <span class="duration">{joinTime(secondsToTime(duration))}</span>
-                    {/if}
-                    {#if subicon}
-                        <Icon id={subicon} size={0.7} white style="position: absolute;bottom: -3px;right: 1px;opacity: 0.8;" />
+                {#if showIcon || thumbnailPath || duration || type === "show_placeholder"}
+                    <div class="icon" class:isMedia style="position: relative;">
+                        {#if type === "show_placeholder"}
+                            <Icon id="swap" white right />
+                        {:else if thumbnailPath}
+                            <img class="thumbnail" src={encodeFilePath(thumbnailPath)} alt="thumbnail" style={mediaStyleString} />
+                        {:else if (icon || show.locked) && showIcon}
+                            <Icon id={show.played ? "check" : iconID ? iconID : show.locked ? "locked" : "noIcon"} custom={!show.played && custom} box={iconID === "ppt" ? 50 : 24} color={show.played ? "#97ff95" : customIconsColors[iconID || ""] || ""} white right={!isMedia} boxed={!show.locked} />
+                        {/if}
+
+                        {#if duration}
+                            <span class="duration">{joinTime(secondsToTime(duration))}</span>
+                        {/if}
+                        {#if subicon && !isProject}
+                            <Icon id={subicon} size={0.7} white style="position: absolute;bottom: -3px;right: 1px;opacity: 0.8;" />
+                        {/if}
+                    </div>
+                {/if}
+
+                <div class="text">
+                    <HiddenInput value={type === "show_placeholder" ? (editActive ? show.name || "" : showTemplateName) : newName} id={index !== null ? "show_" + id + "#" + index : "show_drawer_" + id} on:edit={rename} bind:edit={editActive} allowEmpty={false} allowEdit={!readOnly && ((type === "show_placeholder" && !!$editingProjectTemplate) || !show.type || show.type === "show")} />
+
+                    {#if isProject && details}
+                        <span class="details">{details}</span>
                     {/if}
                 </div>
 
-                <HiddenInput value={type === "show_placeholder" ? (editActive ? show.name || "" : showTemplateName) : newName} id={index !== null ? "show_" + id + "#" + index : "show_drawer_" + id} on:edit={rename} bind:edit={editActive} allowEmpty={false} allowEdit={!readOnly && ((type === "show_placeholder" && !!$editingProjectTemplate) || !show.type || show.type === "show")} />
-
-                {#if isProject}
-                    {#if show.layoutInfo?.name}
-                        <span class="layout" style="opacity: 0.6;font-style: italic;font-size: 0.9em;">{show.layoutInfo.name}</span>
-                    {/if}
-
-                    {#if showDuration && Number(showDuration)}
-                        <span class="layout">{joinTime(secondsToTime(showDuration))}</span>
-                    {/if}
-                {:else}
+                {#if !isProject}
                     <!-- shows drawer list -->
                     {#if match !== null && ($activeShow?.data?.searchInput ? $activeShow?.id === id : isFirst)}
                         <span style="opacity: 0.4;font-size: 0.9em;padding: 0 10px;max-width: 40%;"><T id="tips.show_add_project" /></span>
@@ -312,13 +332,7 @@
                 {/if}
             </span>
 
-            {#if isProject}
-                {#if isActive}
-                    <span class="arrow">
-                        <Icon id="next" white />
-                    </span>
-                {/if}
-            {:else}
+            {#if !isProject}
                 <span class="cell">
                     <!-- tags -->
                     {#if $special.displayTags}
@@ -418,16 +432,63 @@
         margin: 3px 5px;
     }
 
-    .main.played :global(button:not(.isActive)) {
+    .main.played:not(.isProject) :global(button:not(.isActive)) {
         border-left: 4px double rgb(255 255 255 / 0.2) !important;
     }
 
-    .layout {
-        opacity: 0.8;
-        font-size: 0.8em;
-        padding-inline-start: 5px;
+    /* item in a project */
+
+    .main.isProject :global(button) {
+        min-height: 40px;
+        padding: 4px 8px !important;
+        justify-content: center;
+        border: none !important;
+        border-radius: 7px !important;
+        box-shadow: none !important;
+    }
+    .main.isProject :global(button.isActive) {
+        background-color: var(--selected) !important;
+    }
+    .main.isProject :global(button:not(.isActive):hover) {
+        background-color: var(--control) !important;
+    }
+    .main.isProject.played :global(button:not(.isActive)) {
+        opacity: 0.6;
+    }
+    .main.isProject .cell {
+        gap: 10px;
+        justify-content: flex-start;
+    }
+
+    .bar {
+        flex-shrink: 0;
+        width: 4px;
+        height: 22px;
+        border-radius: 2px;
+    }
+    .text {
+        display: contents;
+    }
+    .isProject .text {
+        flex: 1;
+        min-width: 0;
+        display: flex;
+        flex-direction: column;
+        align-items: flex-start;
+    }
+    .isProject .text :global(p) {
+        max-width: 100%;
+        margin: 0;
+        font-size: 13px;
+        line-height: 1.3;
+    }
+    .details {
+        max-width: 100%;
+        font-size: 11px;
+        color: var(--text-muted);
+        overflow: hidden;
+        text-overflow: ellipsis;
         white-space: nowrap;
-        max-width: 45%;
     }
 
     .icon {
@@ -441,6 +502,13 @@
         width: 35px;
         height: 35px;
         margin-right: 10px;
+    }
+    .isProject .icon.isMedia {
+        min-width: 32px;
+        min-height: 32px;
+        width: 32px;
+        height: 32px;
+        margin-right: 0;
     }
 
     .thumbnail {
@@ -468,18 +536,6 @@
 
         background-color: rgb(0 0 0 / 0.5);
         color: white;
-    }
-
-    .arrow {
-        position: absolute;
-        right: 8px;
-        top: 50%;
-        transform: translateY(-50%);
-
-        opacity: 0.4;
-        display: flex;
-        align-items: center;
-        justify-content: center;
     }
 
     /* tags */
