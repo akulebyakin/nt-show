@@ -45,12 +45,11 @@
         display: flex;
         flex-direction: column;
         position: relative;
-        padding: 2px;
+        padding: 7px;
     }
 
     .main.active {
-        outline: 2px solid var(--secondary-opacity);
-        outline-offset: -1px;
+        outline: none;
     }
 
     .slide {
@@ -64,6 +63,9 @@
 
         position: relative;
         display: flex;
+
+        border-top-left-radius: 8px;
+        border-top-right-radius: 8px;
     }
 
     /* .loader {
@@ -79,9 +81,9 @@
         position: relative;
         background-color: var(--primary-darkest);
         display: flex;
-        padding: 5px;
-        padding-bottom: 3px;
-        font-size: 0.8em;
+        height: 24px;
+        padding: 0 8px;
+        font-size: 11px;
         font-weight: bold;
         align-items: center;
     }

@@ -36,6 +36,7 @@
     export let columns = 1
     export let output: { color: string; line: number; maxLines: number; cached: boolean; clickRevealed?: boolean } | null = null
     export let active = false
+    export let next = false
     export let focused = false
     export let list = false
     export let endIndex: null | number = null
@@ -202,6 +203,12 @@
         return color
     }
 
+    // red is always the slide that is on the screen, output colors are only needed to tell several outputs apart
+    $: multipleOutputs = getActiveOutputs($outputs, false, true).filter((id) => !$outputs[id]?.stageOutput).length > 1
+    $: activeRing = !output ? "" : multipleOutputs && output.color ? getOutputColor(output.color) : output.cached ? "rgb(255 69 58 / 0.4)" : "var(--live)"
+
+    $: groupShortcut = slide.globalGroup && slide.group !== null ? $groups[slide.globalGroup]?.shortcut || "" : ""
+
     function openNotes() {
         if ($editMode === "text_edit") editMode.set("default")
         slideNotesActive.set(true)
@@ -273,11 +280,7 @@
     $: highlightColor = $slideDeleteHighlight?.color || "#ff5454"
 </script>
 
-<div class="main" class:active class:focused style="{output?.color ? 'outline: 2px solid ' + getOutputColor(output.color) + ';' : ''}width: {viewMode === 'grid' || viewMode === 'simple' || viewMode === 'groups' || viewMode === 'grouped' || noQuickEdit ? 100 / columns : 100}%;">
-    <!-- group box -->
-    {#if $fullColors}
-        <div class="group_box" style="background-color: {color};" />
-    {/if}
+<div class="main" class:active class:next class:focused style="{activeRing ? `--ring: ${activeRing.replace(';', '')};` : ''}width: {viewMode === 'grid' || viewMode === 'simple' || viewMode === 'groups' || viewMode === 'grouped' || noQuickEdit ? 100 / columns : 100}%;">
     <!-- icons -->
     {#if icons && !altKeyPressed && viewMode !== "simple" && !$focusMode}
         <Icons {slide} {timer} {layoutSlide} {background} {backgroundCount} {duration} {columns} {index} style={viewMode === "lyrics" ? "padding-top: 23px;" : ""} />
@@ -444,8 +447,12 @@
 
                         <!-- <div class="label" title={name || ""} style="border-bottom: 2px solid {color};"> -->
                         <!-- font-size: 0.8em; -->
-                        <span style="color: {$fullColors ? getContrast(color || '') : 'var(--text)'};opacity: 0.85;font-size: 0.9em;">{index + 1}</span>
+                        <span style="color: {$fullColors ? getContrast(color || '') : 'var(--text)'};opacity: 0.75;">{index + 1}</span>
                         <span class="text" style={name === null || name === "." ? "opacity: 0;" : ""}>{@html name === null || name === "." ? "-" : name || "—"}</span>
+
+                        {#if groupShortcut}
+                            <span class="shortcut">{groupShortcut.toUpperCase()}</span>
+                        {/if}
 
                         <!-- group is locked! -->
                         {#if isGroupLocked}
@@ -483,8 +490,7 @@
     .main {
         display: flex;
         position: relative;
-        padding: 4px;
-        border-radius: 8px;
+        padding: 7px;
         /* height: fit-content; */
     }
 
@@ -501,12 +507,12 @@
         /* height: fit-content; */
         /* border: 2px solid var(--primary-lighter); */
 
-        border-radius: 6px;
+        border-radius: 8px;
     }
 
     /* NT: rounded thumbnails with the group plate underneath (ProPresenter-like) */
     .slide :global(.selectElem#slide) {
-        border-radius: 6px;
+        border-radius: 8px;
         overflow: hidden;
     }
 
@@ -519,8 +525,7 @@
     } */
 
     .slide :global(.isSelected) {
-        outline: 5px solid var(--text) !important;
-        border-radius: 0 !important;
+        outline: 2px solid var(--text) !important;
     }
 
     /* hover highlight */
@@ -544,28 +549,19 @@
         z-index: 4;
     }
 
-    .main.focused {
-        outline: 2px solid var(--secondary-opacity);
-        outline-offset: -1px;
-        z-index: 2;
+    .main.next .slide {
+        outline: 2px solid var(--secondary);
+        outline-offset: 2px;
     }
-    .main.active {
-        /* outline: 3px solid var(--secondary); */
-        outline: 3px solid var(--live, #ff453a);
-        outline-offset: -1px;
+    .main.focused .slide {
+        outline: 2px solid var(--secondary);
+        outline-offset: 2px;
+    }
+    .main.active .slide {
+        outline: 3px solid var(--ring, var(--live));
+        outline-offset: 2px;
         /* this z-index causes the button title to show behind! */
         /* z-index: 2; */
-    }
-
-    .group_box {
-        position: absolute;
-        width: 100%;
-        height: 100%;
-        top: 0;
-        left: 0;
-        border-radius: 8px;
-
-        opacity: 0.15;
     }
 
     .slide.afterEnd {
@@ -611,8 +607,10 @@
         position: relative;
         background-color: var(--primary-darkest);
         display: flex;
-        padding: 5px 8px;
-        font-size: 0.8em;
+        gap: 6px;
+        height: 24px;
+        padding: 0 8px;
+        font-size: 11px;
         font-weight: 600;
         align-items: center;
         /* opacity: 0.8; */
@@ -624,13 +622,16 @@
     .label .text {
         display: flex;
         align-items: center;
-        justify-content: center;
         gap: 5px;
+    }
+    .label .shortcut {
+        opacity: 0.6;
+        font-weight: normal;
     }
 
     .label .text :global(.group_count) {
         color: var(--text);
-        opacity: 0.3;
+        opacity: 0.6;
         /* opacity: 0.8; */
         font-size: 0.8em;
     }
@@ -692,10 +693,6 @@
 
     .label .text {
         flex-grow: 1; /* Allow text to take available space */
-        margin-inline: 15px 5px; /* Keep existing left margin if needed | Space between text and button */
-        /* width: 100%; */ /* Potentially remove or adjust this if flex-grow is used */
-        margin-inline-end: 15px; /* Keep existing right margin if needed, or adjust for button */
-        text-align: center;
         overflow-x: hidden;
         text-overflow: ellipsis;
         white-space: nowrap;

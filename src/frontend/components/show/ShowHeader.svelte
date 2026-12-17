@@ -3,7 +3,7 @@
     import { uid } from "uid"
     import { Main } from "../../../types/IPC/Main"
     import { sendMain } from "../../IPC/main"
-    import { activePopup, activeProject, activeShow, autoOpenedTimeline, editingProjectTemplate, focusMode, openToolsTab, outputs, projects, projectTemplates, selected, showNotesActive, shows, showsCache, special, styles, templates } from "../../stores"
+    import { activePopup, activeProject, activeShow, autoOpenedTimeline, editingProjectTemplate, focusMode, openToolsTab, outputs, projects, projectTemplates, selected, showNotesActive, shows, showsCache, slidesOptions, special, styles, templates } from "../../stores"
     import { translateText } from "../../utils/language"
     import { getAccess } from "../../utils/profile"
     import { clone, keysToID, sortByName } from "../helpers/array"
@@ -154,6 +154,18 @@
     $: layoutSlides = layouts?.[activeLayout]?.slides || []
     $: disabledLayouts = !layoutSlides.length || isLocked || !layoutSlides.some((a) => a && currentShow?.slides?.[a.id]?.group !== null && currentShow?.slides?.[a.id]?.group !== ".")
 
+    $: showArrangement = !!activeLayoutData && (multipleLayouts || (!disabledLayouts && !hasReference && !$focusMode))
+
+    // SIZE
+    // fewer columns = bigger slides, so the slider goes the opposite way
+
+    const MIN_COLUMNS = 2
+    const MAX_COLUMNS = 10
+    function setSize(e: any) {
+        const columns = MIN_COLUMNS + MAX_COLUMNS - Number(e.target.value)
+        slidesOptions.set({ ...$slidesOptions, columns })
+    }
+
     // TEMPLATE
 
     $: referenceType = currentShow?.reference?.type
@@ -182,19 +194,14 @@
                     <span style="opacity: 0.5;font-style: italic;"><T id="main.unnamed" /></span>
                 {/if}
             </span>
-
-            {#if multipleLayouts}
-                <Icon id="next" style="opacity: 0.8;transform: translateY(2px);" size={1.2} white />
-
-                {#if activeLayoutData}
-                    <MaterialDropdown label="show.arrangement" options={sortedLayouts.map((layout) => ({ value: layout.id, label: layout.name }))} value={activeLayout} class="context #layout" on:change={(e) => setLayout(e.detail)} addNew={disabledLayouts ? "" : "show.new_arrangement"} on:new={addLayout} inline />
-                {/if}
-            {:else if !disabledLayouts && !hasReference && !$focusMode}
-                <MaterialButton on:click={() => addLayout()} style="margin-left: 3px;padding: 3px 4px 2px 4px;" title="show.new_arrangement" center>
-                    <Icon id="add" white />
-                </MaterialButton>
-            {/if}
         </div>
+
+        {#if showArrangement}
+            <div class="arrangement">
+                <span class="arrangement-label"><T id="nt.arrangement" />:</span>
+                <MaterialDropdown label="show.arrangement" options={sortedLayouts.map((layout) => ({ value: layout.id, label: layout.name }))} value={activeLayout} class="context #layout" on:change={(e) => setLayout(e.detail)} addNew={disabledLayouts ? "" : "show.new_arrangement"} on:new={addLayout} inline />
+            </div>
+        {/if}
 
         {#if notes}
             <span class="notes" role="none" data-title={translateText(notes.title)} on:click={(e) => openTab(e, notes?.tab || "")}>
@@ -206,6 +213,13 @@
 
     {#if !$focusMode}
         <div class="right">
+            {#if !hideOptions && $slidesOptions.mode !== "lyrics"}
+                <label class="size" data-title={translateText("actions.zoom")}>
+                    <T id="nt.slide_size" />
+                    <input type="range" tabindex="-1" min={MIN_COLUMNS} max={MAX_COLUMNS} value={MIN_COLUMNS + MAX_COLUMNS - $slidesOptions.columns} on:input={setSize} />
+                </label>
+            {/if}
+
             <!-- template icon -->
             {#if enableStylePreview}
                 <MaterialButton style="width: 32px;height: 100%;padding: 0.3em 0.5em;" title="formats.template: <b>{$templates[outputStyleTemplate]?.name || ''}</b>" on:click={() => activePopup.set("template_info")}>
@@ -224,7 +238,7 @@
 
             {#if !hideOptions}
                 <!-- show more -->
-                <MaterialButton style="width: 32px;height: 100%;padding: 0.3em 0.5em;border-bottom-right-radius: 10px;{showDropdown ? '' : 'opacity: 0.8;'}" title="create_show.more_options" icon="more" on:click={() => (showDropdown = !showDropdown)} white={!showDropdown}>
+                <MaterialButton style="width: 32px;height: 100%;padding: 0.3em 0.5em;{showDropdown ? '' : 'opacity: 0.8;'}" title="create_show.more_options" icon="more" on:click={() => (showDropdown = !showDropdown)} white={!showDropdown}>
                     <!-- prevent force "white" -->
                     <span style="display: none;"></span>
                 </MaterialButton>
@@ -285,39 +299,101 @@
         top: 0;
         left: 0;
         width: 100%;
-
-        padding: 0.2em;
-        padding-left: 0.8em;
-        font-weight: 600;
-
-        height: 30px;
+        height: 44px;
+        padding: 0 8px 0 16px;
+        container-type: inline-size;
 
         display: flex;
         align-items: center;
+        gap: 14px;
 
-        backdrop-filter: blur(10px);
-
-        border-bottom-left-radius: 10px;
-        border-bottom-right-radius: 10px;
-
-        background-color: rgb(0 0 10 / 0.3);
+        font-weight: 600;
+        background-color: #18181b;
+        border-bottom: 1px solid var(--border);
 
         z-index: 200;
         transition: box-shadow 0.2s ease;
     }
     .header.shadow {
-        background-color: rgb(0 0 10 / 0.12);
-        box-shadow: 0 2px 4px rgb(0 0 10 / 0.3);
+        box-shadow: 0 2px 6px rgb(0 0 0 / 0.35);
     }
 
-    .header.focusMode:not(.shadow) {
-        border-radius: 0;
+    .arrangement {
+        display: flex;
+        align-items: center;
+        flex-shrink: 0;
+        height: 28px;
+        padding-left: 10px;
+
+        font-size: 12px;
+        font-weight: normal;
+        background-color: var(--control);
+        border-radius: 7px;
+    }
+    .arrangement:hover {
+        background-color: var(--control-hover);
+    }
+    .arrangement-label {
+        color: var(--text-muted);
+    }
+    .arrangement :global(.textfield.inline .background),
+    .arrangement :global(.textfield.inline .underline) {
+        display: none;
+    }
+    .arrangement :global(.textfield.inline .input) {
+        padding: 5px 6px;
+        font-size: 12px;
+        border-radius: 7px;
+    }
+
+    .size {
+        display: flex;
+        align-items: center;
+        gap: 8px;
+        margin-right: 6px;
+
+        font-size: 12px;
+        font-weight: normal;
+        color: var(--text-muted);
+    }
+    @container (max-width: 520px) {
+        .size,
+        .notes {
+            display: none !important;
+        }
+    }
+    @container (max-width: 320px) {
+        .arrangement-label {
+            display: none;
+        }
+    }
+    .arrangement :global(.dropdown li) {
+        white-space: nowrap;
+    }
+    .size input {
+        width: 90px;
+        height: 3px;
+        appearance: none;
+        background-color: var(--border);
+        border-radius: 2px;
+        cursor: pointer;
+    }
+    .size input::-webkit-slider-thumb {
+        appearance: none;
+        width: 12px;
+        height: 12px;
+        border-radius: 50%;
+        background-color: #d0d0d6;
+    }
+    .size input:hover::-webkit-slider-thumb {
+        background-color: white;
     }
 
     .header .right {
         height: 100%;
 
         display: flex;
+        align-items: center;
         flex-shrink: 0;
         margin-left: auto;
     }
@@ -334,8 +410,8 @@
         flex: 1;
         display: flex;
         align-items: center;
-        gap: 0.5em;
-        font-size: 0.9em;
+        gap: 14px;
+        font-size: 14px;
         min-width: 0;
     }
 
@@ -343,9 +419,8 @@
         display: flex;
         align-items: center;
         gap: 1px;
-        flex-shrink: 0;
-        max-width: 90%;
-        min-width: 0;
+        flex-shrink: 1;
+        min-width: 60px;
     }
 
     .name-notes .title {
@@ -406,7 +481,7 @@
 
     .showDropdown {
         position: absolute;
-        top: 31px;
+        top: 45px;
         right: 5px;
         overflow: hidden;
 
