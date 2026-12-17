@@ -678,7 +678,9 @@ function decodeBase64Chars(text: string): string {
     let result = ""
 
     text.split("").forEach((char) => {
-        bits = (bits << 6) + alphabet.indexOf(char)
+        const value = alphabet.indexOf(char)
+        if (value < 0) return // "=" padding and line breaks are not data
+        bits = (bits << 6) + value
         bitLength += 6
         if (bitLength >= 8) result += String.fromCharCode((bits >>> (bitLength -= 8)) & 0xff)
     })
