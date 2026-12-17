@@ -16,6 +16,7 @@ import { REMOTE } from "./../../types/Channels"
 import { actions, actionTags, activePage, activeProject, activeShow, activeTimers, audioChannelsData, audioRouting, categories, connections, dictionary, folders, language, openedFolders, outLocked, outputs, overlayCategories, overlays, playerVideos, projects, runningActions, scriptures, serverData, shows, showsCache, sortedShowsList, styles, templateCategories, templates, theme, themes, timers, variables, variableTags } from "./../stores"
 import { lastClickTime } from "./common"
 import { translateText } from "./language"
+import { getRemoteMediaFolder, getRemoteMediaFolders } from "./remoteMedia"
 import { send } from "./request"
 import { formatSearch, showSearch } from "./search"
 import { sendData, setConnectedState } from "./sendData"
@@ -56,8 +57,6 @@ export const receiveREMOTE: any = {
         if (pass.length && msg.data !== pass) return { id: msg.id, channel: "ERROR", data: { key: "wrongPass" } }
 
         sendThemeToRemote()
-
-        send(REMOTE, ["LANGUAGE"], { lang: get(language), strings: get(dictionary) })
 
         setConnectedState("REMOTE", msg.id, "entered", true)
 
@@ -353,6 +352,14 @@ export const receiveREMOTE: any = {
         }
         return msg
     },
+    GET_MEDIA_FOLDERS: (msg: ClientMessage) => {
+        msg.data = getRemoteMediaFolders()
+        return msg
+    },
+    GET_MEDIA_FOLDER: async (msg: ClientMessage) => {
+        msg.data = await getRemoteMediaFolder(String(msg.data?.id || ""), String(msg.data?.path || ""))
+        return msg
+    },
     GET_AUDIO_MIXER: (msg: any) => {
         msg.data = {
             audioRouting: getFilteredAudioChannels(),
@@ -367,6 +374,9 @@ let oldOutSlide = ""
 export async function initializeRemote(id: string) {
     // Send access confirmation to remote client
     window.api.send(REMOTE, { id, channel: "ACCESS", data: null })
+
+    // also when there is no password
+    send(REMOTE, ["LANGUAGE"], { lang: get(language), strings: get(dictionary) })
 
     // Send initial data to remote client
     sendData(REMOTE, { channel: "PROJECTS", data: removeDeleted(keysToID(get(projects))) })

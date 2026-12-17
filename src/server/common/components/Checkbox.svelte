@@ -18,6 +18,7 @@
         height: 1em;
         font-size: 22px;
         background-color: var(--primary-lighter);
+        border-radius: 1em;
     }
 
     .switch.disabled {
@@ -37,6 +38,7 @@
     .switch div {
         width: 1em;
         height: 1em;
+        border-radius: 50%;
         background-color: var(--text);
         transition: all 300ms;
     }

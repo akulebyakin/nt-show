@@ -54,6 +54,7 @@ export const receiver = {
         }
     },
     LANGUAGE: (data: any) => {
+        if (data.lang) document.documentElement.lang = data.lang
         _.dictionary.update((a) => {
             Object.keys(a).forEach((i) => {
                 Object.keys(a[i] || {}).forEach((j) => {
@@ -325,6 +326,12 @@ export const receiver = {
     GET_AUDIO_MIXER: (data: any) => {
         if (data.audioRouting !== undefined) _set("audioRouting", data.audioRouting)
         if (data.audioChannelsData !== undefined) _set("audioChannelsData", data.audioChannelsData || {})
+    },
+    GET_MEDIA_FOLDERS: (data: any) => {
+        _set("mediaFolders", data)
+    },
+    GET_MEDIA_FOLDER: (data: any) => {
+        _set("mediaFolder", data)
     },
     GET_AUDIO: (data: any) => {
         _set("audio", data)

@@ -213,7 +213,7 @@
 <div class="shows-container" class:has-quick-play={!tablet}>
     {#if $shows.length}
         {#if $shows.length < 10 || loadingStarted}
-            <input id="showSearch" type="text" class="input" placeholder="Search..." value={searchValue} on:input={updateTextValue} on:keydown={showSearchKeydown} on:click={select} bind:this={searchElem} />
+            <input id="showSearch" type="text" class="input" placeholder={translate("nt.remote_search", $dictionary)} value={searchValue} on:input={updateTextValue} on:keydown={showSearchKeydown} on:click={select} bind:this={searchElem} />
             <div class="scroll-wrap">
                 <div class="scroll show-list" bind:this={scrollElem}>
                     {#each visibleShows as show (show.id)}
@@ -377,7 +377,6 @@
     .floating-input-container {
         --size: 40px;
         --padding: 12px;
-        --background: rgba(25, 25, 35, 0.85);
 
         position: absolute;
         bottom: 10px;
@@ -400,10 +399,8 @@
         align-items: center !important;
         justify-content: center !important;
         gap: 0.5em;
-        background:
-            linear-gradient(var(--background), var(--background)) padding-box,
-            linear-gradient(160deg, #8000f0 0%, #9000f0 10%, #b300f0 20%, #d100db 35%, var(--secondary) 100%) border-box !important;
-        border: 2px solid transparent !important;
+        background-color: var(--phone-control, #24242a) !important;
+        border: 1px solid var(--phone-line, #33333a) !important;
         transition: 0.4s filter ease;
         box-shadow: 1px 1px 6px rgb(0 0 0 / 0.4);
         backdrop-filter: blur(3px);
@@ -411,17 +408,13 @@
     }
 
     :global(.floating-add-button:not(:disabled):hover) {
-        background:
-            linear-gradient(var(--background), var(--background)) padding-box,
-            linear-gradient(160deg, #8000f0 0%, #9000f0 10%, #b300f0 20%, #d100db 35%, var(--secondary) 100%) border-box !important;
-        filter: hue-rotate(15deg);
+        background-color: var(--phone-control, #24242a) !important;
+        filter: brightness(1.15);
     }
 
     :global(.floating-add-button:not(:disabled):active) {
-        background:
-            linear-gradient(var(--background), var(--background)) padding-box,
-            linear-gradient(160deg, #8000f0 0%, #9000f0 10%, #b300f0 20%, #d100db 35%, var(--secondary) 100%) border-box !important;
-        filter: hue-rotate(30deg);
+        background-color: var(--phone-control, #24242a) !important;
+        filter: brightness(1.3);
     }
 
     :global(.floating-add-button) :global(span) {

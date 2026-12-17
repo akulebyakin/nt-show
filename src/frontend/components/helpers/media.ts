@@ -110,8 +110,10 @@ export async function getThumbnail(data: API_media) {
     if (!located?.path) return ""
     path = located.path
 
-    if (videoExtensions.includes(getExtension(path))) {
-        path = getThumbnailPath(path, mediaSize.drawerSize)
+    // the thumbnail has to be created if the app has not shown this file yet
+    if (data.small || videoExtensions.includes(getExtension(path))) {
+        const thumbnail = await getBase64Path(path, mediaSize.slideSize)
+        return thumbnail.startsWith("data:") ? thumbnail : ""
     }
 
     return await toDataURL(encodeFilePath(path))
@@ -531,7 +533,7 @@ export async function getBase64Path(path: string, size: number = mediaSize.big) 
     // wait if thumbnail is not generated yet
     await checkThatMediaExists(thumbnailPath)
 
-    const base64Path = await toDataURL(thumbnailPath)
+    const base64Path = await toDataURL(encodeFilePath(thumbnailPath))
 
     // "data:image/png;base64," +
     return base64Path || thumbnailPath
