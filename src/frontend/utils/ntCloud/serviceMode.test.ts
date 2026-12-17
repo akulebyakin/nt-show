@@ -1,6 +1,7 @@
 import { describe, expect, it, vi } from "vitest"
 
 vi.mock("../../IPC/main", () => ({ requestMain: vi.fn(), sendMain: vi.fn() }))
+vi.mock("./media", () => ({ fromCloud: (a: any) => a, toCloudDoc: (a: any) => a }))
 vi.mock("../save", () => ({ save: vi.fn() }))
 vi.mock("../common", () => ({ newToast: vi.fn() }))
 vi.mock("../../components/helpers/setShow", () => ({ loadShows: vi.fn(), setShow: vi.fn() }))

@@ -1,5 +1,6 @@
 import type { ICommonTagsResult } from "music-metadata"
 import type { ContentProviderId } from "../../electron/contentProviders/base/types"
+import type { NtMediaProgress } from "../NtCloud"
 import type { RtmpStatus, StreamStats } from "../Output"
 import type { TrimmedShows } from "../Show"
 
@@ -17,6 +18,7 @@ export enum ToMain {
     LESSONS_DONE = "LESSONS_DONE",
     IMAGES_TO_SHOW = "IMAGES_TO_SHOW",
     MEDIA_DOWNLOAD_PROGRESS = "MEDIA_DOWNLOAD_PROGRESS",
+    NT_MEDIA_PROGRESS = "NT_MEDIA_PROGRESS",
     PDF_IMPORT_PROGRESS = "PDF_IMPORT_PROGRESS",
     RTMP_STATUS = "RTMP_STATUS",
     STREAM_STATS = "STREAM_STATS",
@@ -57,6 +59,7 @@ export interface ToMainSendPayloads {
     [ToMain.LESSONS_DONE]: { showId: string; status: { finished: number; failed: number } }
     [ToMain.IMAGES_TO_SHOW]: { images: string[]; name: string }
     [ToMain.MEDIA_DOWNLOAD_PROGRESS]: { url: string; progress: number; total: number; status: "downloading" | "complete" | "error"; name?: string }
+    [ToMain.NT_MEDIA_PROGRESS]: NtMediaProgress
     [ToMain.PDF_IMPORT_PROGRESS]: { filePath: string; name: string; progress: number; total: number; status: "importing" | "complete" | "error"; message?: string }
     [ToMain.RTMP_STATUS]: { outputId: string; destinations: RtmpStatus }
     [ToMain.STREAM_STATS]: { outputId: string; stats: StreamStats | null }

@@ -5,7 +5,7 @@
     import { translateText } from "../../../utils/language"
     import Image from "../../drawer/media/Image.svelte"
     import Icon from "../../helpers/Icon.svelte"
-    import { getMedia, getMediaLayerType, getMediaStyle } from "../../helpers/media"
+    import { getMedia, getMediaLayerType, getMediaStyle, mediaRefresh } from "../../helpers/media"
     import { getActiveOutputs, getCurrentStyle, setOutput } from "../../helpers/output"
     import FloatingBadge from "../../input/FloatingBadge.svelte"
     import HoverButton from "../../inputs/HoverButton.svelte"
@@ -23,7 +23,7 @@
     let failed = false
 
     $: path = show?.id || ""
-    $: if (path) loadMedia()
+    $: if (path && $mediaRefresh >= 0) loadMedia()
     async function loadMedia() {
         failed = false
         mediaPath = path

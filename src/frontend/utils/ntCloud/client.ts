@@ -20,7 +20,8 @@ import { activeEdit, activePage, activeShow, cloudUsers, deletedShows, folders, 
 import { newToast } from "../common"
 import { save } from "../save"
 import { addEntry, addMissed, describeOps, type FeedEntry } from "./feed"
-import { applyOps, diffDoc, docHash, docKey, normalizeDoc, stableStringify, type DocKind, type DocMeta, type Op, type PresenceUser, type ServerMessage } from "./ops"
+import { addForeignPaths, forgetMedia, fromCloud, isSearchNeeded, resetSearch, runTransfers, setMediaEnabled, setSearched, startMedia, stopMedia, toCloudDoc } from "./media"
+import { applyOps, diffDoc, docHash, docKey, normalizeDoc as normalizeLocal, stableStringify, type DocKind, type DocMeta, type Op, type PresenceUser, type ServerMessage } from "./ops"
 
 // CONFIG & STATUS
 
@@ -36,6 +37,8 @@ export interface NtCloudConfig {
     deviceName?: string
     /** don't redraw the slide that is live; apply the change when the slide changes */
     serviceMode?: boolean
+    /** send and load pictures, videos and audio */
+    media?: boolean
 }
 
 export type NtCloudState = "off" | "connecting" | "syncing" | "online" | "offline" | "error"
@@ -104,6 +107,7 @@ export function leaveChurch() {
     if (churchId) {
         localStorage.removeItem(STATE_KEY + churchId)
         localStorage.removeItem(FEED_KEY + churchId)
+        forgetMedia(churchId)
     }
     ntCloudFeed.set([])
     setConfig({
@@ -217,6 +221,11 @@ function setDocState(key: string, state: DocState | null) {
             console.error("NT Cloud: could not store sync state", err)
         }
     }, 500)
+}
+
+/** the document without per-device values, with paths of files as they are in the cloud */
+function normalizeDoc(kind: DocKind, key: string, doc: any) {
+    return toCloudDoc(normalizeLocal(kind, doc), key)
 }
 
 // DOCUMENT ADAPTERS (how each kind is read from and written to the app's stores)
@@ -400,6 +409,9 @@ export async function startNtCloud() {
     loadFeed()
     baseline.clear()
     inflight.clear()
+    await startMedia({ url: baseUrl(), token: config.token, churchId: config.churchId || "", canSend: config.role !== "viewer" }, config.media !== false, onFilesSent)
+    // stopped meanwhile
+    if (!running || getConfig().token !== config.token) return
     connect()
 }
 
@@ -414,6 +426,7 @@ export function stopNtCloud() {
     socket = null
     ws?.close()
     cloudUsers.set([])
+    stopMedia()
     setStatus("off")
 }
 
@@ -614,7 +627,7 @@ async function reconcile() {
                     tasks.push(async () => {
                         const doc = await adapter.read(meta.id)
                         if (!doc) return
-                        const hash = docHash(kind, doc)
+                        const hash = docHash(kind, normalizeDoc(kind, key, doc))
                         // deleted elsewhere and not changed here (or changed before it was deleted): delete here too
                         if ((state && hash === state.h) || (!state && (isExample(meta.id) || modifiedOf(doc) <= meta.updatedAt))) {
                             baseline.delete(key)
@@ -636,7 +649,7 @@ async function reconcile() {
                 tasks.push(async () => {
                     const doc = await adapter.read(meta.id)
                     if (!doc) return
-                    const hash = docHash(kind, doc)
+                    const hash = docHash(kind, normalizeDoc(kind, key, doc))
                     if (hash === meta.hash) {
                         setDocState(key, {
                             v: meta.version,
@@ -673,6 +686,8 @@ async function reconcile() {
 
         watchStores()
         setStatus("online")
+        runTransfers()
+        if (isSearchNeeded()) searchDocs().catch((err) => console.error("NT Cloud:", err))
     } catch (err) {
         console.error("NT Cloud: sync failed", err)
         setStatus("error", String((err as Error)?.message || err))
@@ -699,7 +714,7 @@ async function runLimited(tasks: (() => Promise<void>)[], limit: number) {
 }
 
 function setBaseline(key: string, kind: DocKind, doc: any) {
-    const obj = normalizeDoc(kind, doc)
+    const obj = normalizeDoc(kind, key, doc)
     baseline.set(key, { obj, str: stableStringify(obj) })
 }
 
@@ -736,7 +751,7 @@ async function download(kind: DocKind, id: string, localDoc?: any, prefetched?: 
 
     const adapter = adapters[kind]
     const local = localDoc || (await adapter.read(id))
-    const ops = local ? diffDoc(kind, local, data.doc) : Object.entries(data.doc).map(([k, v]) => ({ p: [k], v }))
+    const ops = local ? diffDoc(kind, normalizeDoc(kind, key, local), data.doc) : Object.entries(data.doc).map(([k, v]) => ({ p: [k], v }))
 
     if (local) setBaseline(key, kind, local)
     else baseline.delete(key)
@@ -753,7 +768,7 @@ async function push(kind: DocKind, id: string, doc: any, base: number) {
     const key = docKey(kind, id)
     if (getConfig().role === "viewer") return false
 
-    const normalized = normalizeDoc(kind, doc)
+    const normalized = normalizeDoc(kind, key, doc)
     const hash = docHash(kind, normalized)
     setBaseline(key, kind, normalized)
 
@@ -848,7 +863,7 @@ async function scan() {
                 continue
             }
 
-            const obj = normalizeDoc(kind, loaded[id])
+            const obj = normalizeDoc(kind, key, loaded[id])
             const str = stableStringify(obj)
             const base = baseline.get(key)
             if (base?.str === str) continue
@@ -918,6 +933,72 @@ async function sendPatch(kind: DocKind, id: string, ops: Op[], base: number, doc
     if (ack.hash !== hash && ack.version !== base + 1) await download(kind, id)
 }
 
+// FILES
+
+const docsToSend = new Set<string>()
+let filesTimer: ReturnType<typeof setTimeout> | null = null
+
+/** files were sent: the documents that use them can now be synced with the paths in the cloud */
+function onFilesSent(docKeys: string[] | null) {
+    if (docKeys) docKeys.forEach((key) => docsToSend.add(key))
+    else resetSearch()
+    if (filesTimer) return
+    filesTimer = setTimeout(async () => {
+        filesTimer = null
+        const keys = [...docsToSend]
+        docsToSend.clear()
+        // offline: the search after the next connection finds them
+        if (!isReady()) return resetSearch()
+        try {
+            if (isSearchNeeded()) await searchDocs()
+            else await sendDocs(keys)
+        } catch (err) {
+            console.error("NT Cloud:", err)
+            resetSearch()
+        }
+    }, 2000)
+}
+
+function isReady() {
+    return running && !reconciling && socket?.readyState === WebSocket.OPEN
+}
+
+let searching = false
+/** looks for files in all documents, also in the ones that did not change */
+async function searchDocs() {
+    if (searching) return
+    searching = true
+    try {
+        const keys = KINDS.flatMap((kind) => adapters[kind].ids().map((id) => docKey(kind, id)))
+        if (await sendDocs(keys)) setSearched()
+    } finally {
+        searching = false
+    }
+}
+
+async function sendDocs(keys: string[]) {
+    // the open documents
+    scheduleScan()
+
+    for (const key of keys) {
+        if (!isReady()) return false
+        const kind = key.slice(0, key.indexOf(":")) as DocKind
+        const id = key.slice(key.indexOf(":") + 1)
+        if (adapters[kind].loaded()[id] || inflight.has(key) || heldOps.has(id)) continue
+
+        const doc = await adapters[kind].read(id)
+        // opened meanwhile, or never synced
+        if (!doc || adapters[kind].loaded()[id] || !docState[key]) continue
+        if (docHash(kind, normalizeDoc(kind, key, doc)) !== docState[key].h) await push(kind, id, doc, docState[key].v)
+    }
+    return true
+}
+
+export function setMediaSync(media: boolean) {
+    setConfig({ media })
+    setMediaEnabled(media)
+}
+
 function notifyConflict(kind: DocKind, id: string, doc: any) {
     const name = doc?.name || id
     newToast(`NT Cloud: "${name}" was also changed on another device. The latest change was kept.`)
@@ -978,11 +1059,12 @@ async function applyRemote(kind: DocKind, id: string, ops: Op[], full: boolean) 
 
     const key = docKey(kind, id)
     const current = baseline.get(key)
+    addForeignPaths(ops)
     setBaseline(key, kind, applyOps(current ? (JSON.parse(current.str) as Record<string, unknown>) : {}, ops))
 
     applyingRemote++
     try {
-        await adapters[kind].apply(id, ops, full)
+        await adapters[kind].apply(id, fromCloud(ops), full)
         previousIds[kind].add(id)
     } finally {
         applyingRemote--
@@ -1077,7 +1159,7 @@ function onOutputsChanged() {
 
         applyingRemote++
         adapters.show
-            .apply(showId, ready, false)
+            .apply(showId, fromCloud(ready), false)
             .catch((err) => console.error("NT Cloud:", err))
             .finally(() => {
                 applyingRemote--

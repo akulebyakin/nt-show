@@ -27,6 +27,8 @@ const AUTOMATIC = ["timestamps", "modified", "created", "used"]
 export function describeOps(kind: DocKind, ops: Op[], slideIds: string[] = []): Pick<FeedEntry, "action" | "slide"> | null {
     const changes = ops.filter((op) => !AUTOMATIC.includes(op.p[0]))
     if (!changes.length) return null
+    // a file of the song was sent to the cloud after the song itself: not an edit
+    if (changes.every((op) => op.p[0] === "media" && JSON.stringify(op.v)?.includes("ntcloud://"))) return null
     if (changes.some((op) => op.p[0] === "name")) return { action: "renamed" }
     if (kind !== "show") return { action: "changed" }
 
