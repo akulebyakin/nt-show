@@ -15,6 +15,7 @@ import type { PerformanceMetrics } from "../../electron/utils/performance"
 import type { AIProviderId, AiSetupOptions, EngineStatus } from "../ai/Ai"
 import type { SttEngineOptions } from "../ai/AiSettings"
 import type { ErrorLog, FileFolder, LessonsData, LyricSearchResult, MainFilePaths, Media, MediaCodecInfo, OS, SpotifyState, Subtitle } from "../Main"
+import type { NtMediaFile, NtMediaResult, NtMediaStatus, NtMediaTransfer } from "../NtCloud"
 import type { Output } from "../Output"
 import type { Folders, Projects } from "../Projects"
 import type { Dictionary, Resolution, Themes } from "../Settings"
@@ -164,6 +165,11 @@ export enum Main {
     SEND_SOCKET_MESSAGE = "SEND_SOCKET_MESSAGE",
     S3_SYNC_GET_CONFIG = "S3_SYNC_GET_CONFIG",
     S3_SYNC_SET_CONFIG = "S3_SYNC_SET_CONFIG",
+    NT_MEDIA_INFO = "NT_MEDIA_INFO",
+    NT_MEDIA_HASH = "NT_MEDIA_HASH",
+    NT_MEDIA_UPLOAD = "NT_MEDIA_UPLOAD",
+    NT_MEDIA_DOWNLOAD = "NT_MEDIA_DOWNLOAD",
+    NT_MEDIA_STATUS = "NT_MEDIA_STATUS",
     // Provider-based routing
     PROVIDER_LOAD_SERVICES = "PROVIDER_LOAD_SERVICES",
     PROVIDER_CONNECTIONS = "PROVIDER_CONNECTIONS",
@@ -292,6 +298,10 @@ export interface MainSendPayloads {
     [Main.SEND_SOCKET_MESSAGE]: { churchId: string; teamId: string; displayName: string; content: string }
     [Main.S3_SYNC_GET_CONFIG]: undefined
     [Main.S3_SYNC_SET_CONFIG]: S3Config | null
+    [Main.NT_MEDIA_INFO]: { paths: string[] }
+    [Main.NT_MEDIA_HASH]: { path: string }
+    [Main.NT_MEDIA_UPLOAD]: NtMediaTransfer
+    [Main.NT_MEDIA_DOWNLOAD]: NtMediaTransfer
     // Provider-based routing
     [Main.PROVIDER_LOAD_SERVICES]: { providerId: ContentProviderId; cloudOnly?: boolean; data?: any }
     [Main.PROVIDER_DISCONNECT]: { providerId: ContentProviderId; scope?: string }
@@ -415,6 +425,11 @@ export interface MainReturnPayloads {
     [Main.SEND_SOCKET_MESSAGE]: Promise<boolean>
     [Main.S3_SYNC_GET_CONFIG]: S3PublicConfig | null
     [Main.S3_SYNC_SET_CONFIG]: Promise<{ success: boolean; error?: string }>
+    [Main.NT_MEDIA_INFO]: Promise<NtMediaFile[]>
+    [Main.NT_MEDIA_HASH]: Promise<string>
+    [Main.NT_MEDIA_UPLOAD]: Promise<NtMediaResult>
+    [Main.NT_MEDIA_DOWNLOAD]: Promise<NtMediaResult>
+    [Main.NT_MEDIA_STATUS]: Promise<NtMediaStatus>
     // Provider-based routing
     [Main.PROVIDER_CONNECTIONS]: { [key in ContentProviderId]?: boolean }
     [Main.PROVIDER_DISCONNECT]: { success: boolean }

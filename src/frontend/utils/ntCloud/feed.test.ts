@@ -13,6 +13,13 @@ const entry = (data: Partial<FeedEntry> = {}): FeedEntry => ({
 })
 
 describe("NT Cloud feed", () => {
+    it("leaves out files that were sent after the song", () => {
+        const sent = { p: ["media", "m"], v: { path: "ntcloud://1/a.jpg" } }
+        expect(describeOps("show", [sent])).toBe(null)
+        expect(describeOps("show", [sent, { p: ["layouts", "L"], v: {} }])).toEqual({ action: "layout" })
+        expect(describeOps("show", [{ p: ["media", "m"] }])).toEqual({ action: "changed" })
+    })
+
     it("tells which slide was changed", () => {
         expect(
             describeOps(

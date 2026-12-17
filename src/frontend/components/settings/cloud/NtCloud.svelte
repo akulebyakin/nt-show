@@ -7,7 +7,8 @@
     import { dictionary, folders, language, projects, shows, special } from "../../../stores"
     import { newToast } from "../../../utils/common"
     import { translateText } from "../../../utils/language"
-    import { createInvite, DEFAULT_CLOUD_URL, getMembers, joinChurch, leaveChurch, ntCloudStatus, startNtCloud, stopNtCloud, type CloudMember } from "../../../utils/ntCloud/client"
+    import { createInvite, DEFAULT_CLOUD_URL, getMembers, joinChurch, leaveChurch, ntCloudStatus, setMediaSync, startNtCloud, stopNtCloud, type CloudMember } from "../../../utils/ntCloud/client"
+    import { ntCloudMedia, type MediaStatus } from "../../../utils/ntCloud/media"
     import T from "../../helpers/T.svelte"
     import { timeAgo } from "../../helpers/time"
     import InputRow from "../../input/InputRow.svelte"
@@ -62,6 +63,30 @@
         { label: "nt_cloud.stat_last_sync", value: (now >= 0 && timeAgo(status.lastSync || 0, $language)) || "–", tip: "nt_cloud.stat_last_sync_tip" },
         { label: "nt_cloud.stat_members", value: members.length ? number.format(members.length) : "–", tip: "nt_cloud.stat_members_tip" }
     ]
+
+    $: media = $ntCloudMedia
+    $: mediaOn = config.media !== false
+    $: mediaDone = !media.toSend && !media.toLoad && !media.error
+    $: mediaText = getMediaText(media, mediaOn, isOnline, number, $dictionary)
+    function getMediaText(media: MediaStatus, on: boolean, online: boolean, number: Intl.NumberFormat, dictionary: any) {
+        if (!on) return translateText("nt_cloud.media_off", dictionary)
+        if (media.error) return translateText("nt_cloud.media_" + (media.error === "disk" ? "disk_full" : "failed"), dictionary)
+
+        const steps: string[] = []
+        if (media.toLoad) steps.push(translateText("nt_cloud.media_to_load", dictionary, [number.format(media.toLoad)]))
+        if (media.toSend) steps.push(translateText("nt_cloud.media_to_send", dictionary, [number.format(media.toSend)]))
+        if (!steps.length) return (online ? "✓ " : "") + number.format(media.files)
+
+        const { progress } = media
+        if (progress?.total) steps.push(Math.min(100, Math.floor((progress.done / progress.total) * 100)) + "%")
+        return steps.join(" · ")
+    }
+
+    function formatSize(size: number, number: Intl.NumberFormat) {
+        const isBig = size >= 1e9
+        const value = size / (isBig ? 1e9 : 1e6)
+        return translateText(isBig ? "nt_cloud.gb" : "nt_cloud.mb", $dictionary, [number.format(value < 10 ? Math.ceil(value * 10) / 10 : Math.round(value))])
+    }
 
     async function join() {
         if (!code.trim()) return
@@ -132,7 +157,10 @@
                     {#each ["shows", "projects", "folders"] as id}
                         <p><span><T id="nt_cloud.synced_{id}" /></span><span class:ok={isOnline}>{isOnline ? "✓ " : ""}{number.format(counts[id])}</span></p>
                     {/each}
-                    <p><span><T id="nt_cloud.synced_media" /></span><span><T id="nt_cloud.synced_media_not_yet" /></span></p>
+                    <p><span><T id="nt_cloud.synced_media" /></span><span class:ok={isOnline && mediaOn && mediaDone} class:failed={mediaOn && media.error}>{mediaText}</span></p>
+                    {#if media.size}
+                        <p><span><T id="nt_cloud.media_size" /></span><span>{formatSize(media.size, number)}</span></p>
+                    {/if}
                 </div>
             </CloudCard>
 
@@ -147,6 +175,7 @@
             <div class="inputs">
                 <MaterialToggleSwitch label="nt_cloud.enable" checked={config.enabled !== false} defaultValue={true} on:change={(e) => toggleEnabled(e.detail)} />
                 <MaterialToggleSwitch label="nt_cloud.service_mode" title="nt_cloud.service_mode_tip" checked={config.serviceMode !== false} defaultValue={true} on:change={(e) => update("serviceMode", e.detail)} />
+                <MaterialToggleSwitch label="nt_cloud.media" title="nt_cloud.media_tip" checked={mediaOn} defaultValue={true} on:change={(e) => setMediaSync(e.detail)} />
                 <MaterialTextInput label="settings.device_name" value={config.deviceName || ""} on:change={(e) => update("deviceName", e.detail)} />
                 <InputRow>
                     <MaterialButton icon="logout" style="flex: 1;" on:click={leave}><T id="nt_cloud.leave" /></MaterialButton>
@@ -266,6 +295,10 @@
     }
     .rows p span.ok {
         color: #5fd38a;
+    }
+
+    .rows p span.failed {
+        color: #ff8a80;
     }
 
     .note {

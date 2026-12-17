@@ -1,7 +1,7 @@
 // ----- FreeShow -----
 // This is for media/file functions
 
-import { get } from "svelte/store"
+import { get, writable } from "svelte/store"
 import type { ContentProviderId } from "../../../electron/contentProviders/base/types"
 import { Main } from "../../../types/IPC/Main"
 import type { FileFolder, MediaStyle, Subtitle } from "../../../types/Main"
@@ -11,6 +11,7 @@ import { requestMain, sendMain } from "../../IPC/main"
 import { audioFolders, cachePath, loadedMediaThumbnails, media, mediaFolders, special, videoMarkers } from "../../stores"
 import { addToMediaFolder } from "../../utils/cloudSync"
 import { isMainWindow, newToast, wait, waitUntilValueIsDefined } from "../../utils/common"
+import { isDownloadedPath } from "../../utils/ntCloud/mediaPaths"
 import { audioExtensions, imageExtensions, mediaExtensions, presentationExtensions, videoExtensions } from "../../values/extensions"
 import type { API_media, API_slide_thumbnail } from "../actions/api"
 import { clone } from "./array"
@@ -174,6 +175,9 @@ const locatedMediaCache = new Map<string, { path: string; hasChanged: boolean } 
 const mediaExistsCache = new Map<string, boolean>()
 let currentlyGetting: string[] = []
 
+/** changes when a file from NT Cloud was loaded: views that show a file should get it again */
+export const mediaRefresh = writable(0)
+
 function clearMediaCaches() {
     locatedMediaCache.clear()
     replacedPaths.clear()
@@ -267,6 +271,14 @@ export async function locateMediaFile(path: string) {
     if (!isLocalFile(path)) return { path, hasChanged: false }
     if (locatedMediaCache.has(path)) return locatedMediaCache.get(path)!
 
+    // a file from NT Cloud: it may still be loading, and another file with the same name is not the right one
+    if (isDownloadedPath(path)) {
+        if (!(await doesMediaExist(path, true))) return null
+        const found = { path, hasChanged: false }
+        locatedMediaCache.set(path, found)
+        return found
+    }
+
     let folders: string[] = []
     if (get(special).autoLocateMedia !== false) {
         const mediaType = getMediaType(getExtension(path))
@@ -285,14 +297,14 @@ export async function doesMediaExist(path: string, noCache = false) {
 
     if (noCache) {
         const exists = !!(await requestMain(Main.DOES_MEDIA_EXIST, { path, noCache }))?.exists
-        mediaExistsCache.set(path, exists)
+        if (exists || !isDownloadedPath(path)) mediaExistsCache.set(path, exists)
         return exists
     }
 
     const creationTime = get(media)[path]?.creationTime || 0
     const existsData = await requestMain(Main.DOES_MEDIA_EXIST, { path, creationTime })
     const exists = !!existsData?.exists
-    mediaExistsCache.set(path, exists)
+    if (exists || !isDownloadedPath(path)) mediaExistsCache.set(path, exists)
 
     if (existsData && (!exists || !creationTime)) {
         media.update((a) => {

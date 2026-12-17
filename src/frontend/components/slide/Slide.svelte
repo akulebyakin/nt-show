@@ -14,7 +14,7 @@
     import { clone } from "../helpers/array"
     import { getContrast, hexToRgb, splitRgb } from "../helpers/color"
     import Icon from "../helpers/Icon.svelte"
-    import { getMedia, getMediaCached, getMediaStyle, mediaSize } from "../helpers/media"
+    import { getMedia, getMediaCached, getMediaStyle, mediaSize, mediaRefresh } from "../helpers/media"
     import { allOutputsHasStyleTemplate, getActiveOutputs, getFirstActiveOutput, getResolution, getSlideFilter, setTemplateStyle } from "../helpers/output"
     import { getGroupName, isSlideLocked } from "../helpers/show"
     import { _show } from "../helpers/shows"
@@ -84,7 +84,7 @@
 
     $: bg = clone(background || ghostBackground)
     $: bgPath = bg?.path || bg?.id || ""
-    $: if (bgPath && !disableThumbnails) setTimeout(loadBackground)
+    $: if (bgPath && !disableThumbnails && $mediaRefresh >= 0) setTimeout(loadBackground)
     async function loadBackground() {
         mediaPath = bgPath
         thumbnailPath = ""

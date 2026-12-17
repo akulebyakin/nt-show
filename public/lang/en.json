@@ -1912,8 +1912,7 @@
         "synced_shows": "Songs and shows",
         "synced_projects": "Playlists",
         "synced_folders": "Playlist folders",
-        "synced_media": "Pictures and videos",
-        "synced_media_not_yet": "not yet",
+        "synced_media": "Pictures, videos and audio",
         "service_mode_note": "Service mode: this computer receives text changes at once, but does not interrupt the show. The new version of a live slide appears when the slide changes.",
         "ms": "$1 ms",
         "stat_latency": "Response time",
@@ -1927,7 +1926,17 @@
         "invites": "Invite",
         "join_title": "Connect to your church",
         "join_info": "Songs and playlists will be the same on all computers of the church, and edits will show up at once. The church owner can create an invite code on this page.",
-        "device_last_seen": "online $1"
+        "device_last_seen": "online $1",
+        "media": "Sync pictures, videos and audio",
+        "media_tip": "Files used in songs and playlists are sent to the cloud and loaded on the other computers",
+        "media_off": "off",
+        "media_failed": "failed, trying again",
+        "media_disk_full": "not enough disk space",
+        "media_to_load": "loading $1",
+        "media_to_send": "sending $1",
+        "media_size": "Loaded to this computer",
+        "mb": "$1 MB",
+        "gb": "$1 GB"
     },
     "nt": {
         "show": "Show",

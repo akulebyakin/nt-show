@@ -19,6 +19,7 @@ import { getAudioMetadata } from "../audio/audio"
 import { openNowPlaying, setPlayingState, unsetPlayingAudio } from "../audio/nowPlaying"
 import { CaptureHelper } from "../capture/CaptureHelper"
 import { getS3PublicConfig, setS3Config } from "../cloud/S3SyncManager"
+import { ntMediaDownload, ntMediaHash, ntMediaInfo, ntMediaStatus, ntMediaUpload } from "../cloud/ntCloudMedia"
 import { canSync, getSyncTeams, hasTeamData, markAsNewSync, restoreCloudBackup, syncData } from "../cloud/syncManager"
 import { ChurchAppsChat } from "../contentProviders/churchApps/ChurchAppsChat"
 import { ContentProviderRegistry } from "../contentProviders/ContentProviderRegistry"
@@ -206,6 +207,11 @@ export const mainResponses: MainResponses = {
     [Main.SEND_SOCKET_MESSAGE]: (data) => sendSocketMessage(data),
     [Main.S3_SYNC_GET_CONFIG]: () => getS3PublicConfig(),
     [Main.S3_SYNC_SET_CONFIG]: (data) => setS3Config(data),
+    [Main.NT_MEDIA_INFO]: (data) => ntMediaInfo(data),
+    [Main.NT_MEDIA_HASH]: (data) => ntMediaHash(data),
+    [Main.NT_MEDIA_UPLOAD]: (data) => ntMediaUpload(data),
+    [Main.NT_MEDIA_DOWNLOAD]: (data) => ntMediaDownload(data),
+    [Main.NT_MEDIA_STATUS]: () => ntMediaStatus(),
     // Provider-based routing
     [Main.PROVIDER_LOAD_SERVICES]: async (data) => {
         if (data.cloudOnly) markAsNewSync()

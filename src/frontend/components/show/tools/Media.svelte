@@ -14,7 +14,7 @@
     import Icon from "../../helpers/Icon.svelte"
     import T from "../../helpers/T.svelte"
     import { clone, sortByName } from "../../helpers/array"
-    import { encodeFilePath, getExtension, getMedia, getMediaStyle, getMediaType, isMediaExtension, mediaSize } from "../../helpers/media"
+    import { encodeFilePath, getExtension, getMedia, getMediaStyle, getMediaType, isMediaExtension, mediaSize, mediaRefresh } from "../../helpers/media"
     import { findMatchingOut, getActiveOutputs, getCurrentStyle, getResolution, setOutput } from "../../helpers/output"
     import { _show, touchShowModified } from "../../helpers/shows"
     import Button from "../../inputs/Button.svelte"
@@ -174,7 +174,7 @@
     }
 
     let newMedia: { [key: string]: { path: string; thumbnail: string; data: MediaStyle } } = {}
-    $: if (bgs) loadBackgrounds()
+    $: if (bgs && $mediaRefresh >= 0) loadBackgrounds()
     function loadBackgrounds() {
         bgs.forEach(async (bgMedia) => {
             let bgPath = bgMedia.path || ""

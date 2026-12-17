@@ -5,7 +5,7 @@
     import { audioChannelsData, currentWindow, media, outputs, styles } from "../../../stores"
     import Image from "../../drawer/media/Image.svelte"
     import { getCropState } from "../../helpers/cropping"
-    import { encodeFilePath, getExtension, getMedia, getMediaType, getThumbnailPath, mediaSize } from "../../helpers/media"
+    import { encodeFilePath, getExtension, getMedia, getMediaType, getThumbnailPath, mediaSize, mediaRefresh } from "../../helpers/media"
     import { defaultLayers } from "../../helpers/output"
     import { _show } from "../../helpers/shows"
     import { SoftLoopSync } from "../../media/video/softLoop"
@@ -73,7 +73,7 @@
     let mediaPath = ""
 
     $: bgPath = item?.src
-    $: if (bgPath) loadMedia()
+    $: if (bgPath && $mediaRefresh >= 0) loadMedia()
     else mediaPath = ""
     async function loadMedia() {
         if (item.type !== "media") return
