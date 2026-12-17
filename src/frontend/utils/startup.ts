@@ -1,5 +1,6 @@
 import { get } from "svelte/store"
 import { startNtCloud } from "./ntCloud/client"
+import { startWatchedFolders } from "./watchedFolders"
 import type { ContentProviderId } from "../../electron/contentProviders/base/types"
 import { OUTPUT, STARTUP } from "../../types/Channels"
 import { Main } from "../../types/IPC/Main"
@@ -97,6 +98,7 @@ async function startupMain() {
 
     unsavedUpdater()
     startNtCloud()
+    startWatchedFolders()
     windowFocusListener()
     cameraManager.initializeCameraWarming()
     syncIcsCalendars()

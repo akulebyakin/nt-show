@@ -9,6 +9,7 @@ export interface Category {
     path?: string
     id?: string
     mediaType?: "background" | "foreground"
+    watch?: boolean // media folder: watch for new files and load the ones that are only in Google Drive
     url?: string
     default?: boolean
     description?: string

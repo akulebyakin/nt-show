@@ -28,6 +28,7 @@ import { getLocalIPs } from "../data/bonjour"
 import { checkIfMediaDownloaded, downloadLessonsMedia, downloadMedia } from "../data/downloadMedia"
 import { save } from "../data/save"
 import { _store, appDataPath, config, createStores, getStore, getStoreValue, setStoreValue } from "../data/store"
+import { getGoogleDriveFolder, watchFolders } from "../data/watchedFolders"
 import { captureSlide, doesMediaExist, getThumbnail, getThumbnailFolderPath, pdfToImage, saveImage } from "../data/thumbnails"
 import { OutputHelper } from "../output/OutputHelper"
 import { pptToPdf } from "../output/ppt/pptToPdf"
@@ -212,6 +213,8 @@ export const mainResponses: MainResponses = {
     [Main.NT_MEDIA_UPLOAD]: (data) => ntMediaUpload(data),
     [Main.NT_MEDIA_DOWNLOAD]: (data) => ntMediaDownload(data),
     [Main.NT_MEDIA_STATUS]: () => ntMediaStatus(),
+    [Main.WATCH_FOLDERS]: (data) => watchFolders(data),
+    [Main.GOOGLE_DRIVE_FOLDER]: () => getGoogleDriveFolder(),
     // Provider-based routing
     [Main.PROVIDER_LOAD_SERVICES]: async (data) => {
         if (data.cloudOnly) markAsNewSync()

@@ -1927,7 +1927,7 @@
         "join_title": "Connect to your church",
         "join_info": "Songs and playlists will be the same on all computers of the church, and edits will show up at once. The church owner can create an invite code on this page.",
         "device_last_seen": "online $1",
-        "media": "Sync pictures, videos and audio",
+        "media": "Sync media files",
         "media_tip": "Files used in songs and playlists are sent to the cloud and loaded on the other computers",
         "media_off": "off",
         "media_failed": "failed, trying again",
@@ -1936,7 +1936,14 @@
         "media_to_send": "sending $1",
         "media_size": "Loaded to this computer",
         "mb": "$1 MB",
-        "gb": "$1 GB"
+        "gb": "$1 GB",
+        "drive": "Google Drive folders",
+        "drive_add": "Add folder",
+        "drive_info": "New pictures and videos from the folder show up in the media library by themselves and are loaded to this computer ahead of time.",
+        "drive_not_installed": "Install Google Drive for desktop on this computer to see its folders here.",
+        "drive_not_found": "not found",
+        "drive_remove": "Stop watching (the folder stays in the media library)",
+        "drive_not_found_tip": "Is Google Drive running? The folder will be checked again every minute."
     },
     "nt": {
         "show": "Show",
