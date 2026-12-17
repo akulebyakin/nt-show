@@ -1,6 +1,6 @@
 <script lang="ts">
     import type { ClickEvent } from "../../../types/Main"
-    import { activeEdit, activePage, activeShow, editHistory, editMode, effects, focusMode, labelsDisabled, overlays, refreshEditSlide, scenes, shows, templates } from "../../stores"
+    import { activeEdit, activePage, activeShow, editHistory, editMode, effects, focusMode, overlays, refreshEditSlide, scenes, shows, templates } from "../../stores"
     import { getAccess } from "../../utils/profile"
     import Icon from "../helpers/Icon.svelte"
     import T from "../helpers/T.svelte"
@@ -9,7 +9,6 @@
     import { getExtension, getFileName, getMediaType } from "../helpers/media"
     import { getLayoutRef } from "../helpers/show"
     import { _show } from "../helpers/shows"
-    import FloatingInputs from "../input/FloatingInputs.svelte"
     import Button from "../inputs/Button.svelte"
     import MaterialButton from "../inputs/MaterialButton.svelte"
     import Center from "../system/Center.svelte"
@@ -163,11 +162,11 @@
 
     <Slides />
 
-    <FloatingInputs onlyOne>
-        <MaterialButton disabled={isLocked} icon="add" title="new.slide" on:click={addSlide}>
-            {#if !$labelsDisabled}<T id="new.slide" />{/if}
+    <div class="newSlide">
+        <MaterialButton disabled={isLocked} icon="add" title="new.slide" style="width: 100%;" on:click={addSlide}>
+            <T id="new.slide" />
         </MaterialButton>
-    </FloatingInputs>
+    </div>
 {:else}
     <Center faded>
         <T id="empty.show" />
@@ -184,6 +183,12 @@
     h3 {
         color: var(--text);
         font-size: 1em;
+    }
+
+    .newSlide {
+        flex-shrink: 0;
+        padding: 8px;
+        border-top: 1px solid var(--border);
     }
 
     .edited {

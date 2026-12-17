@@ -284,7 +284,10 @@
     $: notes = Slide?.notes?.replaceAll("\n", "&nbsp;")
     $: notesVisible = !!notes // && $editMode !== "chords"
 
-    $: widthOrHeight = getStyleResolution(resolution, width, height, "fit", { zoom })
+    // NT Show: room around the slide
+    const CANVAS_PADDING = 24
+
+    $: widthOrHeight = getStyleResolution(resolution, width - CANVAS_PADDING * 2, height - CANVAS_PADDING * 2, "fit", { zoom })
 
     // BACKGROUND
 
@@ -452,6 +455,7 @@
         height: 100%;
         display: flex;
         overflow: auto;
+        padding: 24px;
         /* justify-content: center;
         align-items: center; */
         /* padding: 10px; */

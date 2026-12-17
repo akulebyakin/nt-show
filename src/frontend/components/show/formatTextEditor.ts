@@ -252,6 +252,20 @@ export function formatText(text: string, showId = "", itemIndex = 0) {
             })
         }
 
+        // NT Show: an edited part keeps its color (custom group names have no global color), slide settings and notes
+        if (!show.slides?.[slideId]) {
+            const sameGroup = slide.group ? oldSlideParents.find((old) => old.group === slide.group) : null
+            if (sameGroup) {
+                slide.color = sameGroup.color
+                if (sameGroup.globalGroup) slide.globalGroup = sameGroup.globalGroup
+            }
+
+            if (oldSlideId !== slideId) {
+                slide.settings = clone(oldSlide.settings || {})
+                slide.notes = oldSlide.notes || ""
+            }
+        }
+
         // remove "id" key
         delete slide.id
 

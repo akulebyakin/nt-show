@@ -15,6 +15,7 @@
     import Tabs from "../main/Tabs.svelte"
     import Center from "../system/Center.svelte"
     import { getBoxStyle, getFilterStyle, getItemStyle, getSlideStyle, setBoxStyle, setFilterStyle, setItemStyle, setSlideStyle } from "./scripts/itemClipboard"
+    import CloudSaved from "./CloudSaved.svelte"
     import { DEFAULT_ITEM_STYLE } from "./scripts/itemHelpers"
     import { addStyleString } from "./scripts/textStyle"
     import BoxStyle from "./tools/BoxStyle.svelte"
@@ -22,18 +23,20 @@
     import OverlayStyle from "./tools/OverlayStyle.svelte"
     import SlideFilters from "./tools/SlideFilters.svelte"
     import SlideStyle from "./tools/SlideStyle.svelte"
+    import ThemeTools from "./tools/ThemeTools.svelte"
     import TemplateStyle from "./tools/TemplateStyle.svelte"
     import { itemBoxes } from "./values/boxes"
 
     let tabs: TabsObj = {
         text: { name: "items.text", icon: "text" },
-        item: { name: "tools.item", icon: "item" },
-        slide: { name: "tools.slide", icon: "options", overflow: true },
+        item: { name: "nt.item_object", icon: "item" },
+        slide: { name: "tools.slide", icon: "options" },
+        theme: { name: "nt.theme", icon: "templates" },
         filters: { name: "edit.filters", icon: "filter", overflow: true }
     }
     let active: string = Object.keys(tabs)[0]
     $: tabs.text.icon = item?.type && itemBoxes[item.type] ? itemBoxes[item.type]!.icon : "text"
-    $: tabs.text.name = "items." + (item?.type || "text")
+    $: tabs.text.name = (item?.type || "text") === "text" ? "nt.item_text" : "items." + item?.type
 
     $: activeId = $activeEdit.id || ""
     $: activeSlide = $activeEdit.slide ?? -1
@@ -41,8 +44,9 @@
     // is not template or overlay
     $: isShow = !activeId
     $: tabs.filters.remove = !isShow // TODO: set filters in template / overlay ? ( && $activeEdit.type !== "template")
+    $: tabs.theme.remove = !isShow
     $: tabs.slide.remove = (!isShow && $activeEdit.type !== "template" && $activeEdit.type !== "overlay") || templateTextMode
-    $: if ((tabs.slide.remove && active === "slide") || (tabs.filters.remove && active === "filters")) active = "text"
+    $: if ((tabs.slide.remove && active === "slide") || (tabs.filters.remove && active === "filters") || (tabs.theme.remove && active === "theme")) active = "text"
 
     $: templateTextMode = $activeEdit.type === "template" && $templates[activeId]?.settings?.mode === "text"
     $: if (templateTextMode) {
@@ -412,7 +416,7 @@
 
 <div class="main border editTools">
     {#if slideActive && !isLocked}
-        <Tabs {tabs} bind:active {overflowHidden} />
+        <Tabs {tabs} bind:active {overflowHidden} plain />
 
         {#if active === "text"}
             <div class="content">
@@ -430,6 +434,10 @@
             <div class="content">
                 <ItemStyle bind:allSlideItems bind:item />
             </div>
+        {:else if active === "theme"}
+            <div class="content">
+                <ThemeTools />
+            </div>
         {:else if active === "filters"}
             <div class="content">
                 <SlideFilters />
@@ -446,7 +454,7 @@
             </div>
         {/if}
 
-        {#if item || active === "slide" || active === "filters"}
+        {#if active !== "theme" && (item || active === "slide" || active === "filters")}
             <FloatingInputs>
                 {#if copiedStyleDifferent}
                     <MaterialButton icon="paste" title="actions.paste" on:click={() => pasteStyle()}>
@@ -508,8 +516,11 @@
     {/if}
 </div>
 
+<CloudSaved />
+
 <style>
     .main {
+        position: relative;
         display: flex;
         flex-direction: column;
         overflow: hidden;

@@ -10,6 +10,9 @@
     export let active: string
     export let labels: boolean = $labelsDisabled ? false : true
 
+    /** NT Show: only text, with a line under the active tab */
+    export let plain = false
+
     let manuallyChanged = false
 
     $: if ($openToolsTab) openTab()
@@ -38,7 +41,7 @@
     }
 </script>
 
-<div class="tabs" style={$$props.style || null}>
+<div class="tabs" class:plain style={$$props.style || null}>
     {#each Object.entries(tabs) as [id, tab]}
         {#if tab.remove !== true && (!tab.overflow || !overflowHidden)}
             <MaterialButton
@@ -51,8 +54,8 @@
                 disabled={tab.disabled}
                 title={tab.tooltip || $dictionary.tooltip?.[id] || tab.name}
             >
-                <Icon id={tab.icon} white={active === id} />
-                {#if labels}
+                {#if !plain}<Icon id={tab.icon} white={active === id} />{/if}
+                {#if labels || plain}
                     {#key tab.name}
                         <span>
                             {translateText(tab.name)}
@@ -94,5 +97,30 @@
 
         padding: 0.3em 0.5em;
         border-radius: 0;
+    }
+
+    .tabs.plain {
+        flex-wrap: nowrap;
+        flex-shrink: 0;
+        background: none;
+        border-bottom: 1px solid var(--border);
+    }
+    .tabs.plain :global(button) {
+        flex: 1 1 auto;
+        min-width: 0;
+        padding: 11px 6px;
+        font-size: 13px;
+        font-weight: normal;
+        color: var(--text-muted);
+        background: none !important;
+        border-bottom-color: transparent !important;
+    }
+    .tabs.plain :global(button:hover) {
+        color: var(--text);
+    }
+    .tabs.plain :global(button.isActive) {
+        font-weight: 600;
+        color: var(--text);
+        border-bottom-color: var(--secondary) !important;
     }
 </style>

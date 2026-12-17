@@ -175,6 +175,7 @@ export class ChurchRoom extends DurableObject<Env> {
                 color: str(msg.color, 20) ?? session.color,
                 activeShow: str(msg.activeShow, 120),
                 activePage: str(msg.activePage, 40),
+                activeSlide: Number.isInteger(msg.activeSlide) ? msg.activeSlide : undefined,
                 live: !!msg.live
             }
             ws.serializeAttachment(updated)
