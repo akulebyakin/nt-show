@@ -1,14 +1,13 @@
 <script lang="ts">
     import { createEventDispatcher } from "svelte"
     import { clearAudio } from "../../../audio/audioFading"
-    import { activeTimers, dictionary, isFadingOut, isTimelinePlaying, labelsDisabled, media, outLocked, outputCache, outputs, overlayTimers, playingAudio, playingMetronome, styles, timelineRecordingAction } from "../../../stores"
+    import { activeTimers, dictionary, isFadingOut, isTimelinePlaying, media, outLocked, outputCache, outputs, overlayTimers, playingAudio, playingMetronome, timelineRecordingAction } from "../../../stores"
     import { translateText } from "../../../utils/language"
     import { presentationControllersKeysDisabled } from "../../../utils/shortcuts"
     import Icon from "../../helpers/Icon.svelte"
     import { getMediaLayerType } from "../../helpers/media"
     import { getActiveOutputs, getOutputContent, isOutCleared } from "../../helpers/output"
     import T from "../../helpers/T.svelte"
-    import MaterialButton from "../../inputs/MaterialButton.svelte"
     import { clearAll, clearBackground, clearOverlays, clearScene, clearSlide, clearTimers, restoreOutput } from "../clear"
 
     export let autoChange: any
@@ -68,13 +67,9 @@
     $: backgroundCleared = isOutCleared("background", $outputs)
     $: outputId = getActiveOutputs($outputs, true, true, true)[0] || ""
     $: output = $outputs[outputId] || {}
-    $: outputStyle = $styles[output.style || ""] || {}
-    $: canDisplayStyleBG = !outputStyle.clearStyleBackgroundOnText || (!output.out?.slide && !output.out?.background)
-    $: styleBackground = backgroundCleared && !$outLocked && outputStyle.backgroundImage && canDisplayStyleBG
     $: outBackground = output.out?.background || {}
     $: backgroundData = $media[outBackground.path || ""] || {}
 
-    $: isScripture = outputContent?.id === "temp"
     $: isMetronome = $playingMetronome && !Object.keys($playingAudio).length
     $: isTimer = !output.out?.transition && !Object.values($overlayTimers).find((a) => a.outputId === outputId) && Object.keys($activeTimers).length
 
@@ -82,11 +77,20 @@
 
     $: effectsCleared = isOutCleared("effects", $outputs, true)
     $: overlayCleared = isOutCleared("overlays", $outputs, true)
-    $: lockedOverlay = !overlayCleared && isOutCleared("overlays", $outputs, false)
 
     $: slideTimerCleared = [isOutCleared("transition", $outputs), !!$overlayTimers, !!$activeTimers][0]
 
     $: sceneCleared = isOutCleared("scene", $outputs)
+
+    $: backgroundHidden = outputContent?.type === "pdf" || outputContent?.type === "ppt"
+    $: slideHidden = getMediaLayerType(outBackground.path || "", backgroundData) === "foreground" && slideCleared
+
+    $: layers = [
+        { id: "slide", label: "nt.clear_slide", shortcut: "F2", cleared: slideCleared, hidden: slideHidden },
+        { id: "background", label: "nt.clear_media", shortcut: "F1", cleared: backgroundCleared, hidden: backgroundHidden },
+        { id: "audio", label: "nt.clear_audio", shortcut: "F4", cleared: audioCleared, hidden: false },
+        { id: "overlays", label: "nt.clear_overlay", shortcut: "F3", cleared: overlayCleared && effectsCleared, hidden: false }
+    ]
 
     // audio fade out
     let audioIcon = "audio"
@@ -113,169 +117,156 @@
 
 <div class="clear" data-title={translateText("guide_description.output_clear", $dictionary)}>
     {#if !sceneCleared}
-        <span class="group" style="border-bottom: 1px solid var(--primary-darker);">
-            <div class="combinedButton">
-                <MaterialButton style="padding: 0.3em 0.8em;" disabled={$outLocked} title={$outLocked ? "" : "clear.scene"} on:click={() => clear("scene")} red>
-                    <Icon id="scene" size={1.1} white />
-                    <T id="clear.scene" />
-                </MaterialButton>
-            </div>
-        </span>
+        <button class="scene" disabled={$outLocked} on:click={() => clear("scene")}>
+            <Icon id="scene" size={1.1} white />
+            <T id="clear.scene" />
+        </button>
     {/if}
 
-    <span>
-        {#if allCleared && $outputCache && $outputCache?.slide?.type !== "ppt"}
-            <MaterialButton style="padding: 0.42em 0.8em;" class="clearAll" disabled={$outLocked || !enableRestore} title="preview.restore_output" on:click={restoreOutput}>
-                <Icon id="reset" size={1.2} white />
-                {#if !$labelsDisabled}<T id="preview.restore_output" />{/if}
-            </MaterialButton>
-        {:else}
-            <MaterialButton style="padding: 0.42em 0.8em;" class="clearAll" disabled={$outLocked || allCleared} title="clear.all [esc]" on:click={() => clearAll(true)} red>
-                {#if $isTimelinePlaying}<span class="faded" data-title={translateText("popup.timeline")}><Icon id="timeline" white /></span>{/if}
-                <Icon id="clear" size={1.2} white />
-                {#if !$labelsDisabled}<T id="clear.all" />{/if}
-            </MaterialButton>
-        {/if}
-    </span>
+    <div class="buttons">
+        {#each layers as { id, label, shortcut, cleared, hidden } (id)}
+            {#if !hidden}
+                <div class="layer">
+                    <button class="clearLayer" class:filled={!cleared} disabled={$outLocked || cleared} data-title={cleared ? "" : `${translateText("clear." + id, $dictionary)} <span style="opacity: 0.7;">[${shortcut}]</span>`} on:click={() => clear(id)}>
+                        {#if id === "audio" && $isFadingOut}<Icon id={audioIcon} size={0.9} white />{/if}
+                        <span>{translateText(label, $dictionary)}</span>
+                    </button>
 
-    <span class="group">
-        {#if outputContent?.type !== "pdf" && outputContent?.type !== "ppt"}
-            <div class="combinedButton">
-                <MaterialButton style="padding: 0.3em 0.6em;{styleBackground ? 'opacity: 0.5;cursor: default;' : ''}" disabled={($outLocked || backgroundCleared) && !styleBackground} title={$outLocked || backgroundCleared ? "" : "clear.background [F1]"} on:click={() => clear("background")} red>
-                    <Icon id="image" size={1.2} white />
-                    {#if !$labelsDisabled}<span class="btnLabel"><T id="preview.background" /></span>{/if}
-                </MaterialButton>
-                {#if !allCleared}
-                    <MaterialButton style="padding: {activeClear === 'background' ? 0 : 2}px !important;min-height: 15px;border-left: 0 !important;" isActive={activeClear === "background"} disabled={backgroundCleared} on:click={() => openPreview("background")} title="preview.background">
-                        {#if activeClear === "background"}
-                            <Icon style="opacity: 0.8;" id="expand" size={0.7} white />
-                        {/if}
-                    </MaterialButton>
-                {/if}
-            </div>
-        {/if}
-
-        {#if getMediaLayerType(outBackground.path || "", backgroundData) !== "foreground" || !slideCleared}
-            <div class="combinedButton">
-                <MaterialButton style="padding: 0.3em 0.6em;" disabled={$outLocked || slideCleared} title="clear.slide  [F2]" on:click={() => clear("slide")} red>
-                    <!-- PDFs are visually the background layer as it is toggled by the style "Background" layer, but it behaves as a slide in the code -->
-                    <!-- display recording icon here if a slide recoring is playing -->
-                    <Icon id={isScripture ? "scripture" : outputContent?.type === "pdf" ? "image" : "slide"} size={1.2} white />
-                    {#if !$labelsDisabled}<span class="btnLabel"><T id="preview.slide" /></span>{/if}
-                </MaterialButton>
-                {#if !allCleared}
-                    <MaterialButton style="padding: {activeClear === 'slide' ? 0 : 2}px !important;min-height: 15px;" isActive={activeClear === "slide"} disabled={slideCleared} on:click={() => openPreview("slide")} title="preview.slide">
-                        {#if activeClear === "slide"}
-                            <Icon style="opacity: 0.8;" id="expand" size={0.7} white />
-                        {/if}
-                    </MaterialButton>
-                {/if}
-            </div>
-        {/if}
-
-        <div class="combinedButton">
-            <MaterialButton style="padding: 0.3em 0.6em;{lockedOverlay ? 'opacity: 0.5;cursor: default;' : ''}" disabled={$outLocked || (overlayCleared && effectsCleared)} title={lockedOverlay ? "" : "clear.overlays [F3]"} on:click={() => clear("overlays")} red>
-                <Icon id="overlays" size={1.2} white />
-                {#if !$labelsDisabled}<span class="btnLabel"><T id="preview.overlays" /></span>{/if}
-            </MaterialButton>
-            {#if !allCleared}
-                <MaterialButton style="padding: {activeClear === 'overlays' ? 0 : 2}px !important;min-height: 15px;" isActive={activeClear === "overlays"} disabled={overlayCleared} on:click={() => openPreview("overlays")} title="preview.overlays">
-                    {#if activeClear === "overlays"}
-                        <Icon style="opacity: 0.8;" id="expand" size={0.7} white />
+                    <!-- choose which controls to show below -->
+                    {#if !allCleared}
+                        <button class="tab" class:active={activeClear === id} disabled={cleared} aria-label={translateText(label, $dictionary)} on:click={() => openPreview(id)}></button>
                     {/if}
-                </MaterialButton>
+                </div>
+            {/if}
+        {/each}
+
+        <div class="layer">
+            {#if allCleared && $outputCache && $outputCache?.slide?.type !== "ppt"}
+                <button class="clearLayer clearAll" disabled={$outLocked || !enableRestore} data-title={translateText("preview.restore_output", $dictionary)} on:click={restoreOutput}>
+                    <Icon id="reset" size={1.1} white />
+                </button>
+            {:else}
+                <button class="clearLayer clearAll all" disabled={$outLocked || allCleared} data-title={`${translateText("clear.all", $dictionary)} <span style="opacity: 0.7;">[esc]</span>`} on:click={() => clearAll(true)}>
+                    {#if $isTimelinePlaying}<Icon id="timeline" size={0.9} white />{/if}
+                    <span>{translateText("nt.clear_all", $dictionary)}</span>
+                </button>
             {/if}
         </div>
+    </div>
 
-        <div class="combinedButton">
-            <MaterialButton style="padding: 0.3em 0.6em;" disabled={$outLocked || audioCleared} title="clear.audio [F4]" on:click={() => clear("audio")} red>
-                <Icon id={audioIcon} size={1.2} white />
-                {#if !$labelsDisabled}<span class="btnLabel"><T id="preview.audio" /></span>{/if}
-            </MaterialButton>
-            {#if !allCleared}
-                <MaterialButton style="padding: {activeClear === 'audio' ? 0 : 2}px !important;min-height: 15px;" isActive={activeClear === "audio"} disabled={audioCleared} on:click={() => openPreview("audio")} title="preview.audio">
-                    {#if activeClear === "audio"}
-                        <Icon style="opacity: 0.8;" id="expand" size={0.7} white />
-                    {/if}
-                </MaterialButton>
-            {/if}
+    {#if outputContent?.type !== "pdf" && (!slideTimerCleared || isTimer)}
+        {@const timerTitle = isTimer ? "actions.stop_timers" : `clear.${Object.keys($overlayTimers).length ? "timer" : "nextTimer"}`}
+        <div class="timer">
+            <button class="clearLayer filled" disabled={$outLocked} data-title={presentationControllersKeysDisabled() ? "[F5]" : ""} on:click={() => (isTimer ? activeTimers.set([]) : clear("nextTimer"))}>
+                <Icon id={isTimer ? "timer" : "clock"} size={0.9} white />
+                <span>{translateText(timerTitle, $dictionary)}</span>
+            </button>
+            <button class="tab" class:active={activeClear === "nextTimer"} aria-label={translateText("preview.nextTimer", $dictionary)} on:click={() => openPreview("nextTimer")}></button>
         </div>
-
-        {#if outputContent?.type !== "pdf"}
-            <div class="combinedButton">
-                <MaterialButton style="padding: 0.3em 0.6em;{isTimer ? 'opacity: 0.9;' : ''}" disabled={$outLocked || (slideTimerCleared && activeClear !== "nextTimer")} title="{isTimer ? 'actions.stop_timers' : `clear.${Object.keys($overlayTimers).length ? 'timer' : 'nextTimer'}`}{presentationControllersKeysDisabled() ? ' [F5]' : ''}" on:click={() => (isTimer ? activeTimers.set([]) : clear("nextTimer"))} red>
-                    <Icon id={isTimer ? "timer" : "clock"} size={1.2} white />
-                </MaterialButton>
-                {#if !allCleared}
-                    <MaterialButton style="padding: 2px !important;min-height: 15px;border-right: 0 !important;" isActive={activeClear === "nextTimer"} disabled={slideTimerCleared && activeClear !== "nextTimer"} on:click={() => openPreview("nextTimer")} title="preview.nextTimer">
-                        {#if activeClear === "nextTimer"}
-                            <Icon style="opacity: 0.8;" id="expand" size={0.7} white />
-                        {/if}
-                    </MaterialButton>
-                {/if}
-            </div>
-        {/if}
-    </span>
+    {/if}
 </div>
 
 <style>
     .clear {
         display: flex;
         flex-direction: column;
+        gap: 6px;
     }
 
-    :global(.clearAll) {
+    .buttons {
+        display: grid;
+        grid-auto-flow: column;
+        grid-auto-columns: minmax(0, 1fr);
+        gap: 6px;
+    }
+
+    .layer,
+    .timer {
+        display: flex;
+        flex-direction: column;
+        min-width: 0;
+    }
+
+    button {
+        font-family: inherit;
+        cursor: pointer;
+    }
+    button:disabled {
+        cursor: default;
+    }
+
+    .clearLayer,
+    .scene {
+        display: flex;
+        align-items: center;
+        justify-content: center;
+        gap: 4px;
         width: 100%;
-    }
+        height: 32px;
+        padding: 0 2px;
 
-    .faded {
-        position: absolute;
-        left: 10px;
-        opacity: 0.4;
-        display: flex;
-        align-items: center;
-    }
-
-    .group {
-        display: flex;
-        flex-wrap: wrap;
-        align-items: center;
-    }
-    .group :global(button) {
-        flex-grow: 1;
-        /* height: 40px; */
-
-        border-radius: 0;
-    }
-    .clear :global(button:disabled) {
-        background-color: var(--primary) !important;
-    }
-    .group :global(button.isActive) {
-        border: none !important;
-        border-right: 1px solid var(--primary-lighter) !important;
-        border-left: 1px solid var(--primary-lighter) !important;
-    }
-
-    .combinedButton {
-        display: flex;
-        flex-direction: column;
-        flex-grow: 1;
-    }
-    .combinedButton :global(button:last-child) {
-        padding: 5px !important;
-    }
-
-    /* NT: labeled clear buttons (ProPresenter-like clear row) */
-    .group :global(button:first-child) {
-        flex-direction: column;
-        gap: 2px;
-    }
-    .btnLabel {
-        font-size: 0.7em;
-        opacity: 0.75;
+        font-size: 11px;
         white-space: nowrap;
         overflow: hidden;
-        text-overflow: ellipsis;
-        max-width: 100%;
+
+        background-color: var(--control);
+        color: var(--text);
+        border: 1px solid var(--border);
+        border-radius: 6px;
+    }
+    .clearLayer:not(:disabled):hover,
+    .scene:not(:disabled):hover {
+        background-color: var(--control-hover);
+    }
+    .clearLayer:disabled {
+        color: var(--text-muted);
+        opacity: 0.6;
+    }
+    .clearLayer.filled,
+    .scene {
+        border-color: #55555f;
+        background-color: #34343c;
+    }
+    .timer .clearLayer {
+        height: 28px;
+    }
+
+    .clearLayer.all {
+        font-weight: 600;
+    }
+    .clearLayer.all:not(:disabled) {
+        background-color: #4a1a1c;
+        border-color: #6b2428;
+        color: #ff8a82;
+    }
+    .clearLayer.all:not(:disabled):hover {
+        background-color: #5c2024;
+    }
+
+    /* thin line under the button, a larger area is clickable */
+    .tab {
+        position: relative;
+        height: 10px;
+        background: none;
+        border: none;
+    }
+    .tab::after {
+        content: "";
+        position: absolute;
+        left: 25%;
+        right: 25%;
+        top: 4px;
+        height: 3px;
+        border-radius: 2px;
+        background-color: #4a4a54;
+    }
+    .tab:not(:disabled):hover::after {
+        background-color: var(--text-muted);
+    }
+    .tab:disabled::after {
+        opacity: 0;
+    }
+    .tab.active::after {
+        background-color: var(--secondary);
     }
 </style>

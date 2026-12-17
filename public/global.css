@@ -42,6 +42,13 @@
     /* live output (ProPresenter style red) */
     --live: #ff453a;
 
+    /* panels and controls of the main window */
+    --control: #24242a;
+    --control-hover: #2d2d34;
+    --border: #33333a;
+    --selected: #2b3550;
+    --text-muted: #9a9aa3;
+
     --accent: #90caf9;
 
     --connected: #27a827;

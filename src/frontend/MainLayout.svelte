@@ -6,6 +6,7 @@
     import Navigation from "./components/edit/Navigation.svelte"
     import LazyLoad from "./components/helpers/LazyLoad.svelte"
     import ChatWidget from "./components/chat/ChatWidget.svelte"
+    import PanelSection from "./components/main/PanelSection.svelte"
     import ProfileChangerMenu from "./components/main/ProfileChangerMenu.svelte"
     import Top from "./components/main/Top.svelte"
     import Preview from "./components/output/preview/Preview.svelte"
@@ -17,7 +18,7 @@
     import Resizeable from "./components/system/Resizeable.svelte"
     import Timeline from "./components/timeline/Timeline.svelte"
     import { activeEdit, activePage, activeProfile, activeProject, activeShow, activeStage, ai, currentWindow, editMode, focusMode, loaded, os, projectView, resized, showChangeProfileMenu, showsCache, special } from "./stores"
-    import { DEFAULT_WIDTH } from "./utils/common"
+    import { DEFAULT_WIDTH, PANEL_WIDTHS } from "./utils/common"
 
     // denser text in the main window only, outputs keep the browser default (see global.css)
     onMount(() => document.documentElement.classList.add("mainWindow"))
@@ -41,7 +42,7 @@
         <Top {isWindows} />
     {/if}
     <div class="row">
-        <Resizeable id="leftPanel">
+        <Resizeable id="leftPanel" defaultWidth={PANEL_WIDTHS.leftPanel}>
             <div class="left">
                 {#if page === "show"}
                     {#key $activeProfile}
@@ -77,12 +78,18 @@
             {/if}
         </div>
 
-        <Resizeable id="rightPanel" let:width side="right">
-            <div class="right" class:row={width > DEFAULT_WIDTH * 1.8}>
+        <Resizeable id="rightPanel" defaultWidth={PANEL_WIDTHS.rightPanel} let:width side="right">
+            <div class="right" class:row={width > DEFAULT_WIDTH * 1.8} class:scroll={page === "show" && width <= DEFAULT_WIDTH * 1.8}>
                 <Preview />
                 {#if page === "show"}
                     {#if $activeShow && ($activeShow.type === "show" || $activeShow.type === undefined) && !$focusMode}
-                        <ShowTools />
+                        {#if width > DEFAULT_WIDTH * 1.8}
+                            <ShowTools />
+                        {:else}
+                            <PanelSection id="showTools" class="showTools" title="nt.show_tools" collapsible closedByDefault>
+                                <div class="showToolsContent"><ShowTools /></div>
+                            </PanelSection>
+                        {/if}
                     {/if}
                 {:else if page === "edit"}
                     {#if $activeEdit.type === "media" || $activeEdit.type === "camera"}
@@ -173,6 +180,24 @@
     }
     .right.row {
         flex-direction: row-reverse;
+    }
+
+    /* NT Show: all sections of the show page are in one scrolling column */
+    .right.scroll {
+        justify-content: flex-start;
+        gap: 12px;
+        padding: 14px;
+        overflow-y: auto;
+    }
+    .right.scroll :global(#previewArea) {
+        display: contents;
+    }
+    .showToolsContent {
+        position: relative;
+        height: 340px;
+        border: 1px solid var(--border);
+        border-radius: 6px;
+        overflow: hidden;
     }
 
     .right :global(.border) {

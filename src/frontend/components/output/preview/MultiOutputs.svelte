@@ -1,6 +1,7 @@
 <script lang="ts">
     import { onDestroy } from "svelte"
-    import { activePage, activeRecording, activeStyle, audioChannelsData, dictionary, outputs, rtmpStatus, selected, settingsTab, special, streamStats, styles, templates, toggleOutputEnabled } from "../../../stores"
+    import type { Output } from "../../../../types/Output"
+    import { activePage, activeRecording, activeStyle, audioChannelsData, dictionary, ndiData, outputs, outputState, rtmpStatus, selected, settingsTab, special, streamStats, styles, templates, toggleOutputEnabled } from "../../../stores"
     import { translateText } from "../../../utils/language"
     import AudioMeter from "../../drawer/audio/AudioMeter.svelte"
     import { stopMediaRecorder } from "../../drawer/live/recorder"
@@ -13,12 +14,16 @@
     import { bindSlidesToOutput, getLayoutRef } from "../../helpers/show"
     import { _show } from "../../helpers/shows"
     import MaterialButton from "../../inputs/MaterialButton.svelte"
-    import OutputPreviewLabel from "./OutputPreviewLabel.svelte"
+    import OutputHeader from "./OutputHeader.svelte"
+    import { isOutputShown } from "./outputState"
     import PreviewOutput from "./PreviewOutput.svelte"
 
     export let disableTransitions = false
 
-    $: allEnabledOuts = sortObject(sortByName(keysToID($outputs).filter((a) => a.enabled)), "stageOutput")
+    $: enabledOuts = sortObject(sortByName(keysToID($outputs).filter((a) => a.enabled)), "stageOutput")
+    // the show page has its own section for the stage outputs (StageMonitor)
+    $: mainOuts = enabledOuts.filter((a) => !a.stageOutput)
+    $: allEnabledOuts = $activePage === "show" && mainOuts.length ? mainOuts : enabledOuts
     $: outs = allEnabledOuts.length > 1 ? allEnabledOuts.filter((a) => !a.hideFromPreview) : allEnabledOuts
     $: hiddenOuts = allEnabledOuts.length > 1 ? allEnabledOuts.filter((a) => a.hideFromPreview) : []
 
@@ -155,6 +160,13 @@
         bindSlidesToOutput(indexes, outputId)
     }
 
+    // the output has content and the audience can see it
+    function isOnAir(output: Output & { id: string }, _outputState: any, _ndiData: any) {
+        const hasContent = !!(output.out?.slide || output.out?.background || output.out?.overlays?.length)
+        if (!hasContent) return false
+        return isOutputShown(output)
+    }
+
     // Fullscreen stats ticker
     let now = Date.now()
     let statsInterval: NodeJS.Timeout | null = null
@@ -247,7 +259,7 @@ aria-label={fullscreen ? "Exit fullscreen preview" : "Toggle fullscreen preview"
         <div class="hiddenOutputTitles">
             {#each hiddenOuts as output (output.id)}
                 <div style="flex: 1 1 {100 / gridColumns}%;min-width: 0;">
-                    <OutputPreviewLabel {output} outs={allEnabledOuts} />
+                    <OutputHeader {output} outs={allEnabledOuts} />
                 </div>
             {/each}
         </div>
@@ -260,22 +272,19 @@ aria-label={fullscreen ? "Exit fullscreen preview" : "Toggle fullscreen preview"
         {@const styleTemplate = isScriptureOutput ? style.templateScripture : style.template}
         {@const isMuted = $audioChannelsData[`channel_${output.id}`]?.isMuted}
         {@const isNetworkOutput = output.ndi || output.omt || output.webrtc || output.rtmp}
-        {@const onAir = !!(output.out?.slide || output.out?.background || output.out?.overlays?.length)}
+        {@const onAir = isOnAir(output, $outputState, $ndiData)}
 
         <div id={output.id} class="outputPreview output_button context #output_preview" class:drop-target={!fullscreen && dragOverOutputId === output.id} on:dragover={(e) => handleDragOver(e, output.id)} on:dragleave={(e) => handleDragLeave(e, output.id)} on:drop={(e) => handleDrop(e, output.id)} style={fullscreen ? (fullscreenId === output.id ? "display: contents;" : "opacity: 0;position: absolute;") : outs.length > 1 ? `width: ${100 / gridColumns}%;` : "display: contents;"}>
-            {#if !fullscreen && allEnabledOuts.length > 1}
-                <OutputPreviewLabel {output} outs={allEnabledOuts} />
+            {#if !fullscreen && ($activePage === "show" || allEnabledOuts.length > 1)}
+                <OutputHeader {output} outs={allEnabledOuts} />
             {/if}
 
-            <div class="previewContainer" class:onAir={onAir && !fullscreen} style={outs.length > 1 && gridColumns > 1 && !fullscreen ? `border: 2px solid ${output?.color};border-top: 0;` : ""}>
+            <div class="previewContainer" class:onAir={onAir && !fullscreen}>
                 <PreviewOutput outputId={output.id} {disableTransitions} disabled={outs.length > 1 && !fullscreen && !output?.active} {fullscreen} />
 
                 <!-- BADGES (LIVE / REC) -->
                 {#if !fullscreen}
                     <div class="badges">
-                        {#if onAir}
-                            <div class="badge onAirBadge"><span class="onAirDot"></span>LIVE</div>
-                        {/if}
                         {#if (output.webrtcData?.url && output.webrtc) || (output.rtmp && hasStreamableDestination(output.rtmpData))}
                             {@const isRtmp = output.rtmp}
                             {@const isStreaming = isRtmp ? output.rtmpData?.streaming : output.webrtcData?.streaming}
@@ -380,6 +389,7 @@ aria-label={fullscreen ? "Exit fullscreen preview" : "Toggle fullscreen preview"
     .multipleOutputs {
         display: flex;
         flex-wrap: wrap;
+        row-gap: 8px;
         /* this is changed in electron v31 (chromium) */
         height: fit-content;
         /* height: 100%; */
@@ -487,12 +497,15 @@ aria-label={fullscreen ? "Exit fullscreen preview" : "Toggle fullscreen preview"
         position: relative;
         display: flex;
         flex-direction: column;
+        gap: 8px;
     }
 
     .previewContainer {
         position: relative;
         width: 100%;
         height: 100%;
+        border-radius: 6px;
+        overflow: hidden;
     }
 
     .outputPreview.drop-target .previewContainer::after {
@@ -511,25 +524,9 @@ aria-label={fullscreen ? "Exit fullscreen preview" : "Toggle fullscreen preview"
         position: absolute;
         inset: 0;
         border: 2px solid var(--live, #ff453a);
+        border-radius: 6px;
         pointer-events: none;
         z-index: 9;
-    }
-    .onAirBadge {
-        display: inline-flex;
-        align-items: center;
-        gap: 4px;
-        padding: 2px 6px;
-        background-color: var(--live, #ff453a);
-        color: #fff;
-        font-weight: 700;
-        letter-spacing: 0.6px;
-        pointer-events: none;
-    }
-    .onAirDot {
-        width: 6px;
-        height: 6px;
-        border-radius: 50%;
-        background-color: #fff;
     }
 
     /* BADGES (LIVE / REC) */

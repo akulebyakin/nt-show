@@ -1896,6 +1896,26 @@
         "cloud_error": "error",
         "cloud_off": "not connected",
         "cloud_open": "Open NT Cloud settings",
-        "no_outputs": "No output windows. Click to add one."
+        "no_outputs": "No output windows. Click to add one.",
+        "output_live": "On air",
+        "output_on": "On",
+        "output_preview": "Preview only",
+        "output_locked": "Locked",
+        "clear_slide": "Slide",
+        "clear_media": "Media",
+        "clear_audio": "Audio",
+        "clear_overlay": "Overlay",
+        "clear_all": "All",
+        "stage_monitor": "Stage · musicians' monitor",
+        "open_stage": "open the stage layout",
+        "timers_messages": "Timers and messages",
+        "show_message": "Show",
+        "hide": "Hide",
+        "stream": "Stream",
+        "ready": "ready",
+        "on": "on",
+        "off": "off",
+        "set_up": "Set up",
+        "show_tools": "Groups, info and media"
     }
 }

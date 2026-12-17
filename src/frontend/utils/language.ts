@@ -1,4 +1,4 @@
-import { get } from "svelte/store"
+import { get, writable } from "svelte/store"
 import { OUTPUT } from "../../types/Channels"
 import type { DropdownOptions } from "../../types/Input"
 import { Main } from "../../types/IPC/Main"
@@ -20,6 +20,9 @@ const defaultPath = "./lang/en.json"
 // WIP right to left
 // const dir = derived(language, ($locale) => ($locale === "ar" ? "rtl" : "ltr"))
 
+// the strings of the chosen language are ready (or could not be loaded)
+export const languageLoaded = writable(false)
+
 let loadingLocale = ""
 function setLanguage(locale = "", init = false) {
     if (!locale) {
@@ -38,10 +41,15 @@ function setLanguage(locale = "", init = false) {
     localeDirection.set(rtlLanguages.includes(locale) ? "rtl" : "ltr")
 
     loadingLocale = locale
+    languageLoaded.set(false)
     const url = defaultPath.replace("en", locale)
     fetch(url)
         .then((response) => response.json())
         .then(returnedFile)
+        .catch((err) => console.error("Could not load language:", err))
+        .finally(() => {
+            if (loadingLocale === locale) languageLoaded.set(true)
+        })
 
     async function returnedFile(messages: Dictionary) {
         if (loadingLocale !== locale) return

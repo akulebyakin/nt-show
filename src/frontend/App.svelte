@@ -20,6 +20,7 @@
     import QuickSearch from "./components/quicksearch/QuickSearch.svelte"
     import Center from "./components/system/Center.svelte"
     import { activeProfile, activeTimers, closeAd, currentWindow, disabledServers, events, language, loaded, localeDirection, os, outputDisplay, outputs, profiles, theme, themes, timers } from "./stores"
+    import { languageLoaded } from "./utils/language"
     import { focusArea, logerror, mainClick, toggleRemoteStream } from "./utils/common"
     import { keydown } from "./utils/shortcuts"
     import { startup } from "./utils/startup"
@@ -55,6 +56,10 @@
     $: secondaryContrast = `--secondary-text: ${contrastColor === "#000000" ? "#131313" : "#f0f0ff"};`
     $: globalStyle = `${isWindows ? "height: calc(100% - 25px);" : ""}${secondaryContrast}${blending}`
 
+    // wait for the translations, components that translate only once would keep showing the string ids
+    let showMain = false
+    $: if ($loaded && $languageLoaded) showMain = true
+
     let ready = false
     $: if ($loaded) hasLoaded()
     function hasLoaded() {
@@ -83,7 +88,7 @@
             <MainOutput />
         {:else if $currentWindow === "media"}
             <MediaSource />
-        {:else if $loaded}
+        {:else if showMain}
             <Popup />
             <QuickSearch />
             <Toast />

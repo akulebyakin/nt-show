@@ -12,6 +12,7 @@ import { send } from "./request"
 import { save } from "./save"
 
 export const DEFAULT_WIDTH = 290 // --navigation-width (global.css) | resized (stores.ts & defaults.ts)
+export const PANEL_WIDTHS = { leftPanel: 272, rightPanel: 340 } // side panels of the main window | resized (stores.ts)
 export const DEFAULT_DRAWER_HEIGHT = 300
 export const MENU_BAR_HEIGHT = 25 // main (ManuBar.svelte) - Windows
 
@@ -221,7 +222,7 @@ export function togglePanels() {
 
     // open all
     if (!drawerIsOpened) drawer.set({ height: get(drawer).stored || DEFAULT_DRAWER_HEIGHT, stored: null })
-    if (!panelsManuallyClosed) resized.set({ ...get(resized), leftPanel: leftPanelIsOpened ? get(resized).leftPanel : DEFAULT_WIDTH, rightPanel: rightPanelIsOpened ? get(resized).rightPanel : DEFAULT_WIDTH })
+    if (!panelsManuallyClosed) resized.set({ ...get(resized), leftPanel: leftPanelIsOpened ? get(resized).leftPanel : PANEL_WIDTHS.leftPanel, rightPanel: rightPanelIsOpened ? get(resized).rightPanel : PANEL_WIDTHS.rightPanel })
 }
 
 // trigger functions in .svelte files (used to trigger big and old functions still in .svelte files)
