@@ -10,6 +10,7 @@
     import Icon from "../../helpers/Icon.svelte"
     import { getMediaLayerType, getMediaStyle, getMediaType, loadThumbnail } from "../../helpers/media"
     import { findMatchingOut, getAllActiveOutputs, getFirstActiveOutput, setOutput } from "../../helpers/output"
+    import { joinTimeBig } from "../../helpers/time"
     import Button from "../../inputs/Button.svelte"
     import { clearBackground, clearSlide } from "../../output/clear"
     import SelectElem from "../../system/SelectElem.svelte"
@@ -60,6 +61,11 @@
     let videoElem: HTMLVideoElement | undefined
     let hover = false
     let duration = 0
+
+    // "duration" is only set while the video element exists
+    let shownDuration = 0
+    $: if (path) shownDuration = 0
+    $: if (duration) shownDuration = duration
 
     const steps = 10
     function move(e: any) {
@@ -273,13 +279,17 @@
             {/if}
         </div>
 
+        {#if shownDuration && $mediaOptions.mode === "grid"}
+            <span class="duration">{joinTimeBig(shownDuration)}</span>
+        {/if}
+
         {#if failed}
             <div class="icon">
                 <Icon size={2.5} id="close" style="color: var(--disconnected);" white />
             </div>
         {:else if thumbnail}
             {#if thumbnailPath || loadFullImage}
-                <MediaLoader bind:loaded bind:hover bind:duration bind:videoElem {resolution} {type} {path} {thumbnailPath} {name} {mediaStyle} {loadFullImage} />
+                <MediaLoader getDuration={type === "video"} bind:loaded bind:hover bind:duration bind:videoElem {resolution} {type} {path} {thumbnailPath} {name} {mediaStyle} {loadFullImage} />
             {/if}
         {:else}
             <div class="icon">
@@ -290,6 +300,20 @@
 </SelectElem>
 
 <style>
+    .duration {
+        position: absolute;
+        right: 5px;
+        bottom: 5px;
+        z-index: 1;
+        padding: 2px 5px;
+
+        font-size: 10px;
+        color: white;
+        background-color: rgb(0 0 0 / 0.65);
+        border-radius: 4px;
+        pointer-events: none;
+    }
+
     .icon {
         display: flex;
         justify-content: center;

@@ -1,17 +1,16 @@
 <script lang="ts">
     import { onDestroy } from "svelte"
-    import type { DrawerTabIds } from "../../../types/Tabs"
-    import { activeDrawerTab, activeEdit, activeFocus, activePage, activePopup, activeProject, activeShow, activeTriggerFunction, dictionary, drawer, drawerOpenedInEdit, drawerTabsData, focusMode, labelsDisabled, mediaOptions, os, previousShow, projects, quickTextCache, scriptureSettings, selected, showsCache } from "../../stores"
-    import { DEFAULT_DRAWER_HEIGHT, DEFAULT_WIDTH, MENU_BAR_HEIGHT } from "../../utils/common"
+    import { activeDrawerTab, activeEdit, activeFocus, activePage, activePopup, activeProject, activeShow, activeTriggerFunction, dictionary, drawer, drawerOpenedInEdit, drawerTabsData, focusMode, mediaOptions, os, previousShow, projects, quickTextCache, scriptureSettings, selected, showsCache, special } from "../../stores"
+    import { DEFAULT_DRAWER_HEIGHT, DEFAULT_WIDTH, MENU_BAR_HEIGHT, PANEL_WIDTHS } from "../../utils/common"
     import { startResizing, stopResizing } from "../../utils/cursor"
     import { translateText } from "../../utils/language"
     import { getAccess } from "../../utils/profile"
     import { getNormalizedKey, shouldOpenReplace } from "../../utils/shortcuts"
     import { isTypingTarget } from "../../utils/shortcutsHelper"
-    import { drawerTabs } from "../../values/tabs"
+    import { binTabs, getActiveBinTab, openBinTab, type BinTab } from "../../utils/binTabs"
+    import { viewMode } from "../../utils/viewModes"
     import Content from "../drawer/Content.svelte"
     import Navigation from "../drawer/Navigation.svelte"
-    import { keysToID } from "../helpers/array"
     import { history } from "../helpers/history"
     import { setDrawerTabData } from "../helpers/historyHelpers"
     import Icon from "../helpers/Icon.svelte"
@@ -20,9 +19,6 @@
     import { loadShows } from "../helpers/setShow"
     import { getLayoutRef } from "../helpers/show"
     import { updateOut } from "../helpers/showActions"
-    import T from "../helpers/T.svelte"
-    import Button from "../inputs/Button.svelte"
-    import MaterialButton from "../inputs/MaterialButton.svelte"
     import Resizeable from "../system/Resizeable.svelte"
     import Info from "./info/Info.svelte"
 
@@ -87,7 +83,7 @@
 
         if (height > minHeight) {
             // close drawer
-            if (e === null || e?.target.classList.contains("top") || e?.target?.closest("#" + $activeDrawerTab)) closeDrawer()
+            if (e === null || e?.target.classList.contains("top") || e?.target?.closest(".tab.active")) closeDrawer()
             drawerOpenedInEdit.set(false)
             return
         }
@@ -127,22 +123,35 @@
         if (mouse) stopResizing()
     })
 
-    $: activeTab = $activeDrawerTab
-    function openDrawerTab(tab: { id: string; name: string; icon: string }) {
-        const newId = tab.id as DrawerTabIds
-        if ($activeDrawerTab === newId) return
+    $: activeBinTab = getActiveBinTab($activeDrawerTab, $drawerTabsData[$activeDrawerTab]?.activeSubTab)
+    $: activeTab = activeBinTab?.id
+    $: visibleTabs = binTabs.filter((a) => $drawerTabsData[a.drawerTab]?.enabled !== false && getAccess(a.drawerTab).global !== "none" && (!$focusMode || !hiddenInFocusMode.includes(a.id)))
+    function openTab(tab: BinTab) {
+        if (activeTab === tab.id) return
 
         // open visually immediately
-        activeTab = newId
+        activeTab = tab.id
 
         // allow click event first
         setTimeout(() => {
-            activeDrawerTab.set(newId)
+            openBinTab(tab)
 
             // remove focus for search function to work
             setTimeout(() => (document.activeElement as any)?.blur(), 10)
         }, 10)
     }
+
+    // details of the selected item, only open from the start where they are needed all the time
+    const infoOpenByDefault = ["scripture", "calendar"]
+    $: infoOpen = $special.ntBinInfo?.[$activeDrawerTab] ?? infoOpenByDefault.includes($activeDrawerTab)
+    function toggleInfo() {
+        // when closed, the click opens the bin
+        const open = height <= minHeight ? true : !infoOpen
+        special.update((a) => ({ ...a, ntBinInfo: { ...(a.ntBinInfo || {}), [$activeDrawerTab]: open } }))
+    }
+
+    // the Bible uses the full height
+    $: isFull = $viewMode === "scripture"
 
     let searchValue = ""
     $: if ($activeDrawerTab) searchValue = ""
@@ -233,8 +242,6 @@
 
     $: if ($activeShow?.type === undefined || $activeShow?.type === "show") previousShow.set(JSON.stringify($activeShow))
 
-    $: tabs = keysToID(drawerTabs)
-
     let searchActive = false
     $: if (searchActive) {
         setTimeout(() => {
@@ -253,7 +260,7 @@
 <svelte:window on:mouseup={mouseup} on:mousemove={mousemove} on:keydown={keydown} />
 
 <!-- <Resizeable id="drawer" side="bottom" minWidth={50}> -->
-<section class="drawer" style="height: {height}px">
+<section class="drawer" class:isFull style={isFull ? "" : `height: ${height}px;`}>
     <div
         class="top context #drawer_top"
         on:mousedown={mousedown}
@@ -268,62 +275,64 @@
     >
         <!-- role="button"
         tabindex="0" -->
-        <span class="tabs">
-            {#each tabs as tab, i}
-                {#if $drawerTabsData[tab.id]?.enabled !== false && getAccess(tab.id).global !== "none" && (!$focusMode || !hiddenInFocusMode.includes(tab.id))}
-                    <!-- overflow: unset; -->
-                    <MaterialButton id={tab.id} style="border-radius: 0;border-bottom: 2px solid var(--primary);padding: 0.2em 0.8em;" class="context #drawer_top" title="<b>{tab.name.split('.')[0]}.{tab.name.split('.')[1]}</b>{tab.title ? `\n${tab.title}` : ''} [Ctrl+{i + 1}]" isActive={activeTab === tab.id} on:click={() => openDrawerTab(tab)} on:dblclick={closeDrawer}>
-                        <Icon id={tab.icon} size={1.3} white={activeTab === tab.id} />
-                        {#if !$labelsDisabled && !$focusMode}
-                            <span><T id={tab.name} /></span>
-                        {/if}
-                    </MaterialButton>
-                {/if}
+        <div class="tabs">
+            {#each visibleTabs as tab, i (tab.id)}
+                {#if tab.secondary && !visibleTabs[i - 1]?.secondary}<span class="divider"></span>{/if}
+                <button id={tab.id} class="tab {tab.subTab ? '' : 'context #drawer_top'}" class:active={activeTab === tab.id} class:iconOnly={tab.secondary} data-title="{translateText(tab.label, $dictionary)} <span style='opacity: 0.7;'>[Ctrl+{binTabs.indexOf(tab) + 1}]</span>" on:click={() => openTab(tab)} on:dblclick={closeDrawer}>
+                    {#if tab.secondary}<Icon id={tab.icon} size={1.1} white />{:else}{translateText(tab.label, $dictionary)}{/if}
+                </button>
             {/each}
-        </span>
+        </div>
 
-        <input bind:this={searchElem} class:hidden={!searchActive && !searchValue.length} class="search edit drawer_search" type="text" placeholder={translateText("main.search...", $dictionary)} bind:value={searchValue} on:input={search} on:keydown={searchKeydown} use:selectTextOnFocus />
-        {#if !searchActive && !searchValue.length}
-            <Button class="search" style="border-bottom: 2px solid var(--secondary);" on:click={() => (searchActive = true)} title={translateText("tabs.search_tip [Ctrl+F]")} bold={false}>
-                <Icon id="search" size={1.4} white right={!$labelsDisabled && !$focusMode} />
-                {#if !$labelsDisabled && !$focusMode}<p style="opacity: 0.8;font-size: 1.1em;"><T id="main.search" /></p>{/if}
-            </Button>
-        {:else}
-            {#if $activeDrawerTab === "scripture"}
-                <div class="clearSearch autocomplete">
-                    <Icon id="autofill" white />
+        <div class="options">
+            {#if searchActive || searchValue.length}
+                <div class="searchInput">
+                    <input bind:this={searchElem} class="search edit drawer_search" type="text" placeholder={translateText("main.search...", $dictionary)} bind:value={searchValue} on:input={search} on:keydown={searchKeydown} use:selectTextOnFocus />
+
+                    {#if $activeDrawerTab === "scripture"}
+                        <span class="autocomplete"><Icon id="autofill" white /></span>
+                        <button class="tab iconOnly" data-title={translateText("edit.options")} on:mousedown|stopPropagation on:mouseup|stopPropagation on:click={() => activePopup.set("drawer_search_options")}>
+                            <Icon id="options" white={!$scriptureSettings.enterSwapped} />
+                        </button>
+                    {/if}
+                    <button
+                        class="tab iconOnly"
+                        data-title={translateText("clear.search")}
+                        on:click={() => {
+                            searchActive = !!searchValue
+                            searchValue = ""
+                            searchElem?.focus()
+                        }}
+                    >
+                        <Icon id="clear" white />
+                    </button>
                 </div>
-                <div class="clearSearch options" on:mousedown|stopPropagation on:mouseup|stopPropagation>
-                    <Button style="height: 100%;" title={translateText("edit.options")} on:click={() => activePopup.set("drawer_search_options")}>
-                        <Icon id="options" white={!$scriptureSettings.enterSwapped} />
-                    </Button>
-                </div>
+            {:else}
+                <button class="tab iconOnly search" data-title={translateText("tabs.search_tip [Ctrl+F]")} on:click={() => (searchActive = true)}>
+                    <Icon id="search" size={1.1} white />
+                </button>
             {/if}
-            <div class="clearSearch">
-                <Button
-                    style="height: 100%;"
-                    title={translateText("clear.search")}
-                    on:click={() => {
-                        searchValue = ""
-                        searchElem?.focus()
-                    }}
-                >
-                    <Icon id="clear" white />
-                </Button>
-            </div>
-        {/if}
+
+            <button class="tab iconOnly" class:active={infoOpen && height > minHeight} data-title={translateText("nt.bin_info", $dictionary)} on:click={toggleInfo}>
+                <Icon id="info" size={1.1} white />
+            </button>
+        </div>
     </div>
 
     <div class="content">
-        <Resizeable id="leftPanelDrawer">
-            <Navigation id={$activeDrawerTab} />
-        </Resizeable>
+        {#if !activeBinTab?.subTab}
+            <Resizeable id="leftPanelDrawer" defaultWidth={PANEL_WIDTHS.leftPanelDrawer}>
+                <Navigation id={$activeDrawerTab} />
+            </Resizeable>
+        {/if}
         <Content id={$activeDrawerTab} bind:searchValue bind:firstMatch />
-        <Resizeable id="rightPanelDrawer" let:width side="right">
-            <div class="right" class:row={width > DEFAULT_WIDTH * 1.8}>
-                <Info id={$activeDrawerTab} />
-            </div>
-        </Resizeable>
+        {#if infoOpen}
+            <Resizeable id="rightPanelDrawer" defaultWidth={PANEL_WIDTHS.rightPanelDrawer} let:width side="right">
+                <div class="right" class:row={width > DEFAULT_WIDTH * 1.8}>
+                    <Info id={$activeDrawerTab} />
+                </div>
+            </Resizeable>
+        {/if}
     </div>
 </section>
 
@@ -332,12 +341,20 @@
         display: flex;
         flex-direction: column;
         width: 100%;
-        height: 100px;
+        flex-shrink: 0;
         z-index: 20;
 
         background-color: var(--primary);
 
         /* box-shadow: 0 -2px 14px rgb(0 0 0 / 0.12); */
+    }
+
+    section.isFull {
+        flex: 1;
+        min-height: 0;
+    }
+    .isFull .top {
+        cursor: default;
     }
 
     .top {
@@ -347,7 +364,7 @@
         justify-content: space-between;
         padding-top: 4px;
 
-        box-shadow: 0 -1.8px 8px rgb(0 0 0 / 0.2);
+        border-bottom: 1px solid var(--primary-lighter);
         z-index: 1;
     }
     .top::after {
@@ -360,55 +377,91 @@
         cursor: ns-resize;
     }
 
-    .top .tabs {
+    .tabs,
+    .options {
         display: flex;
+        align-items: center;
+        gap: 4px;
+        padding: 0 8px;
+    }
+    .tabs {
+        flex: 1;
+        min-width: 0;
         overflow-x: auto;
         overflow-y: hidden;
     }
+    .tabs::-webkit-scrollbar {
+        display: none;
+    }
 
-    .search {
-        background-color: rgb(0 0 0 / 0.2);
-        color: var(--text);
-        font-size: inherit;
-        font-family: inherit;
-        width: var(--navigation-width);
-        min-width: var(--navigation-width);
-        /* width: 50%; */
-        padding: 0 8px;
-        padding-right: 40px;
+    .divider {
+        flex-shrink: 0;
+        width: 1px;
+        height: 16px;
+        margin: 0 4px;
+        background-color: var(--border);
+    }
+
+    .tab {
+        display: flex;
+        align-items: center;
+        flex-shrink: 0;
+        height: 26px;
+        padding: 0 12px;
+
+        font: inherit;
+        font-size: 13px;
+        white-space: nowrap;
+        color: #b4b4bc;
+        background: none;
         border: none;
-        border-radius: 4px;
-        border-inline-start: 4px solid var(--primary-darker);
+        border-radius: 6px;
+        cursor: pointer;
     }
-    .search:active,
-    .search:focus {
-        outline: 2px solid var(--secondary);
-        outline-offset: -2px;
+    .tab.iconOnly {
+        padding: 0 7px;
+        opacity: 0.75;
     }
-    .search::placeholder {
+    .tab:hover {
+        background-color: var(--hover);
+    }
+    .tab.active {
+        font-weight: 600;
+        color: white;
+        background-color: #2f2f35;
+        opacity: 1;
+    }
+
+    .searchInput {
+        position: relative;
+        display: flex;
+        align-items: center;
+        gap: 2px;
+    }
+    input.search {
+        width: 220px;
+        height: 26px;
+        padding: 0 10px;
+
+        font: inherit;
+        font-size: 13px;
+        color: var(--text);
+        background-color: var(--primary-darkest);
+        border: 1px solid var(--border);
+        border-radius: 6px;
+    }
+    input.search:focus {
+        outline: none;
+        border-color: var(--secondary);
+    }
+    input.search::placeholder {
         color: inherit;
         opacity: 0.4;
     }
-
-    .clearSearch {
-        position: absolute;
-        right: 0;
-        height: calc(100% - 4px);
-        z-index: 1;
-    }
-    .clearSearch.options {
-        right: 40px;
-    }
-    .clearSearch.autocomplete {
-        right: 90px;
+    .autocomplete {
         display: flex;
-        align-items: center;
-        opacity: 0.2;
+        opacity: 0.3;
         pointer-events: none;
-    }
-
-    .hidden {
-        display: none;
     }
 
     .content {
@@ -430,11 +483,5 @@
     /* scripture preview */
     .right.row :global(.scroll.split .zoomed) {
         flex: 1;
-    }
-
-    @media screen and (max-width: 750px) {
-        .tabs span {
-            display: none;
-        }
     }
 </style>

@@ -31,7 +31,7 @@
 </script>
 
 <!-- display: table; -->
-<div class="main" style="{outlineColor ? 'outline: 2px solid ' + outlineColor + ';' : ''}flex-direction: {mode === 'grid' ? 'column' : 'row'};width: {mainWidth}%;" class:preview class:active>
+<div class="main {mode}" style="{outlineColor ? 'outline: 2px solid ' + outlineColor + ';' : ''}flex-direction: {mode === 'grid' ? 'column' : 'row'};width: {mainWidth}%;" class:preview class:active>
     <div class="over" style="flex-direction: {mode === 'grid' ? 'column' : 'row'};width: 100%;" on:mousedown on:click on:dblclick on:keydown={triggerClickOnEnterSpace} tabindex="0" role="button">
         {#if preview}
             <div class="overlay" />
@@ -63,6 +63,18 @@
         display: flex;
         padding: 2px;
         position: relative;
+    }
+    .main.grid {
+        padding: 5px;
+        border-radius: 8px;
+    }
+    .main.grid .card {
+        border-radius: 6px;
+        overflow: hidden;
+    }
+    .main.grid .hover.overlay,
+    .main.grid.preview .overlay {
+        border-radius: 6px;
     }
 
     .over {
