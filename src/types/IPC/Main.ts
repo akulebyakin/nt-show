@@ -170,6 +170,8 @@ export enum Main {
     NT_MEDIA_UPLOAD = "NT_MEDIA_UPLOAD",
     NT_MEDIA_DOWNLOAD = "NT_MEDIA_DOWNLOAD",
     NT_MEDIA_STATUS = "NT_MEDIA_STATUS",
+    WATCH_FOLDERS = "WATCH_FOLDERS",
+    GOOGLE_DRIVE_FOLDER = "GOOGLE_DRIVE_FOLDER",
     // Provider-based routing
     PROVIDER_LOAD_SERVICES = "PROVIDER_LOAD_SERVICES",
     PROVIDER_CONNECTIONS = "PROVIDER_CONNECTIONS",
@@ -302,6 +304,7 @@ export interface MainSendPayloads {
     [Main.NT_MEDIA_HASH]: { path: string }
     [Main.NT_MEDIA_UPLOAD]: NtMediaTransfer
     [Main.NT_MEDIA_DOWNLOAD]: NtMediaTransfer
+    [Main.WATCH_FOLDERS]: { paths: string[] }
     // Provider-based routing
     [Main.PROVIDER_LOAD_SERVICES]: { providerId: ContentProviderId; cloudOnly?: boolean; data?: any }
     [Main.PROVIDER_DISCONNECT]: { providerId: ContentProviderId; scope?: string }
@@ -430,6 +433,7 @@ export interface MainReturnPayloads {
     [Main.NT_MEDIA_UPLOAD]: Promise<NtMediaResult>
     [Main.NT_MEDIA_DOWNLOAD]: Promise<NtMediaResult>
     [Main.NT_MEDIA_STATUS]: Promise<NtMediaStatus>
+    [Main.GOOGLE_DRIVE_FOLDER]: Promise<string>
     // Provider-based routing
     [Main.PROVIDER_CONNECTIONS]: { [key in ContentProviderId]?: boolean }
     [Main.PROVIDER_DISCONNECT]: { success: boolean }

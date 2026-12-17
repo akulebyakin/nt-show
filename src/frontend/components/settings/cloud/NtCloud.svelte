@@ -18,6 +18,7 @@
     import CloudCard from "./CloudCard.svelte"
     import CloudDevices from "./CloudDevices.svelte"
     import CloudFeed from "./CloudFeed.svelte"
+    import DriveFolders from "./DriveFolders.svelte"
 
     $: config = $special.ntCloud || {}
     $: connected = !!config.token && !!config.churchId
@@ -164,6 +165,8 @@
                 </div>
             </CloudCard>
 
+            <DriveFolders />
+
             {#if config.serviceMode !== false}
                 <p class="note"><T id="nt_cloud.service_mode_note" /></p>
             {/if}
@@ -212,6 +215,7 @@
                 </InputRow>
             </div>
         </CloudCard>
+        <DriveFolders />
     </div>
 {/if}
 
@@ -318,6 +322,9 @@
         gap: 20px;
     }
     .connect {
+        display: flex;
+        flex-direction: column;
+        gap: 20px;
         max-width: 560px;
         margin: 20px auto;
     }

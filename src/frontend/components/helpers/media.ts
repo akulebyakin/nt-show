@@ -178,7 +178,7 @@ let currentlyGetting: string[] = []
 /** changes when a file from NT Cloud was loaded: views that show a file should get it again */
 export const mediaRefresh = writable(0)
 
-function clearMediaCaches() {
+export function clearMediaCaches() {
     locatedMediaCache.clear()
     replacedPaths.clear()
     mediaExistsCache.clear()

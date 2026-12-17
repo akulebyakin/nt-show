@@ -6,6 +6,8 @@
     import { requestMain } from "../../../IPC/main"
     import { addProjectItem } from "../../../converters/project"
     import { activeDrawerTab, activeEdit, activeFocus, activeMediaTagFilter, activePopup, activeShow, audioFolders, cloudSyncData, drawerTabsData, focusMode, isOptimizedMode, labelsDisabled, media, mediaFolders, mediaOptions, openedMediaFolders, outLocked, outputs, popupData, providerConnections, selectAllMedia, selected, sorted, special, styles } from "../../../stores"
+    import { isInsideFolder } from "../../../utils/folderPath"
+    import { changedFolder } from "../../../utils/watchedFolders"
     import Icon from "../../helpers/Icon.svelte"
     import T from "../../helpers/T.svelte"
     import { clone, keysToID, sortFilenames } from "../../helpers/array"
@@ -204,6 +206,21 @@
         openAudioFolder()
     }
 
+    // new files in a Google Drive folder
+    let lastChange = $changedFolder
+    let keepScroll = false
+    $: if ($changedFolder !== lastChange) reloadFolder($changedFolder?.path || "")
+    async function reloadFolder(changedPath: string) {
+        lastChange = $changedFolder
+        // the search reads the files again by itself
+        if (!changedPath || searchValue.length > 1) return
+
+        keepScroll = true
+        if (active === "all") await requestFiles(Object.values($mediaFolders).map((a) => a.path!))
+        else if (isLocalFolder && path && (isInsideFolder(path, changedPath) || isInsideFolder(changedPath, path))) await requestFiles(path, 0, true)
+        keepScroll = false
+    }
+
     let foldersList: FileFolder[] = []
     let filesList: FileFolder[] = []
     let allRelevantFiles: FileFolder[] = []
@@ -344,7 +361,7 @@
         else filterSearch()
 
         // scroll to top
-        scrollElem?.scrollTo(0, 0)
+        if (!keepScroll) scrollElem?.scrollTo(0, 0)
     }
 
     // search
