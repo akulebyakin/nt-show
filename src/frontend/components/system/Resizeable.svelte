@@ -34,7 +34,7 @@
     })
 
     let move = false
-    let mouse: null | { x: number; y: number; offset: number; target: any } = null
+    let mouse: null | { x: number; y: number; offset: number; start: number; target: any } = null
 
     $: handleWidth = width <= 8 ? 6 : 4
 
@@ -55,12 +55,13 @@
             x: e.clientX,
             y: e.clientY,
             offset: side === "top" || side === "bottom" ? window.innerHeight - width - e.clientY : window.innerWidth - width - e.clientX,
+            start: e.target.closest(".panel")?.getBoundingClientRect().left || 0,
             target: e.target
         }
     }
 
     const widths = {
-        left: (e: any) => e.clientX,
+        left: (e: any) => e.clientX - mouse!.start,
         right: (e: any) => window.innerWidth - e.clientX - mouse!.offset,
         top: (e: any) => e.clientY,
         bottom: (e: any) => window.innerHeight - e.clientY - mouse!.offset
@@ -118,7 +119,7 @@
             return a
         })
 
-        if (side === "left") {
+        if (id === "leftPanel") {
             let gap = maxWidth - defaultWidth
             let triple = defaultWidth + gap * 0.8
             let double = defaultWidth + gap * 0.4

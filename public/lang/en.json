@@ -1916,6 +1916,13 @@
         "on": "on",
         "off": "off",
         "set_up": "Set up",
-        "show_tools": "Groups, info and media"
+        "show_tools": "Groups, info and media",
+        "bin_media": "Media",
+        "bin_audio": "Audio",
+        "bin_overlays": "Overlays",
+        "bin_timers": "Timers",
+        "bin_inputs": "Cameras / NDI",
+        "bin_library": "Library",
+        "bin_info": "Details"
     }
 }

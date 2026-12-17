@@ -392,8 +392,9 @@ const updateList: { [key in SaveListSettings | SaveListSyncedSettings]: any } = 
     playerVideos: (v: any) => playerVideos.set(v),
     resized: (v: any) => {
         // NT Show: panels that were never resized get the new default widths
-        if (v?.leftPanel === DEFAULT_WIDTH) v.leftPanel = PANEL_WIDTHS.leftPanel
-        if (v?.rightPanel === DEFAULT_WIDTH) v.rightPanel = PANEL_WIDTHS.rightPanel
+        Object.entries(PANEL_WIDTHS).forEach(([id, width]) => {
+            if (v?.[id] === DEFAULT_WIDTH) v[id] = width
+        })
         resized.set(v)
     },
     scriptures: (v: any) => scriptures.set(v),

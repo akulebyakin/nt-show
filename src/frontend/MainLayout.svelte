@@ -19,6 +19,7 @@
     import Timeline from "./components/timeline/Timeline.svelte"
     import { activeEdit, activePage, activeProfile, activeProject, activeShow, activeStage, ai, currentWindow, editMode, focusMode, loaded, os, projectView, resized, showChangeProfileMenu, showsCache, special } from "./stores"
     import { DEFAULT_WIDTH, PANEL_WIDTHS } from "./utils/common"
+    import { viewMode } from "./utils/viewModes"
 
     // denser text in the main window only, outputs keep the browser default (see global.css)
     onMount(() => document.documentElement.classList.add("mainWindow"))
@@ -60,21 +61,35 @@
             </div>
         </Resizeable>
 
-        <div class="center">
-            {#if page === "show"}
-                {#if $focusMode}
-                    <LazyLoad component={() => import("./components/show/focus/FocusMode.svelte")} show={$focusMode} />
-                {:else}
-                    <Show />
+        <div class="middle" class:bible={$viewMode === "scripture"}>
+            <div class="center">
+                {#if page === "show"}
+                    {#if $focusMode}
+                        <LazyLoad component={() => import("./components/show/focus/FocusMode.svelte")} show={$focusMode} />
+                    {:else}
+                        <Show />
+                    {/if}
+                {:else if page === "edit"}
+                    <LazyLoad component={() => import("./components/edit/Editor.svelte")} show={page === "edit"} />
+                {:else if page === "draw"}
+                    <LazyLoad component={() => import("./components/draw/Slide.svelte")} show={page === "draw"} />
+                {:else if page === "settings"}
+                    <LazyLoad component={() => import("./components/settings/Settings.svelte")} show={page === "settings"} />
+                {:else if page === "stage"}
+                    <LazyLoad component={() => import("./components/stage/StageLayout.svelte")} show={page === "stage"} />
                 {/if}
-            {:else if page === "edit"}
-                <LazyLoad component={() => import("./components/edit/Editor.svelte")} show={page === "edit"} />
-            {:else if page === "draw"}
-                <LazyLoad component={() => import("./components/draw/Slide.svelte")} show={page === "draw"} />
-            {:else if page === "settings"}
-                <LazyLoad component={() => import("./components/settings/Settings.svelte")} show={page === "settings"} />
-            {:else if page === "stage"}
-                <LazyLoad component={() => import("./components/stage/StageLayout.svelte")} show={page === "stage"} />
+            </div>
+
+            {#if page === "show" && $special.projectTimelineActive && $activeProject && !$projectView}
+                <Resizeable id="project_timeline" side="bottom" maxWidth={DEFAULT_WIDTH} minWidth={40}>
+                    {#key $activeProject}
+                        <Timeline type="project" isClosed={$resized.project_timeline <= 40} />
+                    {/key}
+                </Resizeable>
+            {/if}
+
+            {#if $loaded && (page === "show" || page === "edit")}
+                <LazyLoad component={() => import("./components/drawer/Drawer.svelte")} show={$loaded && (page === "show" || page === "edit")} />
             {/if}
         </div>
 
@@ -118,18 +133,6 @@
         </Resizeable>
     </div>
 
-    {#if page === "show" && $special.projectTimelineActive && $activeProject && !$projectView}
-        <Resizeable id="project_timeline" side="bottom" maxWidth={DEFAULT_WIDTH} minWidth={40}>
-            {#key $activeProject}
-                <Timeline type="project" isClosed={$resized.project_timeline <= 40} />
-            {/key}
-        </Resizeable>
-    {/if}
-
-    {#if $loaded && (page === "show" || page === "edit")}
-        <LazyLoad component={() => import("./components/drawer/Drawer.svelte")} show={$loaded && (page === "show" || page === "edit")} />
-    {/if}
-
     {#if $showChangeProfileMenu && $activeProfile !== null}
         <ProfileChangerMenu />
     {/if}
@@ -158,8 +161,21 @@
         overflow: hidden;
     }
 
+    /* no position here, the bin and the timeline measure from the window */
+    .middle {
+        flex: 1;
+        min-width: 0;
+        display: flex;
+        flex-direction: column;
+    }
+    /* the Bible takes the place of the slides */
+    .middle.bible .center {
+        display: none;
+    }
+
     .center {
         position: relative;
+        min-height: 0;
 
         flex: 1;
         background-color: var(--primary-darker);

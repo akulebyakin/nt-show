@@ -57,9 +57,13 @@
     let editActive = false
 </script>
 
-<div class="label" class:alignRight={icon} class:padding={!renameId} data-title={title} class:list={mode !== "grid"} style={$fullColors ? `background-color: ${color};color: ${getContrast(color || "")};` : mode !== "list" ? `border-bottom: 2px solid ${color};` : ""}>
+<div class="label" class:alignRight={icon} class:padding={!renameId} data-title={title} class:list={mode !== "grid"} class:grid={mode === "grid"} style={$fullColors ? `background-color: ${color};color: ${getContrast(color || "")};` : mode !== "list" ? (mode === "grid" ? "" : `border-bottom: 2px solid ${color};`) : ""}>
     {#if icon}
         <Icon id={icon} class="icon" style={icon === "protected" ? "opacity: 0.6;" : ""} size={icon === "protected" ? 0.6 : 1} {white} />
+    {/if}
+
+    {#if mode === "grid" && color && !icon && !$fullColors}
+        <span class="dot" style="background-color: {color};"></span>
     {/if}
 
     {#if renameId}
@@ -126,6 +130,27 @@
 
     div.label :global(.icon) {
         position: absolute;
+    }
+
+    /* name below the thumbnail, the color is a dot before it */
+    div.label.grid {
+        height: 24px;
+        padding: 0 2px;
+        font-size: 12px;
+        color: #d0d0d6;
+        background-color: transparent;
+    }
+    .dot {
+        flex-shrink: 0;
+        width: 8px;
+        height: 8px;
+        margin-inline-end: 4px;
+        border-radius: 2px;
+    }
+    div.label.grid .title,
+    div.label.grid :global(p),
+    div.label.grid :global(input) {
+        text-align: start;
     }
 
     div.label .title {
