@@ -1881,5 +1881,21 @@
         "state_online": "Synced",
         "state_offline": "Offline, changes will be sent later",
         "state_error": "Error"
+    },
+    "nt": {
+        "show": "Show",
+        "edit": "Editor",
+        "reflow": "Reflow",
+        "scripture": "Bible",
+        "stage": "Stage",
+        "search": "Search songs, media, Bible verses",
+        "cloud_synced": "synced",
+        "cloud_syncing": "syncing…",
+        "cloud_connecting": "connecting…",
+        "cloud_offline": "offline",
+        "cloud_error": "error",
+        "cloud_off": "not connected",
+        "cloud_open": "Open NT Cloud settings",
+        "no_outputs": "No output windows. Click to add one."
     }
 }

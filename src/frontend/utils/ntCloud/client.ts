@@ -39,7 +39,7 @@ export interface NtCloudConfig {
 
 export type NtCloudState = "off" | "connecting" | "syncing" | "online" | "offline" | "error"
 
-export const ntCloudStatus = writable<{ state: NtCloudState; error?: string; pending: number; lastSync?: number; users: PresenceUser[] }>({ state: "off", pending: 0, users: [] })
+export const ntCloudStatus = writable<{ state: NtCloudState; error?: string; pending: number; lastSync?: number; lastChange?: { by: string; at: number }; users: PresenceUser[] }>({ state: "off", pending: 0, users: [] })
 
 export const DEFAULT_CLOUD_URL = "https://nt-cloud.wowand.workers.dev"
 
@@ -768,6 +768,8 @@ async function receivePatch(msg: Extract<ServerMessage, { type: "patch" }>) {
     const key = docKey(msg.kind, msg.id)
     const state = docState[key]
     if (state && msg.version <= state.v) return
+
+    if (msg.byName) ntCloudStatus.update((a) => ({ ...a, lastChange: { by: msg.byName!, at: Date.now() } }))
 
     // missed a version, or the change was too big to send: fetch the whole document
     if (msg.fetch || !state || msg.version !== state.v + 1) {
