@@ -1,4 +1,5 @@
 <script lang="ts">
+    import { onMount } from "svelte"
     import AiFloating from "./ai/components/floating/AiFloating.svelte"
     import { customActionActivation } from "./components/actions/actions"
     import DrawTabs from "./components/draw/DrawTabs.svelte"
@@ -17,6 +18,9 @@
     import Timeline from "./components/timeline/Timeline.svelte"
     import { activeEdit, activePage, activeProfile, activeProject, activeShow, activeStage, ai, currentWindow, editMode, focusMode, loaded, os, projectView, resized, showChangeProfileMenu, showsCache, special } from "./stores"
     import { DEFAULT_WIDTH } from "./utils/common"
+
+    // denser text in the main window only, outputs keep the browser default (see global.css)
+    onMount(() => document.documentElement.classList.add("mainWindow"))
 
     $: page = $activePage
     $: isWindows = !$currentWindow && $os.platform === "win32"

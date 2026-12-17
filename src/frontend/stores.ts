@@ -139,6 +139,9 @@ export const paintCache: Writable<DrawLine[]> = writable([])
 
 // OUTPUTS
 export const outputDisplay: Writable<boolean> = writable(false)
+/** when the output windows were turned on, null while they are off */
+export const liveSince: Writable<number | null> = writable(null)
+outputDisplay.subscribe((active) => liveSince.update((since) => (active ? since || Date.now() : null)))
 export const outputState: Writable<{ id: string; active: boolean | "invisible" }[]> = writable([])
 export const currentOutputSettings: Writable<string | null> = writable(null)
 export const slideTimers: Writable<{ [key: string]: SlideTimer }> = writable({})

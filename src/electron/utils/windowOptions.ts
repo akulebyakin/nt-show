@@ -24,7 +24,7 @@ export const mainOptions: BrowserWindowConstructorOptions = {
     icon: "public/icon.png",
     backgroundColor: "#161618",
     titleBarStyle: isMac ? "hidden" : "default",
-    trafficLightPosition: { x: 14, y: 15 }, // mac buttons, vertically centered in the 44px top bar
+    trafficLightPosition: { x: 16, y: 21 }, // mac buttons, vertically centered in the 56px top bar
     show: false,
     webPreferences: {
         preload: join(__dirname, "..", "preload"), // browser - node communication

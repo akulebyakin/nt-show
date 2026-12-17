@@ -69,6 +69,10 @@
     outline-color: var(--secondary);
 }
 
+html.mainWindow {
+    font-size: 14px;
+}
+
 html,
 body {
     position: relative;

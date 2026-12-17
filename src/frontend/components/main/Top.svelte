@@ -1,15 +1,16 @@
 <script lang="ts">
-    import { slide } from "svelte/transition"
-    import { activeEdit, activePage, activeProfile, activeProject, activeShow, cloudUsers, dictionary, drawSettings, drawTool, os, outputDisplay, outputs, paintCache, profiles, saved, settingsTab, shows } from "../../stores"
+    import { activeEdit, activePage, activeProfile, activeProject, activeShow, cloudUsers, dictionary, drawSettings, drawTool, labelsDisabled, os, paintCache, profiles, quickSearchActive, saved, shows, special } from "../../stores"
     import { getCloudUsers } from "../../utils/cloudSync"
     import { translateText } from "../../utils/language"
+    import { getAccess } from "../../utils/profile"
     import { DEFAULT_DISPLAY_NAME } from "../../utils/SocketHelper"
+    import { openViewMode, viewMode, type ViewMode } from "../../utils/viewModes"
     import { settingsTabs } from "../../values/tabs"
     import Icon from "../helpers/Icon.svelte"
-    import { toggleOutputs } from "../helpers/output"
     import T from "../helpers/T.svelte"
-    import Button from "../inputs/Button.svelte"
     import TopButton from "../inputs/TopButton.svelte"
+    import CloudStatus from "./CloudStatus.svelte"
+    import LiveButton from "./LiveButton.svelte"
 
     export let isWindows = false
 
@@ -17,41 +18,14 @@
     $: showProfile = profile?.access.shows || {}
     $: isLocked = show?.locked || showProfile.global === "read" || showProfile[show?.category || ""] === "read"
 
-    // && !$editHistory.length
-    $: editDisabled = $activeEdit.id && ($activeEdit.type || "show") !== "show" ? false : $activeShow && ($activeShow?.type || "show") === "show" ? isLocked : $activeShow?.type === "pdf" || !$activeShow?.id
-    $: physicalOutputWindows = Object.values($outputs).filter((a) => a.enabled && !a.invisible)
+    $: showIsOpen = !!$activeShow?.id && ($activeShow.type || "show") === "show"
+    $: editDisabled = $activeEdit.id && ($activeEdit.type || "show") !== "show" ? false : showIsOpen ? isLocked : $activeShow?.type === "pdf" || !$activeShow?.id
 
-    let confirm = false
-    let disableClick = false
-    let cancelConfirmTimeout: NodeJS.Timeout | null = null
-    function toggleOutput(e: any) {
-        if (cancelConfirmTimeout) clearTimeout(cancelConfirmTimeout)
+    $: modes = [{ id: "show", icon: "show", key: 1 }, { id: "edit", icon: "edit", key: 2, disabled: editDisabled }, { id: "reflow", icon: "text_edit", shortcut: "Ctrl+Shift+T", disabled: !showIsOpen || isLocked }, ...(getAccess("scripture").global === "none" ? [] : [{ id: "scripture", icon: "scripture" }]), { id: "stage", icon: "stage", key: 3 }] as { id: ViewMode; icon: string; key?: number; shortcut?: string; disabled?: boolean }[]
 
-        const forceKey = e.ctrlKey || e.metaKey
-
-        if (!$outputDisplay || confirm) {
-            if (confirm) {
-                // prevent displaying just after close
-                disableClick = true
-                setTimeout(() => (disableClick = false), 800)
-            }
-
-            confirm = false
-            toggleOutputs(null, { force: forceKey })
-            return
-        }
-
-        if (forceKey) return
-
-        confirm = true
-        cancelConfirmTimeout = setTimeout(() => {
-            confirm = false
-        }, 1800)
-    }
-
-    function openOutputSettings() {
-        settingsTab.set("display_settings")
-        activePage.set("settings")
+    function getShortcut(mode: (typeof modes)[0]) {
+        if (mode.shortcut) return ` [${mode.shortcut}]`
+        return mode.key && !$special.numberKeys ? ` [${mode.key}]` : ""
     }
 
     // disabled tabs
@@ -59,8 +33,6 @@
     let settingsDisabled = false
     $: profile = $profiles[$activeProfile || ""]
     $: settingsDisabled = Object.keys(profile?.access.settings || {}).length >= settingsTabs.length
-
-    $: noPhysicalOutputWindows = (!$outputDisplay && !physicalOutputWindows.length) || disableClick
 
     $: users = getCloudUsers($cloudUsers)
     function goToUser(user: { [key: string]: any }) {
@@ -75,30 +47,40 @@
     }
 </script>
 
-<div class="top" class:drag={!isWindows}>
-    <!-- {#if !isWindows}
-    <div class="dragZone" />
-    {/if} -->
-    <span class="brand" class:mac={$os.platform === "darwin"} style="width: var(--navigation-width);">
+<div class="top" class:drag={!isWindows} class:mac={$os.platform === "darwin"}>
+    <div class="side">
         {#if !$saved && $os.platform !== "win32"}
             <div class="unsaved" />
         {/if}
-        <!-- logo -->
+
         <h1 class="logo"><span class="nt">NT</span> Show</h1>
-    </span>
-    <span class="modes">
-        <TopButton id="show" />
-        <TopButton id="edit" disabled={editDisabled} />
-        <TopButton id="stage" />
-    </span>
-    <span style="width: var(--navigation-width);justify-content: flex-end;">
+
+        <div class="modes">
+            {#each modes as mode}
+                <button class="mode" class:active={$viewMode === mode.id} disabled={mode.disabled} data-title={translateText(`nt.${mode.id}`, $dictionary) + getShortcut(mode)} on:click={() => openViewMode(mode.id)}>
+                    <span class="modeIcon" class:always={$labelsDisabled}><Icon id={mode.icon} size={1.2} white={$viewMode === mode.id} /></span>
+                    {#if !$labelsDisabled}<span class="modeLabel"><T id="nt.{mode.id}" /></span>{/if}
+                </button>
+            {/each}
+        </div>
+    </div>
+
+    <button class="search" data-title={translateText("main.quick_search [Ctrl+K]", $dictionary)} on:click={() => quickSearchActive.set(true)}>
+        <Icon id="search" size={1.1} white />
+        <span class="placeholder"><T id="nt.search" /></span>
+        <span class="key">{$os.platform === "darwin" ? "⌘K" : "Ctrl K"}</span>
+    </button>
+
+    <div class="side right">
+        <CloudStatus />
+
         {#if users.length}
-            <div class="users" style="width: calc(17px + ((22px - 5px) * {users.length}));" data-title={translateText("settings.connections")}>
-                {#each users as user, i}
+            <div class="users">
+                {#each users as user}
                     {@const isSameArea = $activeShow && user.activeShow?.id === $activeShow?.id}
                     {@const name = user.displayName || DEFAULT_DISPLAY_NAME}
 
-                    <div class="user" class:isSameArea data-title={name} style="background-color: {user.color};transform: translateX(-{5 * i}px);" role="none" on:click={() => goToUser(user)}>
+                    <div class="user" class:isSameArea data-title={name} style="background-color: {user.color};" role="none" on:click={() => goToUser(user)}>
                         {#if name === DEFAULT_DISPLAY_NAME}
                             <Icon id="profiles" size={1.2} white />
                         {:else}
@@ -108,88 +90,64 @@
                 {/each}
             </div>
         {/if}
-        <TopButton id="draw" red={$drawTool === "fill" || ($drawTool === "zoom" && $drawSettings.zoom?.size !== 100) || !!($drawTool === "paint" && $paintCache?.length)} hideLabel />
-        {#if !settingsDisabled}
-            <TopButton id="settings" hideLabel />
-        {/if}
 
-        <!-- <MaterialButton id="output_window_button" class="context #output display {$outputDisplay ? 'on' : 'off'}" title="menu.{$outputDisplay ? (confirm ? 'again_confirm' : '_title_display_stop') : '_title_display'} [Ctrl+O]" style={$outputDisplay || disableClick ? "" : "border-bottom: 2px solid var(--secondary);"} on:click={toggleOutput} disabled={(!$outputDisplay && !physicalOutputWindows.length) || disableClick} red={$outputDisplay}>
-            {#if $outputDisplay}
-                {#if confirm}
-                    <Icon id="close" size={1.6} white />
-                {:else}
-                    <Icon id="cancelDisplay" size={1.6} white />
-                {/if}
-            {:else}
-                <Icon id="outputs" size={1.6} white />
+        <div class="tools">
+            <TopButton id="draw" red={$drawTool === "fill" || ($drawTool === "zoom" && $drawSettings.zoom?.size !== 100) || !!($drawTool === "paint" && $paintCache?.length)} hideLabel />
+            {#if !settingsDisabled}
+                <TopButton id="settings" hideLabel />
             {/if}
+        </div>
 
-            {#if $outputDisplay && confirm}
-                <div class="click_again" transition:slide>
-                    <T id="menu.again_confirm" />
-                </div>
-            {/if}
-        </MaterialButton> -->
-        <Button id="output_window_button" title={translateText(`menu.${$outputDisplay ? (confirm ? "again_confirm" : "_title_display_stop") : "_title_display"} [Ctrl+O]`, $dictionary)} style={$outputDisplay || disableClick ? "" : "border-bottom: 2px solid var(--secondary);"} on:click={toggleOutput} class="context #output display {$outputDisplay ? 'on' : 'off'}" red={$outputDisplay} disabled={noPhysicalOutputWindows}>
-            {#if $outputDisplay}
-                {#if confirm}
-                    <Icon id="close" size={1.6} white />
-                {:else}
-                    <Icon id="cancelDisplay" size={1.6} white />
-                {/if}
-            {:else}
-                <Icon id="outputs" size={1.6} white />
-            {/if}
-
-            {#if $outputDisplay && confirm}
-                <div class="click_again" transition:slide>
-                    <T id="menu.again_confirm" />
-                </div>
-            {/if}
-        </Button>
-        {#if !$outputDisplay && !physicalOutputWindows.length}
-            <div data-title={translateText("No 'physical' outputs available!")} style="position: absolute;top: 0;inset-inline-end: 0;height: 100%;width: 60px;" role="none" on:click={openOutputSettings} />
-        {/if}
-    </span>
+        <LiveButton />
+    </div>
 </div>
 
 <style>
     .top {
         position: relative;
         display: flex;
-        justify-content: space-between;
         align-items: center;
+        gap: 16px;
+
         z-index: 30;
-        min-height: 44px;
-        height: 44px;
+        min-height: 56px;
+        height: 56px;
+        padding: 0 14px;
 
         background-color: var(--primary);
         border-bottom: 1px solid var(--primary-lighter);
-
-        /* disabled because it's causing unexpected behaviour in Windows 11 */
-        /* -webkit-app-region: drag; */
     }
-    .top > span {
-        display: flex;
-        height: 100%;
-        align-items: center;
-    }
-
-    /* brand */
-    .brand.mac {
+    .top.mac {
         /* room for the macOS traffic lights */
-        padding-inline-start: 78px;
+        padding-inline-start: 84px;
     }
+
+    /* disabled on Windows because it's causing unexpected behaviour in Windows 11 */
+    .top.drag {
+        -webkit-app-region: drag;
+    }
+    .top.drag :global(button),
+    .top.drag .user {
+        -webkit-app-region: no-drag;
+    }
+
+    .side {
+        display: flex;
+        align-items: center;
+        gap: 16px;
+        flex: 1 1 0;
+    }
+    .side.right {
+        justify-content: flex-end;
+        gap: 12px;
+    }
+
     .logo {
-        width: 100%;
-        padding: 0 12px;
-        font-size: 1.25em;
+        font-size: 1.15em;
         font-weight: 600;
         letter-spacing: 0.01em;
         white-space: nowrap;
-    }
-    .brand:not(.mac) .logo {
-        text-align: center;
+        overflow: visible;
     }
     .logo .nt {
         color: var(--secondary);
@@ -197,50 +155,102 @@
     }
 
     /* mode switch (segmented control) */
-    .top > span.modes {
-        height: 32px;
-        padding: 3px;
+
+    .modes {
+        display: flex;
         gap: 2px;
+        height: 34px;
+        padding: 3px;
+
+        background-color: var(--primary-darkest);
+        border-radius: 8px;
+    }
+    .mode {
+        display: flex;
+        align-items: center;
+        gap: 6px;
+        padding: 0 12px;
+
+        font-family: inherit;
+        font-size: 0.93em;
+        white-space: nowrap;
+
+        color: var(--text);
+        background-color: transparent;
+        border: none;
+        border-radius: 6px;
+        opacity: 0.7;
+        cursor: pointer;
+    }
+    .mode:hover:not(:disabled) {
+        opacity: 1;
+    }
+    .mode.active {
+        opacity: 1;
+        font-weight: 600;
+        background-color: var(--primary-lighter);
+    }
+    .mode:disabled {
+        opacity: 0.3;
+        cursor: default;
+    }
+    .modeIcon {
+        display: none;
+    }
+    .modeIcon.always {
+        display: flex;
+    }
+
+    /* quick search */
+
+    .search {
+        display: flex;
+        align-items: center;
+        gap: 8px;
+
+        flex: 0 1 320px;
+        min-width: 36px;
+        height: 32px;
+        padding: 0 10px;
+
+        font-family: inherit;
+        font-size: 0.93em;
+
+        color: var(--text);
         background-color: var(--primary-darkest);
         border: 1px solid var(--primary-lighter);
         border-radius: 8px;
+        overflow: hidden;
+        cursor: pointer;
     }
-    .modes :global(button) {
-        height: 100%;
-        border-radius: 6px !important;
+    .search:hover {
+        border-color: rgb(255 255 255 / 0.2);
+    }
+    .search .placeholder {
+        flex: 1;
+        text-align: start;
+        white-space: nowrap;
+        overflow: hidden;
+        text-overflow: ellipsis;
+        opacity: 0.55;
+    }
+    .search .key {
+        opacity: 0.45;
+        white-space: nowrap;
+    }
+
+    .tools {
+        display: flex;
+        height: 32px;
+    }
+    .tools :global(button) {
+        height: 32px;
+        padding: 0 8px !important;
+        border-radius: 8px !important;
         border-bottom: none !important;
-        padding: 0 1em !important;
     }
-    .modes :global(button.isActive) {
+    .tools :global(button.isActive) {
         background-color: var(--primary-lighter) !important;
-        border-bottom: none !important;
-    }
-
-    .top.drag {
-        -webkit-app-region: drag;
-    }
-
-    .top.drag :global(button) {
-        -webkit-app-region: no-drag;
-    }
-
-    /* .dragZone {
-        position: absolute;
-
-        display: flex;
-        justify-content: space-between;
-        background-color: var(--primary-darker);
-        width: 100%;
-        height: 3px;
-
-        z-index: 2;
-        -webkit-app-region: drag;
-    } */
-
-    div :global(button.display) {
-        display: flex;
-        justify-content: center;
-        min-width: 60px;
     }
 
     .unsaved {
@@ -248,77 +258,66 @@
         top: 0;
         left: 0;
         height: 100%;
-        width: 5px;
+        width: 3px;
         background-color: var(--red);
     }
 
-    /* .logo {
-        display: flex;
-        align-items: center;
-        justify-content: center;
-        padding: 0px 10px;
-        width: 100%;
-        gap: 10px;
-    } */
-
-    @media screen and (max-width: 580px) {
-        .top span:first-child {
-            display: none;
-        }
-    }
-
-    .click_again {
-        position: absolute;
-        bottom: 0;
-        inset-inline-end: 0;
-        transform: translateY(100%);
-
-        font-size: 1.1em;
-        padding: 4px 10px;
-        font-weight: normal;
-        background-color: var(--primary-darker);
-        color: var(--text);
-
-        border: 2px solid var(--secondary);
-        border-top: none;
-        border-inline-end: none;
-    }
-
-    /* USERS */
+    /* people online */
 
     .users {
         display: flex;
-        align-items: center;
-        height: 30px;
-        margin-inline-end: 8px;
-        padding: 0 5px;
-
-        background-color: var(--primary-darker);
-        border: 1px solid var(--primary-lighter);
-        border-radius: 15px;
     }
-
     .user {
-        width: 22px;
-        min-width: 22px;
-        height: 22px;
-
-        background-color: var(--secondary);
-        color: var(--textInvert);
-        border: 1px solid var(--primary-lighter);
-        border-radius: 50%;
-
-        font-size: 0.8em;
-        font-weight: bold;
+        width: 26px;
+        min-width: 26px;
+        height: 26px;
 
         display: flex;
         align-items: center;
         justify-content: center;
+
+        font-size: 0.8em;
+        font-weight: 600;
+
+        background-color: var(--secondary);
+        color: white;
+        border: 2px solid var(--primary);
+        border-radius: 50%;
+        cursor: pointer;
+    }
+    .user:not(:first-child) {
+        margin-inline-start: -8px;
     }
     .user:hover {
         filter: brightness(0.9);
     }
     .user.isSameArea {
         box-shadow: 0 0 0 2px var(--secondary);
+    }
+
+    @media screen and (max-width: 1240px) {
+        .logo {
+            display: none;
+        }
+        .mode {
+            padding: 0 9px;
+        }
+    }
+    @media screen and (max-width: 1080px) {
+        .modeIcon {
+            display: flex;
+        }
+        .modeLabel {
+            display: none;
+        }
+    }
+    @media screen and (max-width: 860px) {
+        .search {
+            flex: 0 0 36px;
+        }
+        .search .placeholder,
+        .search .key {
+            display: none;
+        }
     }
 </style>
