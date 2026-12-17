@@ -33,6 +33,16 @@ describe("ProPresenter 7 import", () => {
         expect(layouts[0].slides.map((s: any) => slides[s.id].group)).toEqual(["Verse 1", "Chorus", "Verse 1"])
     })
 
+    it("does not turn base64 padding into characters at the end of the text", () => {
+        // three lengths in a row cover "", "=" and "=="
+        for (const text of ["Holy", "Holy!", "Holy!!"]) {
+            const rtfData = btoa(`{\\rtf1\\ansi ${text}}`)
+            const slideCue = { uuid: uuid("a"), actions: [{ slide: { presentation: { baseSlide: { elements: [{ element: { text: { rtfData } } }] } } } }] }
+            const { slides } = convertProToSlides({ cues: [slideCue], cueGroups: [group("g1", "Verse 1", ["a"])], arrangements: [] })
+            expect(JSON.stringify(slides)).toContain(`"value":"${text}"`)
+        }
+    })
+
     it("decodes ProPresenter media URLs to file paths", () => {
         expect(proURLToPath({ absoluteString: "file:///Users/a/Movies/%D0%A4%D0%BE%D0%BD%20%231.mp4" })).toBe("/Users/a/Movies/Фон #1.mp4")
         expect(proURLToPath({ absoluteString: "file:///C:/Media/bg%20one.png" })).toBe("C:\\Media\\bg one.png")
