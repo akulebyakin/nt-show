@@ -1968,6 +1968,7 @@
         "item_text": "Text",
         "item_web": "Web",
         "item_object": "Object",
-        "more": "More"
+        "more": "More",
+        "fonts_missing": "These fonts are not installed on this computer:"
     }
 }

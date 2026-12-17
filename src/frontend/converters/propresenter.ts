@@ -11,6 +11,7 @@ import { activePopup, alertMessage, groups, shows } from "./../stores"
 import { history } from "../components/helpers/history"
 import { newToast } from "../utils/common"
 import { createCategory, setTempShows } from "./importHelpers"
+import { buildTextStyle, getLocalFontLookup, type LocalFontLookup, type TextStyleResult } from "./propresenterStyle"
 import { xml2json } from "./xml"
 import { rtfToText } from "../../electron/data/propresenter/rtfText"
 
@@ -29,11 +30,18 @@ export function convertProPresenter(data: ImportFile[]) {
     const files = expandJsonBundles(data.filter((a) => a.extension !== "proplaylist"))
     const tempShows: any[] = []
 
-    setTimeout(() => {
+    // installed fonts are used to turn PostScript names from the files into CSS font families
+    getLocalFontLookup().then((lookup) => {
+        fontLookup = lookup
+        missingFonts = new Set()
+
         files?.forEach((file) => {
             const show = importFile(file, categoryId, tempShows)
             if (show) tempShows.push(show)
         })
+
+        const missingFontsText = missingFonts.size ? `${translateText("nt.fonts_missing")} ${[...missingFonts].join(", ")}` : ""
+        if (missingFontsText) newToast(missingFontsText)
 
         if (!playlists.length) {
             setTempShows(tempShows.map(({ id, show }) => ({ id, show })))
@@ -55,7 +63,24 @@ export function convertProPresenter(data: ImportFile[]) {
             activePopup.set(null)
             newToast("main.finished")
         }
-    }, 50)
+    })
+}
+
+let fontLookup: LocalFontLookup | null = null
+let missingFonts = new Set<string>()
+
+function getTextStyle(options: Parameters<typeof buildTextStyle>[0]): TextStyleResult {
+    const result = buildTextStyle({ ...options, lookup: fontLookup })
+    if (result.fontName && result.fontFound === false) missingFonts.add(result.fontName)
+    return result
+}
+
+function styledLines(lines: Line[], { textStyle, lineAlign }: TextStyleResult): Line[] {
+    return lines.map((line) => ({
+        ...line,
+        align: lineAlign,
+        text: line.text.map((text) => ({ ...text, style: textStyle }))
+    }))
 }
 
 const escapeHTML = (text: string) => text.replace(/[&<>"]/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" })[c]!)
@@ -466,8 +491,11 @@ function getSlideItems(slide: any): Item[] {
     textElements.forEach((textElement: any) => {
         if (!textElement) return
 
+        const style = getTextStyle({ rtf: getRTFSource(textElement), pro6Element: textElement })
         collectItemTexts(textElement).forEach((text) => {
-            items.push({ style: DEFAULT_ITEM_STYLE, lines: splitTextToLines(text) })
+            const item: Item = { style: DEFAULT_ITEM_STYLE, lines: styledLines(splitTextToLines(text), style) }
+            if (style.itemAlign) item.align = style.itemAlign
+            items.push(item)
         })
     })
 
@@ -478,6 +506,16 @@ function getDisplayElements(slide: any) {
     if (slide.displayElements) return slide.displayElements
     if (Array.isArray(slide.array)) return slide.array.find((a: any) => a["@rvXMLIvarName"] === "displayElements")
     return null
+}
+
+// The raw RTF of a Pro4-6 text element (used for its formatting).
+function getRTFSource(textElement: any): string {
+    let strings = textElement.NSString
+    if (strings && !Array.isArray(strings)) strings = [strings]
+    const rtf = strings?.find((a: any) => a?.["@rvXMLIvarName"] === "RTFData")
+    const encoded = rtf?.["#text"] || textElement["@RTFData"]
+    if (typeof encoded !== "string") return ""
+    return decodeBase64(encoded)
 }
 
 function collectItemTexts(textElement: any): string[] {
@@ -995,10 +1033,13 @@ function buildTimeline(cues: any[], layouts: any[], slides: Record<string, Slide
 }
 
 function convertItem(item: any): Item {
-    return {
-        style: getItemStyle(item),
-        lines: (item.text as string).split("\n").map((lineText) => ({ align: "", text: [{ value: lineText, style: "" }] }))
-    }
+    const style = getTextStyle({ rtf: item.rtf, pro7Text: item.textData })
+    const lines: Line[] = (item.text as string).split("\n").map((lineText) => ({ align: "", text: [{ value: lineText, style: "" }] }))
+
+    const newItem: Item = { style: getItemStyle(item), lines: styledLines(lines, style) }
+    if (style.itemAlign) newItem.align = style.itemAlign
+    if (style.textFit) newItem.textFit = style.textFit
+    return newItem
 }
 
 // an element can be text, an image (media fill), or an image with text on top
@@ -1013,10 +1054,12 @@ function getItemStyle(item: any): string {
     const bounds = item.bounds
     if (!bounds) return DEFAULT_ITEM_STYLE
 
-    const { origin: pos, size } = bounds
-    if (Object.keys(pos).length !== 2 || Object.keys(size).length !== 2) return DEFAULT_ITEM_STYLE
+    // Pro7 leaves out values that are 0 (e.g. a box at the left edge has no "x")
+    const pos = bounds.origin || {}
+    const size = bounds.size || {}
+    if (!size.width || !size.height) return DEFAULT_ITEM_STYLE
 
-    return `left:${pos.x}px;top:${pos.y}px;width:${size.width}px;height:${size.height}px;`
+    return `left:${pos.x || 0}px;top:${pos.y || 0}px;width:${size.width}px;height:${size.height}px;`
 }
 
 function getArrangements(arrangements: any): any[] {
@@ -1143,17 +1186,16 @@ function getItem(item: any) {
     const fill = item.element.fill
     const fillMedia = fill?.media?.url && fill.enable !== false ? proURLToPath(fill.media.url) : ""
 
+    // a real RTF reader (keeps "?" after \\uN with \\uc0, empty lines and spaces, skips the header tables)
+    const rtf = item.element.text?.rtfData ? decodeBase64Chars(item.element.text.rtfData) : ""
+
     return {
         bounds: item.element.bounds,
-        text: decodeRTF(item.element.text?.rtfData),
+        text: rtf ? rtfToText(rtf) : "",
+        rtf,
+        textData: item.element.text,
         media: fillMedia
     }
-}
-
-// Pro7 text: a real RTF reader (keeps "?" after \\uN with \\uc0, empty lines and spaces, skips the header tables)
-function decodeRTF(text: string): string {
-    if (!text) return ""
-    return rtfToText(decodeBase64Chars(text))
 }
 
 // ProPresenter colors are 0-1 floats (a missing channel is 0)
