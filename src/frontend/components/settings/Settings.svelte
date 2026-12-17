@@ -5,6 +5,8 @@
     import Icon from "../helpers/Icon.svelte"
     import MaterialButton from "../inputs/MaterialButton.svelte"
     import Tip from "../main/Tip.svelte"
+    import CloudHeader from "./cloud/CloudHeader.svelte"
+    import NtCloud from "./cloud/NtCloud.svelte"
     import AudioGeneral from "./tabs/AudioGeneral.svelte"
     import AudioRouting from "./tabs/AudioRouting.svelte"
     import Connection from "./tabs/Connection.svelte"
@@ -46,9 +48,13 @@
     let showGlobalAudioOptions = false
 </script>
 
-<main>
+<main class:wide={tabId === "nt_cloud"}>
     <div class="title" style={scrolled ? "box-shadow: 2px 2px 4px 5px rgb(0 0 0 / 0.1);" : ""}>
         <h2>{translateText(`settings.${tabId}`, $dictionary)}</h2>
+
+        {#if tabId === "nt_cloud"}
+            <CloudHeader />
+        {/if}
 
         <div style="display: flex;align-items: center;gap: 8px;">
             {#if hints[tabId]}
@@ -92,6 +98,8 @@
             {/if}
         {:else if tabId === "connection"}
             <Connection />
+        {:else if tabId === "nt_cloud"}
+            <NtCloud />
         {:else if tabId === "files"}
             <Files />
         {:else if tabId === "profiles"}
@@ -181,5 +189,18 @@
         main {
             --padding: 20px;
         }
+    }
+
+    /* the NT Cloud page has columns and needs the whole width */
+    main.wide {
+        --padding: 32px;
+    }
+    .wide .title {
+        justify-content: flex-start;
+        gap: 14px;
+    }
+    .wide h2 {
+        margin-right: 0;
+        white-space: nowrap;
     }
 </style>

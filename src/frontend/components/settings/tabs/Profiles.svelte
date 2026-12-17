@@ -155,7 +155,7 @@
     $: groupsAccess = currentProfile.access.groups || {}
 
     // "display_settings" (can change position still), "connection" (can use still)
-    $: settingsList = settingsTabs.map((id) => ({ id, name: `settings.${id}`, icon: id }))
+    $: settingsList = settingsTabs.map((id) => ({ id, name: `settings.${id}`, icon: id === "nt_cloud" ? "cloud" : id }))
     $: settingsAccess = currentProfile.access.settings || {}
 
     ///
