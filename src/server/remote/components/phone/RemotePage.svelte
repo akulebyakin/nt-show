@@ -1,5 +1,5 @@
 <script lang="ts">
-    import { onMount } from "svelte"
+    import { onDestroy, onMount } from "svelte"
     import Center from "../../../common/components/Center.svelte"
     import Dropdown from "../../../common/components/Dropdown.svelte"
     import Icon from "../../../common/components/Icon.svelte"
@@ -61,10 +61,27 @@
     }
 
     function navigate(action: "previous_slide" | "next_slide") {
-        send("API:" + action)
+        // no slide is live: start the song that is open here, the app may have another one selected
+        if (action === "next_slide" && isShow && slideCount && $isCleared.slide) {
+            playSlide(0)
+            return
+        }
 
-        // next/previous might change the active show in the app (e.g. at first/last slide), sync with that (app watches for changes)
-        if (isShow) send("ACTIVE_SHOW", $activeShow?.id || "")
+        // after the last slide the app may go on to the next song: open that one here too
+        followFrom = isShow && isActiveLive ? $activeShow?.id || "" : ""
+        clearTimeout(followTimeout)
+        followTimeout = setTimeout(() => (followFrom = ""), 2000)
+
+        send("API:" + action)
+    }
+
+    let followFrom = ""
+    let followTimeout: ReturnType<typeof setTimeout> | undefined
+    onDestroy(() => clearTimeout(followTimeout))
+
+    $: if (followFrom && otherLive?.id && otherLive.id !== followFrom) {
+        followFrom = ""
+        openLive()
     }
 
     function openLive() {
@@ -99,7 +116,7 @@
             <span class="pill" class:live>{translate(live ? "nt.remote_live" : "nt.remote_off", $dictionary)}</span>
         </PhoneHeader>
 
-        <div class="output"><LivePreview {live} /></div>
+        <div class="output"><LivePreview {live} on:navigate={(e) => navigate(e.detail)} /></div>
 
         {#if otherLive}
             <button class="other" disabled={!otherLive.id} on:click={openLive}>

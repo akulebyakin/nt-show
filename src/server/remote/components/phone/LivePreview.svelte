@@ -1,4 +1,5 @@
 <script lang="ts">
+    import { createEventDispatcher } from "svelte"
     import type { Resolution } from "../../../../types/Settings"
     import { translate } from "../../util/helpers"
     import { GetLayout } from "../../util/output"
@@ -8,6 +9,8 @@
     import Zoomed from "../show/Zoomed.svelte"
 
     export let live: boolean
+
+    const dispatch = createEventDispatcher<{ navigate: "previous_slide" | "next_slide" }>()
 
     let resolution: Resolution
     $: resolution = $styleRes?.width && $styleRes?.height ? $styleRes : { width: 1920, height: 1080 }
@@ -26,7 +29,7 @@
 
     function click(e: MouseEvent) {
         const box = (e.currentTarget as HTMLElement).getBoundingClientRect()
-        send(e.clientX - box.left < box.width / 3 ? "API:previous_slide" : "API:next_slide")
+        dispatch("navigate", e.clientX - box.left < box.width / 3 ? "previous_slide" : "next_slide")
     }
 </script>
 

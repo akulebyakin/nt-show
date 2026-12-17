@@ -92,6 +92,10 @@ export const receiver = {
         // activeShow = data.id
 
         _set("activeShow", data)
+
+        // the app may answer with another song than the one that was asked for
+        const active = _get("active")
+        if (data?.id && active?.id && (active.type || "show") === "show" && active.id !== data.id) _set("active", { id: data.id, type: "show" })
     },
     OUT: (data: any) => {
         if (!_get("isConnected")) return
