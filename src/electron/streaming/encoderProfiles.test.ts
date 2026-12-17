@@ -122,11 +122,14 @@ describe("buildEncoderCommand", () => {
         expect(muted.some((a) => a.startsWith("anullsrc"))).toBe(true)
     })
 
-    it("sets the input queue size only when the FFmpeg build supports it", () => {
-        expect(buildEncoderCommand({ ...baseOptions, enableAudio: true })).not.toContain("-thread_queue_size")
+    it("only uses the options that the FFmpeg build has", () => {
+        const without = buildEncoderCommand({ ...baseOptions, enableAudio: true })
+        expect(without).not.toContain("-thread_queue_size")
+        expect(without).not.toContain("-shortest_buf_duration")
 
-        const args = buildEncoderCommand({ ...baseOptions, enableAudio: true, inputQueue: true })
+        const args = buildEncoderCommand({ ...baseOptions, enableAudio: true, supports: { inputQueue: true, shortestBuffer: true } })
         expect(args.filter((a) => a === "-thread_queue_size")).toHaveLength(2)
+        expect(arg(args, "-shortest_buf_duration")).toBe("1")
     })
 
     describe("vaapi", () => {

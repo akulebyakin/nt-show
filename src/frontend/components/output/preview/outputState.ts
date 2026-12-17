@@ -1,7 +1,40 @@
 import { get } from "svelte/store"
-import type { Output } from "../../../../types/Output"
-import { ndiData, outputs, outputState } from "../../../stores"
+import type { Output, Outputs } from "../../../../types/Output"
+import { activePage, currentOutputSettings, ndiData, outputs, outputState, settingsTab } from "../../../stores"
 import { newToast } from "../../../utils/common"
+import { keysToID } from "../../helpers/array"
+import { startRtmpStreaming, startStreaming, stopRtmpStreaming, stopStreaming } from "../../helpers/output"
+import { hasStreamableDestination } from "../../helpers/rtmpDestinations"
+
+type OutputWithId = Output & { id: string }
+
+/** the output that is set up for streaming */
+export function getStreamOutput(outputs: Outputs) {
+    return (keysToID(outputs) as OutputWithId[]).find((a) => a.enabled && (a.rtmp || a.webrtc))
+}
+export function getStreamData(output: Output | undefined) {
+    return output?.rtmp ? output.rtmpData : output?.webrtcData
+}
+export function canStream(output: Output | undefined) {
+    if (!output) return false
+    return output.rtmp ? hasStreamableDestination(output.rtmpData) : !!output.webrtcData?.url
+}
+
+/** starts or stops the stream, or opens the settings if it has no destination yet */
+export function toggleStream(output: OutputWithId | undefined) {
+    if (!output || !canStream(output)) return openOutputSettings(output?.id)
+
+    // both stop functions ask for a confirmation
+    const isStreaming = !!getStreamData(output)?.streaming
+    if (output.rtmp) isStreaming ? stopRtmpStreaming(output.id, true) : startRtmpStreaming(output.id)
+    else isStreaming ? stopStreaming(output.id, true) : startStreaming(output.id)
+}
+
+export function openOutputSettings(outputId = "") {
+    if (outputId) currentOutputSettings.set(outputId)
+    settingsTab.set("display_settings")
+    activePage.set("settings")
+}
 
 /** the audience can see this output: its window is open or someone receives its signal */
 export function isOutputShown(output: Output & { id: string }) {

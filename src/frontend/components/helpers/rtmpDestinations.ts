@@ -9,6 +9,20 @@ export function hasStreamableDestination(rtmpData: RtmpData | undefined): boolea
     return !!rtmpData?.destinations?.some((d) => d.enabled && d.url)
 }
 
+const PLATFORMS = { youtube: "YouTube", vkuser: "VK", vkvideo: "VK", vk: "VK", twitch: "Twitch", facebook: "Facebook", restream: "Restream", rutube: "Rutube", telegram: "Telegram" }
+
+/** "YouTube" from its stream address, the domain when the platform is not known */
+export function getPlatformName(url: string | undefined): string {
+    if (!url) return ""
+    try {
+        const host = new URL(url.replace(/^rtmp(s)?:\/\//i, "http$1://")).hostname.toLowerCase()
+        const name = host.match(/([^.]+)\.[^.]+$/)?.[1] || ""
+        return PLATFORMS[name] || host
+    } catch {
+        return ""
+    }
+}
+
 /**
  * Which enabled destinations are not currently live, for the at-a-glance badge on the output
  * preview. Only the *current* state counts: a destination that reconnected earlier but is live

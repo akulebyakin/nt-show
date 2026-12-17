@@ -8,6 +8,7 @@
     import { toggleOutputs } from "../helpers/output"
     import T from "../helpers/T.svelte"
     import Button from "../inputs/Button.svelte"
+    import { formatDuration } from "../outputs/duration"
 
     $: physicalOutputWindows = Object.values($outputs).filter((a) => a.enabled && !a.invisible)
 
@@ -54,11 +55,6 @@
         if (cancelConfirmTimeout) clearTimeout(cancelConfirmTimeout)
     })
     $: if ($liveSince) now = Date.now()
-
-    function formatTime(ms: number) {
-        const seconds = Math.max(0, Math.floor(ms / 1000))
-        return [Math.floor(seconds / 3600), Math.floor(seconds / 60) % 60, seconds % 60].map((a) => a.toString().padStart(2, "0")).join(":")
-    }
 </script>
 
 <div class="live">
@@ -66,7 +62,7 @@
         <span class="dot" class:on={$outputDisplay} />
         <span class="label">LIVE</span>
         {#if $outputDisplay && $liveSince}
-            <span class="time">{formatTime(now - $liveSince)}</span>
+            <span class="time">{formatDuration(now - $liveSince)}</span>
         {/if}
     </Button>
 

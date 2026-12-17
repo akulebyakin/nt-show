@@ -1,6 +1,6 @@
 import { execFile, spawn, type ChildProcess } from "child_process"
 import type { RtmpDestination, RtmpDestinationState, RtmpStatus, StreamStats } from "../../types/Output"
-import { buildEncoderCommand, buildFileRelayCommand, buildInputQueueTestCommand, buildRelayCommand, getProfile, SAMPLE_RATE, type EncoderId } from "./encoderProfiles"
+import { buildEncoderCommand, buildFileRelayCommand, buildOptionTestCommand, buildRelayCommand, getProfile, SAMPLE_RATE, type EncoderId, type FFmpegSupport } from "./encoderProfiles"
 
 // RTMP engine for the capture worker thread: no Electron imports, ffmpeg and encoder are resolved by the host
 export type RtmpResolved = { ffmpegPath: string; encoderId: EncoderId }
@@ -10,15 +10,16 @@ export function setRtmpResolvers(r: Resolvers) {
     resolvers = r
 }
 
-// FFmpeg 9 refuses to start with an input option that older versions need for smooth streaming
-const inputQueueSupport = new Map<string, Promise<boolean>>()
-function supportsInputQueue(ffmpegPath: string): Promise<boolean> {
-    let supported = inputQueueSupport.get(ffmpegPath)
-    if (!supported) {
-        supported = new Promise((resolve) => execFile(ffmpegPath, buildInputQueueTestCommand(), { timeout: 5000, windowsHide: true }, (err) => resolve(!err)))
-        inputQueueSupport.set(ffmpegPath, supported)
+// FFmpeg refuses to start with an option it does not have, and they differ between versions
+const ffmpegSupport = new Map<string, Promise<FFmpegSupport>>()
+function getFFmpegSupport(ffmpegPath: string): Promise<FFmpegSupport> {
+    let support = ffmpegSupport.get(ffmpegPath)
+    if (!support) {
+        const test = (option: keyof FFmpegSupport) => new Promise<boolean>((resolve) => execFile(ffmpegPath, buildOptionTestCommand(option), { timeout: 5000, windowsHide: true }, (err) => resolve(!err)))
+        support = Promise.all([test("inputQueue"), test("shortestBuffer")]).then(([inputQueue, shortestBuffer]) => ({ inputQueue, shortestBuffer }))
+        ffmpegSupport.set(ffmpegPath, support)
     }
-    return supported
+    return support
 }
 
 // status and notices are pushed through registered listeners rather than importing the IPC layer
@@ -92,7 +93,7 @@ interface StreamInstance {
     config: StreamConfig
     encoderId: EncoderId
     ffmpegPath: string
-    inputQueue: boolean
+    supports: FFmpegSupport
     encoder: ChildProcess | null
     flv: FlvFramer
     /** actual size of the raw frames, learned from the first captured frame */
@@ -157,7 +158,8 @@ export class RtmpStreamer {
     // ----- lifecycle -----
 
     /** Apply the latest settings: restart only when the encode itself changed, otherwise just sync relays. */
-    static update(outputId: string, config: StreamConfig, destinations: RtmpDestination[], resolved?: RtmpResolved) {
+    /** resolves once the stream can take frames */
+    static async update(outputId: string, config: StreamConfig, destinations: RtmpDestination[], resolved?: RtmpResolved): Promise<void> {
         // encoder detection can take seconds on a cold cache; hold the latest settings until start() finishes
         if (this.starting.has(outputId)) {
             this.pending.set(outputId, { config, destinations, resolved })
@@ -165,22 +167,18 @@ export class RtmpStreamer {
         }
 
         const streamer = this.streamers.get(outputId)
-        if (!streamer) {
-            void this.start(outputId, config, destinations, resolved)
-            return
-        }
+        if (!streamer) return this.start(outputId, config, destinations, resolved)
 
         if (configRequiresRestart(streamer.config, config)) {
             console.log(`[RtmpStreamer] Encode settings changed for ${outputId}, restarting`)
             this.stop(outputId)
-            void this.start(outputId, config, destinations, resolved)
-            return
+            return this.start(outputId, config, destinations, resolved)
         }
 
         this.syncDestinations(outputId, destinations)
     }
 
-    static async start(outputId: string, config: StreamConfig, destinations: RtmpDestination[], resolved?: RtmpResolved) {
+    static async start(outputId: string, config: StreamConfig, destinations: RtmpDestination[], resolved?: RtmpResolved): Promise<void> {
         if (this.isRunning(outputId) || this.starting.has(outputId)) return
         this.starting.add(outputId)
 
@@ -199,7 +197,7 @@ export class RtmpStreamer {
                 }
                 encoderId = encoderId || (await resolvers.resolveEncoder(config.encoder))
             }
-            const inputQueue = await supportsInputQueue(ffmpegPath)
+            const supports = await getFFmpegSupport(ffmpegPath)
             if (this.cancelled.has(outputId)) return
 
             console.log(`[RtmpStreamer] Starting ${outputId} with ${getProfile(encoderId).label} at ${config.width}x${config.height} ${config.fps}fps ${config.bitrate}k`)
@@ -209,7 +207,7 @@ export class RtmpStreamer {
                 config,
                 encoderId,
                 ffmpegPath,
-                inputQueue,
+                supports,
                 encoder: null,
                 flv: new FlvFramer(),
                 inputSize: null,
@@ -232,7 +230,7 @@ export class RtmpStreamer {
             const pending = this.pending.get(outputId)
             if (pending) {
                 this.pending.delete(outputId)
-                this.update(outputId, pending.config, pending.destinations, pending.resolved)
+                await this.update(outputId, pending.config, pending.destinations, pending.resolved)
             }
         }
     }
@@ -301,7 +299,7 @@ export class RtmpStreamer {
             enableAudio: config.enableAudio,
             sampleRate: streamer.sampleRate || SAMPLE_RATE,
             inputPixelFormat: streamer.inputPixFmt || "bgra",
-            inputQueue: streamer.inputQueue
+            supports: streamer.supports
         })
 
         const scaling = inputSize.width !== config.width || inputSize.height !== config.height
@@ -388,7 +386,7 @@ export class RtmpStreamer {
                     if (!stdin || stdin.destroyed || !streamer.lastFrame || isWriting) return
 
                     // Hold video until audio arrives
-                    if (config.enableAudio && !streamer.hasReceivedFirstAudio && (Date.now() - streamer.encoderStartedAt < 1000)) return
+                    if (config.enableAudio && !streamer.hasReceivedFirstAudio && Date.now() - streamer.encoderStartedAt < 1000) return
 
                     // Never write if stdin has ANY unsent data (>0 bytes queued).
                     // This guarantees VideoPipe Queued NEVER hits 8100 KB at startup!
@@ -844,8 +842,8 @@ class FlvFramer {
             if (type === 18) this.init.meta = tag
             else if (type === 9 && size >= 2) {
                 if ((tag[11] & 0x0f) === 7 && tag[12] === 0) this.init.video = tag
-                else if ((tag[11] >> 4) === 1) isKeyframe = true
-            } else if (type === 8 && size >= 2 && (tag[11] >> 4) === 10 && tag[12] === 0) {
+                else if (tag[11] >> 4 === 1) isKeyframe = true
+            } else if (type === 8 && size >= 2 && tag[11] >> 4 === 10 && tag[12] === 0) {
                 this.init.audio = tag
             }
 

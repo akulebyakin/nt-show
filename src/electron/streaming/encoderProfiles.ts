@@ -133,15 +133,25 @@ export interface EncoderCommandOptions {
     sampleRate?: number
     /** pixel format of the raw frames on stdin (default bgra) */
     inputPixelFormat?: "bgra" | "yuv420p"
-    /** set the input packet queue size, only for FFmpeg builds that still have the option (removed in newer versions) */
-    inputQueue?: boolean
+    /** the options this FFmpeg has, they differ between versions */
+    supports?: FFmpegSupport
+}
+
+export interface FFmpegSupport {
+    /** input packet queue size (removed in FFmpeg 9) */
+    inputQueue: boolean
+    /** length of the buffer that "-shortest" holds, nothing is sent in the first 10 seconds without it (added in FFmpeg 6) */
+    shortestBuffer: boolean
 }
 
 const INPUT_QUEUE_ARGS = ["-thread_queue_size", "512"]
+const SHORTEST_BUFFER_ARGS = ["-shortest_buf_duration", "1"]
 
-/** Short throwaway run that only succeeds when the input queue option exists. */
-export function buildInputQueueTestCommand(): string[] {
-    return ["-hide_banner", "-loglevel", "error", ...INPUT_QUEUE_ARGS, "-f", "lavfi", "-i", "anullsrc", "-t", "0.01", "-f", "null", "-"]
+/** Short throwaway run that only succeeds when the option exists. */
+export function buildOptionTestCommand(option: keyof FFmpegSupport): string[] {
+    const input = option === "inputQueue" ? INPUT_QUEUE_ARGS : []
+    const output = option === "shortestBuffer" ? SHORTEST_BUFFER_ARGS : []
+    return ["-hide_banner", "-loglevel", "error", ...input, "-f", "lavfi", "-i", "anullsrc", "-t", "0.01", ...output, "-f", "null", "-"]
 }
 
 /** Full arg list for the encoder process: raw video + PCM in, flv out on stdout. */
@@ -156,7 +166,7 @@ export function buildEncoderCommand(opts: EncoderCommandOptions): string[] {
 
     if (profile.preInput) args.push(...profile.preInput)
 
-    const inputQueue = opts.inputQueue ? INPUT_QUEUE_ARGS : []
+    const inputQueue = opts.supports?.inputQueue ? INPUT_QUEUE_ARGS : []
 
     // VIDEO INPUT PIPE
     args.push(...inputQueue, "-use_wallclock_as_timestamps", "1", "-fflags", "+nobuffer", "-f", "rawvideo", "-pixel_format", opts.inputPixelFormat || "bgra", "-video_size", `${opts.inputWidth}x${opts.inputHeight}`, "-framerate", `${opts.fps}`, "-i", "pipe:0")
@@ -182,6 +192,7 @@ export function buildEncoderCommand(opts: EncoderCommandOptions): string[] {
     args.push("-c:a", "aac", "-ar", "48000", "-ac", `${AUDIO_CHANNELS}`, "-b:a", AUDIO_BITRATE)
     // end with the video, or aresample pads the audio with silence after the inputs close
     args.push("-shortest")
+    if (opts.supports?.shortestBuffer) args.push(...SHORTEST_BUFFER_ARGS)
 
     // SWITCH FROM MPEGTS TO FLV FOR RTMP
     // FLV is the native format for RTMP relays and YouTube ingest.

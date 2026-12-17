@@ -1,44 +1,28 @@
 <!-- NT Show: state of the stream and the NDI output, click to control or set up -->
 
 <script lang="ts">
-    import { activePage, currentOutputSettings, ndiData, outputs, rtmpStatus, settingsTab } from "../../../stores"
+    import { ndiData, outputs, rtmpStatus } from "../../../stores"
     import { translateText } from "../../../utils/language"
     import { keysToID } from "../../helpers/array"
-    import { startRtmpStreaming, startStreaming, stopRtmpStreaming, stopStreaming } from "../../helpers/output"
-    import { getUnhealthyDestinations, hasStreamableDestination } from "../../helpers/rtmpDestinations"
+    import { getUnhealthyDestinations } from "../../helpers/rtmpDestinations"
+    import { canStream, getStreamData, getStreamOutput, openOutputSettings, toggleStream } from "./outputState"
 
-    $: enabledOutputs = keysToID($outputs).filter((a) => a.enabled)
-
-    $: streamOutput = enabledOutputs.find((a) => a.rtmp || a.webrtc)
-    $: canStream = !!streamOutput && (streamOutput.rtmp ? hasStreamableDestination(streamOutput.rtmpData) : !!streamOutput.webrtcData?.url)
-    $: isStreaming = !!(streamOutput?.rtmp ? streamOutput.rtmpData?.streaming : streamOutput?.webrtcData?.streaming)
+    $: streamOutput = getStreamOutput($outputs)
+    $: isReady = canStream(streamOutput)
+    $: isStreaming = !!getStreamData(streamOutput)?.streaming
     $: isUnhealthy = isStreaming && !!streamOutput?.rtmp && getUnhealthyDestinations(streamOutput.rtmpData, $rtmpStatus[streamOutput.id]).length > 0
 
-    $: ndiOutput = enabledOutputs.find((a) => a.ndi)
+    $: ndiOutput = keysToID($outputs).find((a) => a.enabled && a.ndi)
     $: ndiConnections = ndiOutput ? $ndiData[ndiOutput.id]?.connections || 0 : 0
-
-    function clickStream() {
-        if (!streamOutput || !canStream) return openSettings(streamOutput?.id)
-
-        // both stop functions ask for a confirmation
-        if (streamOutput.rtmp) isStreaming ? stopRtmpStreaming(streamOutput.id, true) : startRtmpStreaming(streamOutput.id)
-        else isStreaming ? stopStreaming(streamOutput.id, true) : startStreaming(streamOutput.id)
-    }
-
-    function openSettings(outputId = "") {
-        if (outputId) currentOutputSettings.set(outputId)
-        settingsTab.set("display_settings")
-        activePage.set("settings")
-    }
 </script>
 
 <div class="status">
-    <button data-title={translateText(canStream ? (isStreaming ? "output.stop_streaming" : "output.start_streaming") : "nt.set_up")} on:click={clickStream}>
+    <button data-title={translateText(isReady ? (isStreaming ? "output.stop_streaming" : "output.start_streaming") : "nt.set_up")} on:click={() => toggleStream(streamOutput)}>
         <span class="dot" class:live={isStreaming && !isUnhealthy} class:warn={isUnhealthy}></span>
         <span class="label">{translateText("nt.stream")}</span>
-        <span class="state">{translateText(isStreaming ? "nt.on" : canStream ? "nt.ready" : "nt.off")}</span>
+        <span class="state">{translateText(isStreaming ? "nt.on" : isReady ? "nt.ready" : "nt.off")}</span>
     </button>
-    <button data-title={translateText("nt.set_up")} on:click={() => openSettings(ndiOutput?.id)}>
+    <button data-title={translateText("nt.set_up")} on:click={() => openOutputSettings(ndiOutput?.id)}>
         <span class="dot" class:ok={ndiConnections > 0}></span>
         <span class="label">NDI</span>
         <span class="state">{ndiConnections || translateText(ndiOutput ? "nt.ready" : "nt.off")}</span>
