@@ -241,7 +241,10 @@
 
     // HIDE PREVIEW
 
-    let enablePreview = true
+    // NT Show: hidden in the editor until asked for, there is more room for the tools
+    let shown = { edit: false, other: true }
+    $: previewKey = ($activePage === "edit" ? "edit" : "other") as keyof typeof shown
+    $: enablePreview = shown[previewKey]
 
     // hide preview in draw page
     // $: enablePreview = ["show", "edit", "settings"].includes($activePage)
@@ -258,7 +261,7 @@
     <div class="fixed">
         {#if enablePreview}
             <div class="top">
-                <MaterialButton class="hide" icon="hide" style="z-index: 2;" title="preview._hide_preview" on:click={() => (enablePreview = false)} />
+                <MaterialButton class="hide" icon="hide" style="z-index: 2;" title="preview._hide_preview" on:click={() => (shown[previewKey] = false)} />
                 <!-- disable before hiding: disableTransitions={!enablePreview} -->
                 <MultiOutputs />
                 <div class="preview-meter">
@@ -266,7 +269,7 @@
                 </div>
             </div>
         {:else}
-            <Button on:click={() => (enablePreview = true)} style="width: 100%;" center dark>
+            <Button on:click={() => (shown[previewKey] = true)} style="width: 100%;padding: 8px;font-size: 0.85em;font-weight: normal;" center dark>
                 <Icon id="eye" right />
                 <T id="preview.show_preview" />
             </Button>

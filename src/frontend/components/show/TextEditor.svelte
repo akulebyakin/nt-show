@@ -15,17 +15,22 @@
     import HighlightedNotes from "./tools/HighlightedNotes.svelte"
 
     export let currentShow: Show | undefined
+    /** NT Show: small version under the canvas, its buttons are outside */
+    export let compact = false
 
     let text = ""
-    $: if (currentShow) text = getPlainEditorText("", false, itemIndex)
+    // don't replace what is being typed when the show changes meanwhile (another computer)
+    let isTyping = false
+    $: if (currentShow && !isTyping) text = getPlainEditorText("", false, itemIndex)
 
     $: hasLockedSlide = Object.values(currentShow?.slides || {}).some((a) => a?.locked)
     $: isLocked = currentShow?.locked || hasLockedSlide
-    $: if (isLocked) newToast("output.state_locked")
+    $: if (isLocked && !compact) newToast("output.state_locked")
 
     // item index
-    let itemIndex = 0
+    export let itemIndex = 0
 
+    export let maxTextboxes = 0
     $: maxTextboxes = Object.values(currentShow?.slides || {}).reduce((max, slide) => {
         const count = (slide?.items || []).reduce((c, item) => c + ((item?.type || "text") === "text" || item?.lines ? 1 : 0), 0)
         return Math.max(max, count)
@@ -49,6 +54,11 @@
         if (ctrlKey === "f") activePopup.set("find_replace")
     }
 
+    function change(e: CustomEvent<string>) {
+        formatText(e.detail, "", itemIndex)
+        isTyping = false
+    }
+
     // transpose chords
     function transposeUp() {
         formatText(transposeText(text, 1))
@@ -60,22 +70,24 @@
     $: showHasChords = Object.values(currentShow?.slides || {}).some((a) => a?.items?.some((a) => a.lines?.some((a) => a.chords)))
 </script>
 
-<HighlightedNotes class="context #editbox_text" disabled={isLocked} style="padding: 30px;padding-bottom: 60px;scroll-padding-bottom: 60px;font-size: {$textEditZoom / 8}em;" placeholder={getQuickExample()} value={text} on:change={(e) => formatText(e.detail, "", itemIndex)} on:keydown={keydown} />
+<HighlightedNotes class="context #editbox_text" disabled={isLocked} style={compact ? "padding: 10px 12px;font-family: ui-monospace, Menlo, Consolas, monospace;font-size: 12px;line-height: 1.6;" : `padding: 30px;padding-bottom: 60px;scroll-padding-bottom: 60px;font-size: ${$textEditZoom / 8}em;`} placeholder={getQuickExample()} value={text} on:edit={() => (isTyping = true)} on:change={change} on:keydown={keydown} />
 
-<FloatingInputs side="left">
-    {#if showHasChords && itemIndex === 0}
-        <MaterialButton on:click={transposeUp} title="edit.transpose_up">
-            <Icon id="arrow_up" size={1.3} white />
-        </MaterialButton>
-        <MaterialButton on:click={transposeDown} title="edit.transpose_down">
-            <Icon id="arrow_down" size={1.3} white />
-        </MaterialButton>
-    {/if}
+{#if !compact}
+    <FloatingInputs side="left">
+        {#if showHasChords && itemIndex === 0}
+            <MaterialButton on:click={transposeUp} title="edit.transpose_up">
+                <Icon id="arrow_up" size={1.3} white />
+            </MaterialButton>
+            <MaterialButton on:click={transposeDown} title="edit.transpose_down">
+                <Icon id="arrow_down" size={1.3} white />
+            </MaterialButton>
+        {/if}
 
-    <MaterialZoom hidden={showHasChords && itemIndex === 0} columns={$textEditZoom / 10} min={0.5} max={2} defaultValue={1} addValue={-0.1} on:change={(e) => textEditZoom.set(e.detail * 10)} />
-</FloatingInputs>
+        <MaterialZoom hidden={showHasChords && itemIndex === 0} columns={$textEditZoom / 10} min={0.5} max={2} defaultValue={1} addValue={-0.1} on:change={(e) => textEditZoom.set(e.detail * 10)} />
+    </FloatingInputs>
+{/if}
 
-{#if maxTextboxes > 1}
+{#if !compact && maxTextboxes > 1}
     <FloatingInputs side="right">
         <MaterialButton disabled={itemIndex <= 0} on:click={decreaseItemIndex} title="media.previous">
             <Icon id="remove" size={1.1} white />

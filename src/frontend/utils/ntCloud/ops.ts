@@ -178,10 +178,12 @@ export interface PresenceUser {
     role?: string
     activeShow?: string
     activePage?: string
+    /** index of the slide that is open in the editor */
+    activeSlide?: number
     live?: boolean
 }
 
-export type ClientMessage = { type: "patch"; reqId?: string; kind: DocKind; id: string; base: number; ops: Op[] } | { type: "put"; reqId?: string; kind: DocKind; id: string; base: number; doc: Record<string, unknown> } | { type: "delete"; reqId?: string; kind: DocKind; id: string; base?: number } | { type: "presence"; deviceName?: string; color?: string; activeShow?: string; activePage?: string; live?: boolean } | { type: "ping" }
+export type ClientMessage = { type: "patch"; reqId?: string; kind: DocKind; id: string; base: number; ops: Op[] } | { type: "put"; reqId?: string; kind: DocKind; id: string; base: number; doc: Record<string, unknown> } | { type: "delete"; reqId?: string; kind: DocKind; id: string; base?: number } | { type: "presence"; deviceName?: string; color?: string; activeShow?: string; activePage?: string; activeSlide?: number; live?: boolean } | { type: "ping" }
 
 export type ServerMessage =
     | { type: "hello"; sessionId: string; memberId: string; role: string; churchName: string; users: PresenceUser[] }

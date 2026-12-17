@@ -16,7 +16,7 @@ import { Main } from "../../../types/IPC/Main"
 import { fixShowIssues } from "../../converters/importHelpers"
 import { requestMain } from "../../IPC/main"
 import { loadShows, setShow } from "../../components/helpers/setShow"
-import { activePage, activeShow, cloudUsers, deletedShows, folders, outputs, projects, renamedShows, shows, showsCache, special } from "../../stores"
+import { activeEdit, activePage, activeShow, cloudUsers, deletedShows, folders, outputs, projects, renamedShows, shows, showsCache, special } from "../../stores"
 import { newToast } from "../common"
 import { save } from "../save"
 import { applyOps, diffDoc, docHash, docKey, normalizeDoc, stableStringify, type DocKind, type DocMeta, type Op, type PresenceUser, type ServerMessage } from "./ops"
@@ -453,7 +453,7 @@ function updateUsers(users: PresenceUser[] = latestUsers) {
 let lastPresence = ""
 function sendPresence() {
     const live = Object.values(get(outputs)).some((o: any) => o?.enabled && !o.stageOutput && o.out?.slide?.id)
-    const data = { type: "presence", deviceName: getConfig().deviceName, activeShow: get(activeShow)?.id || undefined, activePage: get(activePage), live }
+    const data = { type: "presence", deviceName: getConfig().deviceName, activeShow: get(activeShow)?.id || undefined, activePage: get(activePage), activeSlide: get(activePage) === "edit" ? (get(activeEdit).slide ?? undefined) : undefined, live }
     const text = JSON.stringify(data)
     if (text === lastPresence) return
     if (sendRaw(data)) lastPresence = text
@@ -654,6 +654,7 @@ function watchStores() {
     unsubscribers = [showsCache, shows, projects, folders].map((store) => (store as any).subscribe(() => scheduleScan()))
     unsubscribers.push(activeShow.subscribe(() => setTimeout(sendPresence)))
     unsubscribers.push(activePage.subscribe(() => setTimeout(sendPresence)))
+    unsubscribers.push(activeEdit.subscribe(() => setTimeout(sendPresence)))
     unsubscribers.push(outputs.subscribe(() => onOutputsChanged()))
     lastPresence = ""
     sendPresence()

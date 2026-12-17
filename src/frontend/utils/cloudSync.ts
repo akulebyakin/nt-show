@@ -330,6 +330,12 @@ export function getCloudUsers(updater = get(cloudUsers)) {
     return updater.filter((a) => (!currentDeviceId || !a.deviceId || a.deviceId !== currentDeviceId) && a.displayName !== name && now - (a.lastUpdate || 0) < timeout)
 }
 
+// changes are merged live in NT Cloud, so only the users of the old cloud sync are in each others way
+export function isActiveShowInUseByOldCloudUser(_updater: any = null) {
+    const activeShowId = get(activeShow)?.id
+    return getCloudUsers().some((user) => user.activeShow?.id === activeShowId && !user.deviceId?.startsWith("ntcloud:"))
+}
+
 export function isActiveShowInUseByCloudUser(_updater: any = null) {
     const users = getCloudUsers()
     const activeShowId = get(activeShow)?.id

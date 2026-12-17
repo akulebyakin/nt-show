@@ -1,15 +1,15 @@
 <script lang="ts">
     import { onMount } from "svelte"
-    import type { TabsObj } from "../../../types/Tabs"
-    import { activeEdit, activePopup, activeShow, cloudUsers, drawer, drawerOpenedInEdit, editMode, focusMode, refreshEditSlide, showsCache, slideNotesActive, special } from "../../stores"
-    import { isActiveShowInUseByCloudUser } from "../../utils/cloudSync"
+    import { activeEdit, activePopup, activeShow, ai, cloudUsers, dictionary, drawer, drawerOpenedInEdit, editMode, focusMode, refreshEditSlide, showsCache, slideNotesActive, special } from "../../stores"
+    import { isActiveShowInUseByOldCloudUser } from "../../utils/cloudSync"
+    import { translateText } from "../../utils/language"
     import { getAccess } from "../../utils/profile"
     import Icon from "../helpers/Icon.svelte"
     import { getLayoutRef } from "../helpers/show"
     import FloatingInputs from "../input/FloatingInputs.svelte"
     import MaterialButton from "../inputs/MaterialButton.svelte"
+    import AiGenerate from "../../ai/components/floating/AiGenerate.svelte"
     import Splash from "../main/Splash.svelte"
-    import Tabs from "../main/Tabs.svelte"
     import TextEditor from "../show/TextEditor.svelte"
     import AudioEditor from "./editors/AudioEditor.svelte"
     import CameraEditor from "./editors/CameraEditor.svelte"
@@ -19,7 +19,8 @@
     import SceneEditor from "./editors/SceneEditor.svelte"
     import SlideEditor from "./editors/SlideEditor.svelte"
     import TemplateEditor from "./editors/TemplateEditor.svelte"
-    import ItemAddMenu from "./ItemAddMenu.svelte"
+    import AddItemBar from "./AddItemBar.svelte"
+    import LyricsPanel from "./LyricsPanel.svelte"
     import { getSlideChords } from "./scripts/chords"
     import { getSlideText } from "./scripts/textStyle"
 
@@ -43,13 +44,6 @@
         setTimeout(() => refreshEditSlide.set(false), 100)
     }
 
-    // TODO: could add more tabs, like to edit slide layers (like background media)
-    $: editTabs = {
-        default: { name: "tools.slide", icon: "slide" }, // example.default
-        ...(!chordsHidden && { chords: { name: "edit.chords", icon: "chords", data: chordCount > 0 ? chordCount : undefined, disabled: chordsDisabled } }),
-        text_edit: { name: "show.text", tooltip: "show.text [Ctrl+Shift+T]", icon: "text_edit" }
-    } as TabsObj
-
     onMount(() => {
         // close drawer
         if (!$drawerOpenedInEdit) {
@@ -70,13 +64,13 @@
 <div class="editor">
     {#key $refreshEditSlide}
         {#if $activeEdit.type === "overlay"}
-            <OverlayEditor />
-
-            <ItemAddMenu />
+            <AddItemBar />
+            <div class="content"><OverlayEditor /></div>
+            {#if $ai?.enabled}<AiGenerate />{/if}
         {:else if $activeEdit.type === "template"}
-            <TemplateEditor />
-
-            <ItemAddMenu />
+            <AddItemBar />
+            <div class="content"><TemplateEditor /></div>
+            {#if $ai?.enabled}<AiGenerate />{/if}
         {:else if $activeEdit.type === "scene"}
             <SceneEditor />
         {:else if $activeEdit.type === "effect"}
@@ -106,7 +100,7 @@
         {:else if $activeEdit.type === "audio"}
             <AudioEditor />
         {:else if $activeEdit.slide !== undefined}
-            {#if !hideCloudConflict && isActiveShowInUseByCloudUser({ $activeShow, $cloudUsers })}
+            {#if !hideCloudConflict && isActiveShowInUseByOldCloudUser({ $activeShow, $cloudUsers })}
                 <div class="darken">
                     <p style="text-align: center;font-size: 1.5em;display: block;background-color: black;padding: 10px;border-radius: 4px;">
                         Currently in use on another computer!<br />
@@ -115,18 +109,31 @@
                 </div>
             {/if}
 
-            {#if !$focusMode}
-                <Tabs tabs={editTabs} bind:active={$editMode} />
+            {#if !$focusMode && $editMode !== "text_edit"}
+                <AddItemBar isLocked={isLocked || $editMode !== "default"}>
+                    <div class="side">
+                        {#if !chordsHidden}
+                            <button class="chords" class:active={$editMode === "chords"} disabled={chordsDisabled} aria-pressed={$editMode === "chords"} on:click={() => editMode.set($editMode === "chords" ? "default" : "chords")}>
+                                {translateText("edit.chords", $dictionary)}{chordCount ? ` · ${chordCount}` : ""}
+                            </button>
+                        {/if}
+                    </div>
+                </AddItemBar>
             {/if}
 
             <div class="content">
                 {#if $editMode === "text_edit" && !$focusMode}
                     <TextEditor currentShow={$showsCache[$activeShow?.id || ""]} />
                 {:else}
-                    <SlideEditor />
+                    <div class="canvas"><SlideEditor /></div>
 
-                    {#if $editMode === "default" && !$slideNotesActive && !$special.slideTimelineActive && !$focusMode}
-                        <ItemAddMenu {isLocked} />
+                    {#if !$slideNotesActive && !$special.slideTimelineActive && !$focusMode}
+                        {#if currentShow}
+                            <LyricsPanel showId={currentShowId} {isLocked} />
+                        {/if}
+                        {#if $ai?.enabled && $editMode === "default" && !isLocked}
+                            <AiGenerate />
+                        {/if}
                     {/if}
                 {/if}
             </div>
@@ -146,10 +153,47 @@
     }
 
     .content {
+        position: relative;
         flex: 1;
         min-height: 0;
         display: flex;
         flex-direction: column;
+    }
+
+    .canvas {
+        flex: 1;
+        min-height: 0;
+        position: relative;
+    }
+
+    .side {
+        max-width: 50%;
+        display: flex;
+        align-items: center;
+        gap: 8px;
+    }
+    .chords {
+        flex-shrink: 0;
+        padding: 6px 10px;
+
+        font-family: inherit;
+        font-size: 12px;
+        color: var(--text);
+        background-color: var(--control);
+        border: 1px solid var(--border);
+        border-radius: 6px;
+        cursor: pointer;
+    }
+    .chords:hover:not(:disabled) {
+        background-color: var(--control-hover);
+    }
+    .chords.active {
+        background-color: var(--selected);
+        border-color: var(--secondary);
+    }
+    .chords:disabled {
+        opacity: 0.4;
+        cursor: default;
     }
 
     .darken {

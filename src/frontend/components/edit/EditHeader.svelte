@@ -6,6 +6,7 @@
     import MaterialButton from "../inputs/MaterialButton.svelte"
     import { _show } from "../helpers/shows"
     import { getLayoutRef } from "../helpers/show"
+    import CloudEditors from "./CloudEditors.svelte"
 
     export let showId: string
     export let hideOptions = false
@@ -39,6 +40,8 @@
             <span style="opacity: 0.5;font-style: italic;"><T id="main.unnamed" /></span>
         {/if}
     </div>
+
+    <CloudEditors {showId} />
 
     {#if $editMode === "default"}
         <div class="right">
@@ -136,6 +139,7 @@
 
     .name {
         flex: 1;
+        min-width: 80px;
         white-space: nowrap;
         overflow: hidden;
         text-overflow: ellipsis;
