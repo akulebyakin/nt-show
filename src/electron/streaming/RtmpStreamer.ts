@@ -1,6 +1,6 @@
-import { spawn, type ChildProcess } from "child_process"
+import { execFile, spawn, type ChildProcess } from "child_process"
 import type { RtmpDestination, RtmpDestinationState, RtmpStatus, StreamStats } from "../../types/Output"
-import { buildEncoderCommand, buildFileRelayCommand, buildRelayCommand, getProfile, SAMPLE_RATE, type EncoderId } from "./encoderProfiles"
+import { buildEncoderCommand, buildFileRelayCommand, buildInputQueueTestCommand, buildRelayCommand, getProfile, SAMPLE_RATE, type EncoderId } from "./encoderProfiles"
 
 // RTMP engine for the capture worker thread: no Electron imports, ffmpeg and encoder are resolved by the host
 export type RtmpResolved = { ffmpegPath: string; encoderId: EncoderId }
@@ -8,6 +8,17 @@ type Resolvers = { resolveFfmpegPath: () => Promise<string | null>; resolveEncod
 let resolvers: Resolvers | null = null
 export function setRtmpResolvers(r: Resolvers) {
     resolvers = r
+}
+
+// FFmpeg 9 refuses to start with an input option that older versions need for smooth streaming
+const inputQueueSupport = new Map<string, Promise<boolean>>()
+function supportsInputQueue(ffmpegPath: string): Promise<boolean> {
+    let supported = inputQueueSupport.get(ffmpegPath)
+    if (!supported) {
+        supported = new Promise((resolve) => execFile(ffmpegPath, buildInputQueueTestCommand(), { timeout: 5000, windowsHide: true }, (err) => resolve(!err)))
+        inputQueueSupport.set(ffmpegPath, supported)
+    }
+    return supported
 }
 
 // status and notices are pushed through registered listeners rather than importing the IPC layer
@@ -81,6 +92,7 @@ interface StreamInstance {
     config: StreamConfig
     encoderId: EncoderId
     ffmpegPath: string
+    inputQueue: boolean
     encoder: ChildProcess | null
     flv: FlvFramer
     /** actual size of the raw frames, learned from the first captured frame */
@@ -187,6 +199,7 @@ export class RtmpStreamer {
                 }
                 encoderId = encoderId || (await resolvers.resolveEncoder(config.encoder))
             }
+            const inputQueue = await supportsInputQueue(ffmpegPath)
             if (this.cancelled.has(outputId)) return
 
             console.log(`[RtmpStreamer] Starting ${outputId} with ${getProfile(encoderId).label} at ${config.width}x${config.height} ${config.fps}fps ${config.bitrate}k`)
@@ -196,6 +209,7 @@ export class RtmpStreamer {
                 config,
                 encoderId,
                 ffmpegPath,
+                inputQueue,
                 encoder: null,
                 flv: new FlvFramer(),
                 inputSize: null,
@@ -286,7 +300,8 @@ export class RtmpStreamer {
             rateControl: config.rateControl,
             enableAudio: config.enableAudio,
             sampleRate: streamer.sampleRate || SAMPLE_RATE,
-            inputPixelFormat: streamer.inputPixFmt || "bgra"
+            inputPixelFormat: streamer.inputPixFmt || "bgra",
+            inputQueue: streamer.inputQueue
         })
 
         const scaling = inputSize.width !== config.width || inputSize.height !== config.height

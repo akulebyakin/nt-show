@@ -194,7 +194,8 @@ describeIfFfmpeg("RTMP pipeline (real ffmpeg)", () => {
         await new Promise((r) => setTimeout(r, 300))
 
         // the relay must be torn down rather than left connected across the timestamp discontinuity
-        expect(RtmpStreamer.getStatus("test-output").a?.state).toBe("reconnecting")
+        // (it reconnects right away, so it can be past "reconnecting" already)
+        expect(["reconnecting", "connecting"]).toContain(RtmpStreamer.getStatus("test-output").a?.state)
 
         await new Promise((r) => setTimeout(r, 3300))
         clearInterval(feeding)

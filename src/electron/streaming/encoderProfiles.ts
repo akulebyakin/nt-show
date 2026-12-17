@@ -133,6 +133,15 @@ export interface EncoderCommandOptions {
     sampleRate?: number
     /** pixel format of the raw frames on stdin (default bgra) */
     inputPixelFormat?: "bgra" | "yuv420p"
+    /** set the input packet queue size, only for FFmpeg builds that still have the option (removed in newer versions) */
+    inputQueue?: boolean
+}
+
+const INPUT_QUEUE_ARGS = ["-thread_queue_size", "512"]
+
+/** Short throwaway run that only succeeds when the input queue option exists. */
+export function buildInputQueueTestCommand(): string[] {
+    return ["-hide_banner", "-loglevel", "error", ...INPUT_QUEUE_ARGS, "-f", "lavfi", "-i", "anullsrc", "-t", "0.01", "-f", "null", "-"]
 }
 
 /** Full arg list for the encoder process: raw video + PCM in, flv out on stdout. */
@@ -147,13 +156,15 @@ export function buildEncoderCommand(opts: EncoderCommandOptions): string[] {
 
     if (profile.preInput) args.push(...profile.preInput)
 
+    const inputQueue = opts.inputQueue ? INPUT_QUEUE_ARGS : []
+
     // VIDEO INPUT PIPE
-    args.push("-thread_queue_size", "512", "-use_wallclock_as_timestamps", "1", "-fflags", "+nobuffer", "-f", "rawvideo", "-pixel_format", opts.inputPixelFormat || "bgra", "-video_size", `${opts.inputWidth}x${opts.inputHeight}`, "-framerate", `${opts.fps}`, "-i", "pipe:0")
+    args.push(...inputQueue, "-use_wallclock_as_timestamps", "1", "-fflags", "+nobuffer", "-f", "rawvideo", "-pixel_format", opts.inputPixelFormat || "bgra", "-video_size", `${opts.inputWidth}x${opts.inputHeight}`, "-framerate", `${opts.fps}`, "-i", "pipe:0")
 
     if (opts.enableAudio) {
         const ar = opts.sampleRate || SAMPLE_RATE
         // AUDIO INPUT PIPE
-        args.push("-thread_queue_size", "512", "-fflags", "+nobuffer", "-f", "s16le", "-ar", `${ar}`, "-ac", `${AUDIO_CHANNELS}`, "-channel_layout", "stereo", "-probesize", "32", "-analyzeduration", "0", "-i", "pipe:3")
+        args.push(...inputQueue, "-fflags", "+nobuffer", "-f", "s16le", "-ar", `${ar}`, "-ac", `${AUDIO_CHANNELS}`, "-channel_layout", "stereo", "-probesize", "32", "-analyzeduration", "0", "-i", "pipe:3")
     } else {
         args.push("-f", "lavfi", "-i", `anullsrc=channel_layout=stereo:sample_rate=${SAMPLE_RATE}`)
     }
