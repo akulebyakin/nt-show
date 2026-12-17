@@ -24,6 +24,7 @@
 
 <div style="text-align: center;">
     <div class="logo">
+        <img src="./icon.png" alt="" draggable="false" style="width: 72px;height: 72px;display: block;margin: 0 auto 6px;" />
         <h1 style="color: var(--text);font-size: 1.7em;">NT Show</h1>
     </div>
 
