@@ -89,7 +89,7 @@
             let columns = mode === "grid" || mode === "grouped" ? ($slidesOptions.columns > 2 ? $slidesOptions.columns : 0) : 1
             let index = Math.max(0, (output.out.slide.index || 0) - columns)
             const slideElems = scrollElem?.querySelectorAll(".grid > .main")
-            offset = ((slideElems?.[index] as HTMLElement)?.offsetTop || 5) - 5
+            offset = ((slideElems?.[index] as HTMLElement)?.offsetTop || 0) - 50
         }
     }
 
@@ -340,6 +340,14 @@
         })
     }
 
+    // the slide that comes next in the output
+    $: nextIndex = getNextIndex(activeSlides, layoutSlides, endIndex)
+    function getNextIndex(active: any[], slides: any[], end: null | number) {
+        const current = active.findIndex((a) => a && !a.cached)
+        if (current < 0 || (end !== null && current >= end)) return -1
+        return slides.findIndex((a, i) => i > current && !a.disabled)
+    }
+
     let profile = getAccess("shows")
     $: isLocked = currentShow?.locked || profile.global === "read" || profile[currentShow?.category || ""] === "read"
 
@@ -527,7 +535,7 @@
 
                                 {#if hasMounted && (loaded || i < lazyLoader)}
                                     {#if currentSlide && (mode === "grid" || mode === "groups" || mode === "grouped" || !slide.disabled) && (mode !== "groups" || currentSlide.group !== null || activeSlides[i] !== undefined)}
-                                        <Slide {showId} slide={currentSlide} show={currentShow} {layoutSlides} layoutSlide={slide} index={i} color={slide.color} output={activeSlides[i]} active={activeSlides[i] !== undefined} {endIndex} list={!gridMode} columns={$slidesOptions.columns} icons {altKeyPressed} disableThumbnails={isLessons && !loaded} centerPreview on:click={(e) => slideClick(e, i)} />
+                                        <Slide {showId} slide={currentSlide} show={currentShow} {layoutSlides} layoutSlide={slide} index={i} color={slide.color} output={activeSlides[i]} active={activeSlides[i] !== undefined} next={nextIndex === i} {endIndex} list={!gridMode} columns={$slidesOptions.columns} icons {altKeyPressed} disableThumbnails={isLessons && !loaded} centerPreview on:click={(e) => slideClick(e, i)} />
                                     {/if}
                                 {:else}
                                     <SkeletonSlide slide={currentSlide} index={i} color={slide.color} columns={$slidesOptions.columns} active={activeSlides[i] !== undefined} on:click={(e) => slideClick(e, i)} />
@@ -557,7 +565,7 @@
     .grid {
         display: flex;
         flex-wrap: wrap;
-        padding: 5px;
+        padding: 9px;
     }
 
     .group-break {

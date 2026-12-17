@@ -1923,6 +1923,8 @@
         "bin_timers": "Timers",
         "bin_inputs": "Cameras / NDI",
         "bin_library": "Library",
-        "bin_info": "Details"
+        "bin_info": "Details",
+        "arrangement": "Arrangement",
+        "slide_size": "Size"
     }
 }
