@@ -92,6 +92,9 @@
         {/if}
 
         <div class="tools">
+            {#if !settingsDisabled}
+                <TopButton id="outputs" icon="screen" hideLabel />
+            {/if}
             <TopButton id="draw" red={$drawTool === "fill" || ($drawTool === "zoom" && $drawSettings.zoom?.size !== 100) || !!($drawTool === "paint" && $paintCache?.length)} hideLabel />
             {#if !settingsDisabled}
                 <TopButton id="settings" hideLabel />

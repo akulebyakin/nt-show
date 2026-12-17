@@ -295,7 +295,8 @@
         "_title_settings": "Настройки",
         "_title_display": "Презентация",
         "_title_display_stop": "Остановить презентацию",
-        "again_confirm": "Нажмите ещё раз, чтобы подтвердить"
+        "again_confirm": "Нажмите ещё раз, чтобы подтвердить",
+        "_title_outputs": "Экраны и трансляция"
     },
     "empty": {
         "general": "Здесь ничего нет",
@@ -559,7 +560,9 @@
         "reset_all_action": "Это приведет к сбросу всей программы, но не к удалению файлов .show в папке «Shows».",
         "quit": "Выйти без сохранения",
         "save_quit": "Сохранить и выйти",
-        "pro_playlist_missing": "Эти песни из плейлиста не найдены:"
+        "pro_playlist_missing": "Эти песни из плейлиста не найдены:",
+        "choose_output_input": "Что показывать на выходе",
+        "choose_output_type": "Куда выводить"
     },
     "confirm": {
         "statement_slide_exists_layout": "Слайд существует в другом макете!",
@@ -1437,7 +1440,9 @@
         "preview_frame_rate": "Частота кадров предварительного просмотра",
         "auto": "Авто",
         "section_trigger_action": "Запускать действие при переходе презентации к разделу",
-        "rss": "RSS"
+        "rss": "RSS",
+        "local_output": "На этом компьютере",
+        "network_output": "По сети"
     },
     "output": {
         "state_inactive": "Неактивный ",
@@ -1870,6 +1875,41 @@
         "item_web": "Веб",
         "item_object": "Объект",
         "more": "Ещё",
-        "fonts_missing": "Этих шрифтов нет на компьютере:"
+        "fonts_missing": "Этих шрифтов нет на компьютере:",
+        "outputs_title": "Экраны и трансляция",
+        "outputs_hint": "У каждого выхода свои слои и своё назначение",
+        "add_output": "Добавить выход",
+        "start_stream": "Начать стрим",
+        "stop_stream": "Остановить стрим",
+        "set_up_stream": "Настроить стрим",
+        "live_video": "Видео в эфире",
+        "no_live_video": "Сейчас видео не идёт",
+        "then_next_slide": "После: следующий слайд",
+        "video_queue": "Видео из плейлиста",
+        "no_videos": "В этом плейлисте нет видео",
+        "no_playlist_open": "Откройте плейлист, чтобы увидеть его видео",
+        "video_ready": "Готово",
+        "video_missing": "Файл не найден",
+        "outputs": "Выходы",
+        "output_window": "Окно",
+        "output_transparent": "прозрачный фон",
+        "output_disabled": "Выключен",
+        "stage_layout": "макет",
+        "layers": "Слои",
+        "layer_background": "фон и видео",
+        "layer_slide": "слайды",
+        "layer_overlays": "оверлеи",
+        "recording": "Запись",
+        "recording_source": "выход",
+        "recording_start": "Нажмите, чтобы начать запись",
+        "recording_stop": "Нажмите, чтобы остановить запись",
+        "stream_title": "Трансляция",
+        "bitrate": "Битрейт",
+        "kbps": "кбит/с",
+        "frames": "Кадры",
+        "fps": "в секунду",
+        "codec": "Кодек",
+        "destination": "Куда",
+        "reconnects": "переподключений:"
     }
 }

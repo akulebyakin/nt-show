@@ -1,6 +1,6 @@
 <script lang="ts">
     import { createWaveform } from "../../audio/audioWaveform"
-    import { media } from "../../stores"
+    import { media, videoMarkers } from "../../stores"
     import { triggerClickOnEnterSpace } from "../../utils/clickable"
     import { joinTime, secondsToTime } from "../helpers/time"
     import Slider from "../inputs/Slider.svelte"
@@ -175,6 +175,12 @@
             </div>
         {/if}
 
+        {#if big && path && validDuration}
+            {#each $videoMarkers[path] || [] as marker}
+                <span class="marker" style="left: {Math.min(100, (marker.time / validDuration) * 100)}%;" data-title={marker.name}></span>
+            {/each}
+        {/if}
+
         <Slider
             {disabled}
             on:mouseenter={() => (hover = true)}
@@ -200,6 +206,18 @@
 </div>
 
 <style>
+    .marker {
+        position: absolute;
+        top: 50%;
+        width: 2px;
+        height: 14px;
+        transform: translate(-50%, -50%);
+
+        background-color: #ffd166;
+        pointer-events: none;
+        z-index: 1;
+    }
+
     .main {
         display: flex;
         flex: 1;

@@ -13,7 +13,7 @@
     import { destroy, receive, send } from "../../../utils/request"
     import { clone, keysToID, sortByName, sortObject } from "../../helpers/array"
     import { addRtmpDestination, checkFFmpeg, removeRtmpDestination, startRtmpStreaming, startStreaming, stopRtmpStreaming, stopStreaming, toggleOutput, updateOutputRtmpData, updateOutputWebrtcData, updateRtmpDestination } from "../../helpers/output"
-    import { hasStreamableDestination } from "../../helpers/rtmpDestinations"
+    import { getPlatformName, hasStreamableDestination } from "../../helpers/rtmpDestinations"
     import { changeSingleOutputStyle } from "../../helpers/showActions"
     import InputRow from "../../input/InputRow.svelte"
     import Title from "../../input/Title.svelte"
@@ -183,18 +183,6 @@
         updateOutputRtmpData(currentOutput.id, key, value)
 
         saved.set(false)
-    }
-
-    function extractPlatformName(urlString: string | undefined): string | null {
-        if (!urlString) return null
-        try {
-            const normalizedUrl = urlString.replace(/^rtmp(s)?:\/\//i, "http$1://")
-            const parsedUrl = new URL(normalizedUrl)
-            const match = parsedUrl.hostname.toLowerCase().match(/([^.]+)\.[^.]+$/)
-            return match ? match[1] : null
-        } catch {
-            return null
-        }
     }
 
     // RTMP encoder
@@ -524,7 +512,7 @@
             <div class="destination">
                 <div style="display: flex;align-items: center;gap: 10px;padding-bottom: 4px;text-transform: uppercase;">
                     <span class="dot {status?.state || 'idle'}" data-title={status?.error || status?.state || "idle"}></span>
-                    <div style="font-size: 0.8em; opacity: 0.5;">{extractPlatformName(destination.url) || ""}</div>
+                    <div style="font-size: 0.8em; opacity: 0.5;">{getPlatformName(destination.url)}</div>
                 </div>
 
                 {#if (currentOutput.rtmpData?.destinations || []).length > 1 || destination.enabled === false}

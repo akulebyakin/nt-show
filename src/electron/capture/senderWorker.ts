@@ -383,12 +383,12 @@ function bgraToUyvy(bgra: Buffer, width: number, height: number): Buffer {
         let si = y * rowIn
         let di = y * rowOut
         for (let x = 0; x < width; x += 2) {
-            const b0 = bgra[si];
-                const g0 = bgra[si + 1];
-                const r0 = bgra[si + 2]
-            const b1 = bgra[si + 4];
-                const g1 = bgra[si + 5];
-                const r1 = bgra[si + 6]
+            const b0 = bgra[si]
+            const g0 = bgra[si + 1]
+            const r0 = bgra[si + 2]
+            const b1 = bgra[si + 4]
+            const g1 = bgra[si + 5]
+            const r1 = bgra[si + 6]
             const u = ((-43 * r0 - 85 * g0 + 128 * b0) >> 8) + 128
             const v = ((128 * r0 - 107 * g0 - 21 * b0) >> 8) + 128
             out[di] = u < 0 ? 0 : u > 255 ? 255 : u // U
@@ -413,14 +413,14 @@ function bgraToUyva(bgra: Buffer, width: number, height: number): Buffer {
         let di = y * rowUyvy
         let ai = uyvySize + y * width
         for (let x = 0; x < width; x += 2) {
-            const b0 = bgra[si];
-                const g0 = bgra[si + 1];
-                const r0 = bgra[si + 2];
-                const a0 = bgra[si + 3]
-            const b1 = bgra[si + 4];
-                const g1 = bgra[si + 5];
-                const r1 = bgra[si + 6];
-                const a1 = bgra[si + 7]
+            const b0 = bgra[si]
+            const g0 = bgra[si + 1]
+            const r0 = bgra[si + 2]
+            const a0 = bgra[si + 3]
+            const b1 = bgra[si + 4]
+            const g1 = bgra[si + 5]
+            const r1 = bgra[si + 6]
+            const a1 = bgra[si + 7]
             const u = ((-43 * r0 - 85 * g0 + 128 * b0) >> 8) + 128
             const v = ((128 * r0 - 107 * g0 - 21 * b0) >> 8) + 128
             out[di] = u < 0 ? 0 : u > 255 ? 255 : u // U
@@ -697,7 +697,10 @@ if (process.env.FS_CAP_STATS) {
     setInterval(() => {
         for (const id of new Set([...Object.keys(bmdTrace), ...Object.keys(BlackmagicSender.playbackData)])) {
             const d = BlackmagicSender.playbackData[id]
-            const fmt = (o: { [k: string]: number } | undefined) => Object.entries(o || {}).map(([k, v]) => `${k}=${v}`).join(" ")
+            const fmt = (o: { [k: string]: number } | undefined) =>
+                Object.entries(o || {})
+                    .map(([k, v]) => `${k}=${v}`)
+                    .join(" ")
             console.info(`[BMD-STATS ${id}] playing=${!!d?.playback} started=${!!d?.isStarted} target=${d?.targetSize?.width}x${d?.targetSize?.height} ${d?.pixelFormat || ""} worker(${fmt(bmdTrace[id])}) sender(${fmt(BlackmagicSender.stats[id])}) buffers(${BlackmagicSender.bufferStats(id)})`)
             delete bmdTrace[id]
             delete BlackmagicSender.stats[id]
@@ -756,7 +759,38 @@ function mediaFramesFor(id: string): { frame: MediaFrame; alpha: number }[] {
 // newest capture sent per output
 const newestCapture = new Map<string, { pipe: number; seq: number }>()
 
-async function captureAndSend(id: string, source: any, opts: { pipe?: number; size: { width: number; height: number }; ratio: number; framerate: number; memberFramerates?: { [id: string]: number }; format: number; mainFormat?: number; transparent?: boolean; dstW?: number; dstH?: number; seq?: number; members?: string[]; depth?: number; targets?: { width: number; height: number; format: number }[]; memberTarget?: { [id: string]: number }; memberFormats?: { [id: string]: number }; memberSizes?: { [id: string]: { width: number; height: number } }; cpuTargets?: boolean; rtmpMembers?: { [id: string]: { width: number; height: number } }; bmdMembers?: { [id: string]: { width: number; height: number; format: number; framerate: number } }; webrtcMembers?: { [id: string]: { width: number; height: number } }; presentMembers?: { [id: string]: { width: number; height: number } }; convertCheck?: boolean; stageStream?: { width: number; height: number; quality: number; intervalMs: number } | null; serverStream?: { width: number; height: number; intervalMs: number } | null; thumbStream?: { width: number; height: number; quality: number } | null }) {
+async function captureAndSend(
+    id: string,
+    source: any,
+    opts: {
+        pipe?: number
+        size: { width: number; height: number }
+        ratio: number
+        framerate: number
+        memberFramerates?: { [id: string]: number }
+        format: number
+        mainFormat?: number
+        transparent?: boolean
+        dstW?: number
+        dstH?: number
+        seq?: number
+        members?: string[]
+        depth?: number
+        targets?: { width: number; height: number; format: number }[]
+        memberTarget?: { [id: string]: number }
+        memberFormats?: { [id: string]: number }
+        memberSizes?: { [id: string]: { width: number; height: number } }
+        cpuTargets?: boolean
+        rtmpMembers?: { [id: string]: { width: number; height: number } }
+        bmdMembers?: { [id: string]: { width: number; height: number; format: number; framerate: number } }
+        webrtcMembers?: { [id: string]: { width: number; height: number } }
+        presentMembers?: { [id: string]: { width: number; height: number } }
+        convertCheck?: boolean
+        stageStream?: { width: number; height: number; quality: number; intervalMs: number } | null
+        serverStream?: { width: number; height: number; intervalMs: number } | null
+        thumbStream?: { width: number; height: number; quality: number } | null
+    }
+) {
     // seq identifies this capture; slotted keys keep concurrent readbacks in separate pool entries
     const seq = opts.seq ?? 0
     const senderData = SENDERS[id]
@@ -1333,8 +1367,10 @@ export function runSenderWorker(adapters: SenderAdapter[]) {
                 break
             case "rtmpUpdate":
                 rtmpStopWatch.add(msg.outputId)
-                RtmpStreamer.update(msg.outputId, msg.config, msg.destinations, { ffmpegPath: msg.ffmpegPath, encoderId: msg.encoderId })
-                if (RtmpStreamer.isRunning(msg.outputId)) port.postMessage({ type: "rtmpReady", outputId: msg.outputId })
+                // a still page sends no frames, so one is asked for when the stream can take it
+                void RtmpStreamer.update(msg.outputId, msg.config, msg.destinations, { ffmpegPath: msg.ffmpegPath, encoderId: msg.encoderId }).then(() => {
+                    if (RtmpStreamer.isRunning(msg.outputId)) port.postMessage({ type: "rtmpReady", outputId: msg.outputId })
+                })
                 break
             case "rtmpStop":
                 rtmpStopWatch.delete(msg.outputId)

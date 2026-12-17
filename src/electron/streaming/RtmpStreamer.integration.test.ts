@@ -231,6 +231,12 @@ describeIfFfmpeg("RTMP pipeline (real ffmpeg)", () => {
         expect(RtmpStreamer.isRunning("test-output")).toBe(false)
     }, 15000)
 
+    it("can take a frame as soon as update() resolves", async () => {
+        const config = { width: WIDTH, height: HEIGHT, fps: FPS, bitrate: 500, enableAudio: false, encoder: "x264" as const }
+        await RtmpStreamer.update("test-output", config, [{ id: "a", url: path.join(tmpDir, "ready.flv"), key: "", enabled: true }])
+        expect(RtmpStreamer.isRunning("test-output")).toBe(true)
+    })
+
     it("applies a destination added while start() was still resolving", async () => {
         const destA = { id: "a", url: path.join(tmpDir, "pending-a.flv"), key: "", enabled: true }
         const destB = { id: "b", url: path.join(tmpDir, "pending-b.flv"), key: "", enabled: true }

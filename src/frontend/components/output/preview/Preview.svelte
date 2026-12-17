@@ -257,65 +257,67 @@
 
 <svelte:window on:keydown={keydown} />
 
-<div id="previewArea" class="main" class:showPage={$activePage === "show"}>
-    <div class="fixed">
-        {#if enablePreview}
-            <div class="top">
-                <MaterialButton class="hide" icon="hide" style="z-index: 2;" title="preview._hide_preview" on:click={() => (shown[previewKey] = false)} />
-                <!-- disable before hiding: disableTransitions={!enablePreview} -->
-                <MultiOutputs />
-                <div class="preview-meter">
-                    <AudioMeter channelId="main" preview />
+{#if $activePage !== "outputs"}
+    <div id="previewArea" class="main" class:showPage={$activePage === "show"}>
+        <div class="fixed">
+            {#if enablePreview}
+                <div class="top">
+                    <MaterialButton class="hide" icon="hide" style="z-index: 2;" title="preview._hide_preview" on:click={() => (shown[previewKey] = false)} />
+                    <!-- disable before hiding: disableTransitions={!enablePreview} -->
+                    <MultiOutputs />
+                    <div class="preview-meter">
+                        <AudioMeter channelId="main" preview />
+                    </div>
                 </div>
-            </div>
-        {:else}
-            <Button on:click={() => (shown[previewKey] = true)} style="width: 100%;padding: 8px;font-size: 0.85em;font-weight: normal;" center dark>
-                <Icon id="eye" right />
-                <T id="preview.show_preview" />
-            </Button>
-        {/if}
+            {:else}
+                <Button on:click={() => (shown[previewKey] = true)} style="width: 100%;padding: 8px;font-size: 0.85em;font-weight: normal;" center dark>
+                    <Icon id="eye" right />
+                    <T id="preview.show_preview" />
+                </Button>
+            {/if}
 
-        {#if enablePreview}
-            <div class="section actions" class:float={!isSplitted && $activePage !== "show" && $activePage !== "settings"} class:light class:isOptimized>
-                <ShowActions {currentOutput} {ref} {linesIndex} {maxLines} />
-            </div>
-        {/if}
+            {#if enablePreview}
+                <div class="section actions" class:float={!isSplitted && $activePage !== "show" && $activePage !== "settings"} class:light class:isOptimized>
+                    <ShowActions {currentOutput} {ref} {linesIndex} {maxLines} />
+                </div>
+            {/if}
+
+            {#if $activePage === "show"}
+                <ClearButtons bind:autoChange activeClear={updatedActiveClear} on:update={(e) => (activeClear = e.detail)} />
+
+                <div class="section controls">
+                    {#if updatedActiveClear === "background"}
+                        <MediaControls currentOutput={currentBgOutput} outputId={backgroundOutputId} />
+                    {:else if updatedActiveClear === "slide"}
+                        <Show {currentOutput} {ref} {linesIndex} {maxLines} />
+                    {:else if updatedActiveClear === "overlays"}
+                        <Overlay {currentOutput} />
+                    {:else if updatedActiveClear === "audio"}
+                        <Audio />
+                    {:else if updatedActiveClear === "nextTimer"}
+                        {#if Object.keys($overlayTimers).length}
+                            <!-- WIP display overlay timer time -->
+                        {:else if timer?.timer}
+                            <NextTimer {currentOutput} timer={timer?.timer ? timer : { time: 0, paused: true, timer: {} }} />
+                        {:else if $activeTimers}
+                            <TimerControls />
+                        {/if}
+                    {/if}
+                </div>
+            {/if}
+        </div>
 
         {#if $activePage === "show"}
-            <ClearButtons bind:autoChange activeClear={updatedActiveClear} on:update={(e) => (activeClear = e.detail)} />
+            <StageMonitor />
+            <TimersMessages />
 
-            <div class="section controls">
-                {#if updatedActiveClear === "background"}
-                    <MediaControls currentOutput={currentBgOutput} outputId={backgroundOutputId} />
-                {:else if updatedActiveClear === "slide"}
-                    <Show {currentOutput} {ref} {linesIndex} {maxLines} />
-                {:else if updatedActiveClear === "overlays"}
-                    <Overlay {currentOutput} />
-                {:else if updatedActiveClear === "audio"}
-                    <Audio />
-                {:else if updatedActiveClear === "nextTimer"}
-                    {#if Object.keys($overlayTimers).length}
-                        <!-- WIP display overlay timer time -->
-                    {:else if timer?.timer}
-                        <NextTimer {currentOutput} timer={timer?.timer ? timer : { time: 0, paused: true, timer: {} }} />
-                    {:else if $activeTimers}
-                        <TimerControls />
-                    {/if}
-                {/if}
-            </div>
+            <IcecastStatus />
+            <SpotifyController />
+
+            <StreamStatus />
         {/if}
     </div>
-
-    {#if $activePage === "show"}
-        <StageMonitor />
-        <TimersMessages />
-
-        <IcecastStatus />
-        <SpotifyController />
-
-        <StreamStatus />
-    {/if}
-</div>
+{/if}
 
 <style>
     .main {

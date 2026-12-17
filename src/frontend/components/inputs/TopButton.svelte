@@ -7,6 +7,7 @@
     import MaterialButton from "./MaterialButton.svelte"
 
     export let id: TopViews
+    export let icon = ""
     export let red = false
     export let disabled = false
     export let hideLabel: null | boolean = null
@@ -20,8 +21,8 @@
 </script>
 
 <!-- border-top-left-radius: 12px;border-top-right-radius: 12px; -->
-<MaterialButton style="border-radius: 0;border-bottom: 2px solid var(--primary);{label ? 'padding: 0.3em 1.2em;' : ''}" title={translateText(`menu._title_${id}${$special.numberKeys ? "" : ` [${keys[id]}]`}`, $dictionary)} isActive={$activePage === id} {disabled} on:click={openPage} {red}>
-    <Icon {id} size={1.5} white={$activePage === id} />
+<MaterialButton style="border-radius: 0;border-bottom: 2px solid var(--primary);{label ? 'padding: 0.3em 1.2em;' : ''}" title={translateText(`menu._title_${id}${$special.numberKeys || !keys[id] ? "" : ` [${keys[id]}]`}`, $dictionary)} isActive={$activePage === id} {disabled} on:click={openPage} {red}>
+    <Icon id={icon || id} size={1.5} white={$activePage === id} />
     {#if label}<span><T id="menu.{id}" /></span>{/if}
 </MaterialButton>
 
