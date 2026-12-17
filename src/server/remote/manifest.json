@@ -1,12 +1,12 @@
 {
     "$schema": "https://json.schemastore.org/web-manifest-combined.json",
-    "name": "RemoteShow",
-    "short_name": "RemoteShow",
+    "name": "NT Show",
+    "short_name": "NT Show",
     "start_url": ".",
     "display": "standalone",
-    "background_color": "#242832",
-    "theme_color": "#242832",
-    "description": "A remote for FreeShow.",
+    "background_color": "#141416",
+    "theme_color": "#141416",
+    "description": "A remote for NT Show.",
     "icons": [
         {
             "src": "icon.png",

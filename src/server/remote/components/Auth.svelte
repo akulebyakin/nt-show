@@ -5,8 +5,6 @@
     import { send } from "../util/socket"
     import { _get, _update, dictionary, password } from "../util/stores"
 
-    const freeshowLogo = new URL("../../../../public/import-logos/freeshow.webp", import.meta.url).href
-
     function submit() {
         const password = _get("password").stored
         _update("password", "stored", password)
@@ -17,8 +15,7 @@
 <div class="auth-page">
     <div class="panel">
         <div class="brand">
-            <img class="logo" src={freeshowLogo} alt="FreeShow logo" draggable="false" />
-            <h1>RemoteShow</h1>
+            <h1>NT Show</h1>
         </div>
 
         <form on:submit|preventDefault={submit} class="auth-form">
@@ -70,13 +67,6 @@
         align-items: center;
         justify-content: center;
         align-self: center;
-    }
-    .logo {
-        width: 50px;
-        height: 50px;
-        object-fit: contain;
-        flex-shrink: 0;
-        display: block;
     }
     h1 {
         margin: 0;

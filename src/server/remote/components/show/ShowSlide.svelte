@@ -14,6 +14,7 @@
     export let active: boolean = false
     export let resolution: any
     export let renderItems: boolean = true
+    export let phone: boolean = false
 
     let ratio = 0
     let isIphone = false
@@ -60,7 +61,7 @@
 <!-- animate:flip -->
 <!-- class:right={overIndex === index && (!selected.length || index > selected[0])}
 class:left={overIndex === index && (!selected.length || index <= selected[0])} -->
-<div class="main" style="width: {100 / columns}%">
+<div class="main" class:phone style="width: {100 / columns}%">
     <div class="slide context #slide" class:disabled={layoutSlide.disabled} class:active style="background-color: {color};" tabindex={0} data-index={index} on:click>
         {#if shouldRenderItems}
             <Zoomed resolution={newResolution} background={slide.settings?.color || (slide.items.length ? "black" : "transparent")} bind:ratio>
@@ -92,7 +93,7 @@ class:left={overIndex === index && (!selected.length || index <= selected[0])} -
         <!-- TODO: BG: white, color: black -->
         <!-- style="width: {newResolution.width * zoom}px;" -->
 
-        <div class="label" title={slide.group === null ? "" : name || "—"} style={`color: ${color};border-bottom: 2px solid ${color || "var(--primary-darkest)"};`}>
+        <div class="label" title={slide.group === null ? "" : name || "—"} style={phone ? `background-color: ${color || "#3a3a42"};` : `color: ${color};border-bottom: 2px solid ${color || "var(--primary-darkest)"};`}>
             <span style="position: absolute;display: contents;">{index + 1}</span>
             <span class="text">{slide.group === null ? "" : name || "—"}</span>
         </div>
@@ -201,5 +202,30 @@ class:left={overIndex === index && (!selected.length || index <= selected[0])} -
         overflow-x: hidden;
         text-overflow: ellipsis;
         white-space: nowrap;
+    }
+
+    /* PHONE */
+
+    .phone.main {
+        padding: 4px;
+    }
+    .phone .slide {
+        border-radius: 8px;
+        overflow: hidden;
+    }
+    .phone .slide.active {
+        outline: 2px solid #ff453a;
+        outline-offset: 2px;
+    }
+    .phone .label {
+        min-height: 22px;
+        padding: 3px 8px;
+        font-size: 11px;
+        font-weight: 600;
+        color: white;
+    }
+    .phone .label .text {
+        margin: 0 0 0 6px;
+        text-align: start;
     }
 </style>

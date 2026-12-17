@@ -4,6 +4,7 @@
     import { translate } from "../../util/helpers"
     import { send } from "../../util/socket"
     import { active, dictionary, mediaCache, outData, playingVideoDuration, playingVideoLoop, playingVideoMuted, playingVideoPaused, playingVideoTime } from "../../util/stores"
+    import { getFileName } from "../../../common/util/media"
     import { joinTime, secondsToTime } from "../../../common/util/time"
 
     $: path = $active?.id
@@ -137,8 +138,7 @@
             {:else}
                 <div class="placeholder">
                     <Icon id={mediaType === "player" ? "player" : "video"} size={2.5} />
-                    <p>{translate("remote.no_preview", $dictionary) || "No preview available"}</p>
-                    <small style="opacity: 0.6; word-break: break-all;">{path}</small>
+                    <p>{getFileName(path)}</p>
                 </div>
             {/if}
 
@@ -184,14 +184,10 @@
                 {#if hasThumbnail}
                     <img src={thumbnailPath} alt="Preview" draggable="false" />
                 {:else}
-                    <div class="placeholder">
-                        <Icon id={mediaType === "player" ? "player" : "video"} size={2.5} />
-                        <p>{translate("remote.no_preview", $dictionary) || "No preview available"}</p>
-                        <small style="opacity: 0.6; word-break: break-all;">{path}</small>
-                    </div>
+                    <div class="placeholder"></div>
                 {/if}
                 <div class="play-icon">
-                    <Icon id="play" style="opacity: 0.8;" size={8} white />
+                    <Icon id="play" style="opacity: 0.8;" size={5} white />
                 </div>
             </button>
 
@@ -299,7 +295,7 @@
     .floating-bar {
         display: flex;
         align-items: center;
-        background-color: rgba(25, 25, 35, 0.85);
+        background-color: rgba(36, 36, 42, 0.85);
         backdrop-filter: blur(3px);
         border: 1px solid var(--primary-lighter);
         box-shadow: 1px 1px 6px rgb(0 0 0 / 0.4);

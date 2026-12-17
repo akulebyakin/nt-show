@@ -11,6 +11,7 @@
     export let outSlide: number | null
     export let dictionary: any
     export let columns: number = 2
+    export let phone: boolean = false
     let resolution: Resolution = $styleRes || { width: 1920, height: 1080 }
 
     // $: id = $activeShow!.id
@@ -197,7 +198,7 @@
     })
 </script>
 
-<div class="grid" on:touchstart={touchstart} on:touchmove={touchmove} on:touchend={touchend}>
+<div class="grid" class:phone on:touchstart={touchstart} on:touchmove={touchmove} on:touchend={touchend}>
     {#if layoutSlides.length}
         {#if layoutSlides.length < 10 || loadingStarted}
             {#each visibleSlides as entry (`${$activeShow?.id || "show"}-${entry.slide.id || "slide"}-${entry.index}`)}
@@ -213,6 +214,7 @@
                     active={isActive}
                     renderItems={!useLightMode}
                     {columns}
+                    {phone}
                     on:click={() => {
                         // if (!$outLocked && !e.ctrlKey) {
                         //   outSlide.set({ id, index: i })
@@ -244,5 +246,8 @@
         padding: 5px;
         height: 100%;
         align-content: flex-start;
+    }
+    .grid.phone {
+        padding: 2px 12px 4px;
     }
 </style>

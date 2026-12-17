@@ -110,6 +110,10 @@ export let playingVideoPaused: Writable<boolean> = writable(false)
 export let playingVideoLoop: Writable<boolean> = writable(true)
 export let playingVideoMuted: Writable<boolean> = writable(true)
 
+export type MediaFolderContent = { id: string; path: string; parent: string | null; folders: { path: string; name: string }[]; files: { path: string; name: string; type: string }[] }
+export let mediaFolders: Writable<{ id: string; name: string }[]> = writable([])
+export let mediaFolder: Writable<MediaFolderContent | null> = writable(null)
+
 export let pdfPages: Writable<{ [key: string]: string[] }> = writable({})
 export let scriptureSearchResults: Writable<any> = writable(null)
 
@@ -171,6 +175,8 @@ export const _ = {
     playingVideoPaused,
     playingVideoLoop,
     playingVideoMuted,
+    mediaFolders,
+    mediaFolder,
     pdfPages,
     scriptureSearchResults,
     audio,
