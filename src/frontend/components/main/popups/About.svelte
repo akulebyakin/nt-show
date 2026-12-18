@@ -3,6 +3,7 @@
     import T from "../../helpers/T.svelte"
     import Link from "../../inputs/Link.svelte"
     import MaterialButton from "../../inputs/MaterialButton.svelte"
+    import { NT_SHOW_VERSION } from "../../../values/ntShow"
 
     const assets: { name: string; url: string; title?: string }[] = [
         { name: "CMG Sans (Custom font)", url: "https://www.churchmotiongraphics.com/cmg-sans/" },
@@ -29,11 +30,13 @@
     </div>
 
     <p style="font-size: 0.8em;margin-top: 2px;">
-        <span style="opacity: 0.8;">v{$version}</span>
+        <span style="opacity: 0.8;"><T id="nt.version" /> {NT_SHOW_VERSION}</span>
         <MaterialButton variant="outlined" style="margin-left: 5px;display: inline-flex;min-height: 0;padding: 0 5px;vertical-align: baseline;" on:click={() => activePopup.set("update_manager")} white>
             <T id="about.check_updates" />
         </MaterialButton>
     </p>
+
+    <p style="font-size: 0.75em;opacity: 0.55;margin-top: 4px;"><T id="nt.based_on" /> FreeShow {$version}</p>
 
     <!-- <p>
         <Link url="https://churchapps.org/">ChurchApps</Link>

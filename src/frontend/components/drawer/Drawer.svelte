@@ -123,6 +123,9 @@
         if (mouse) stopResizing()
     })
 
+    // songs are in the library in the left column, the bin opens on media instead
+    $: if ($activeDrawerTab === "shows") activeDrawerTab.set("media")
+
     $: activeBinTab = getActiveBinTab($activeDrawerTab, $drawerTabsData[$activeDrawerTab]?.activeSubTab)
     $: activeTab = activeBinTab?.id
     $: visibleTabs = binTabs.filter((a) => $drawerTabsData[a.drawerTab]?.enabled !== false && getAccess(a.drawerTab).global !== "none" && (!$focusMode || !hiddenInFocusMode.includes(a.id)))
@@ -177,14 +180,6 @@
             if ($activePopup === "show" || shouldOpenReplace()) return
             focusSearch()
 
-            // auto change to "Shows" tab, when closed on a "Media" tab, as commonly people don't change back after adding backgrounds
-            // (not really needed as we have Quick search)
-            const isClosed = $drawer.height <= minHeight
-            const mediaTab = ["media", "audio"].includes($activeDrawerTab)
-            if (isClosed && mediaTab) {
-                activeDrawerTab.set("shows")
-                setDrawerTabData("shows", "all")
-            }
         } else if (ctrlKey === "d" && !isTypingTarget(document.activeElement)) {
             if (!$selected?.id && !$activeEdit.items.length) click(null)
         } else if (e.key === "Enter") {

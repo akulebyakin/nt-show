@@ -40,6 +40,17 @@ export function joinTimeBig(time: number, showHours = true, padding = true) {
     return (days + [h, m, allTimes.s].filter(Boolean).join(":")).replace(" :", " ")
 }
 
+// the language the app is shown in
+function getAppLocale(): string | undefined {
+    const lang = (get(language) || "").replace("_", "-")
+    if (!lang) return undefined
+    try {
+        return Intl.getCanonicalLocales(lang)[0]
+    } catch {
+        return undefined
+    }
+}
+
 // when "undefined", Chromium will use the OS Display Language, we want to prioritize the OS Regional Format
 function getSystemLocale(): string | undefined {
     const locale = (get(os).locale || "").replace("_", "-")
@@ -58,6 +69,8 @@ export function dateToString(date: string | number | Date, short = false): strin
     const locale = getSystemLocale()
 
     if (short) {
+        // NT Show: words like "yesterday" follow the app language (the system locale gave "1 day ago" in a Russian UI)
+        const wordLocale = getAppLocale() || locale
         const now = new Date()
         const startOfToday = new Date(now.getFullYear(), now.getMonth(), now.getDate()).getTime()
         const startOfDate = new Date(date.getFullYear(), date.getMonth(), date.getDate()).getTime()
@@ -66,7 +79,7 @@ export function dateToString(date: string | number | Date, short = false): strin
         if (diffDays >= 0 && diffDays <= 7) {
             if (diffDays === 0) {
                 try {
-                    const rtf = new Intl.RelativeTimeFormat(locale, { numeric: "auto" })
+                    const rtf = new Intl.RelativeTimeFormat(wordLocale, { numeric: "auto" })
                     const res = rtf.format(0, "day")
                     return res.charAt(0).toUpperCase() + res.slice(1)
                 } catch {
@@ -75,7 +88,7 @@ export function dateToString(date: string | number | Date, short = false): strin
             }
             if (diffDays < 7) {
                 try {
-                    const rtf = new Intl.RelativeTimeFormat(locale, { numeric: "always" })
+                    const rtf = new Intl.RelativeTimeFormat(wordLocale, { numeric: "auto" })
                     const res = rtf.format(-diffDays, "day")
                     return res.charAt(0).toUpperCase() + res.slice(1)
                 } catch {
@@ -84,7 +97,7 @@ export function dateToString(date: string | number | Date, short = false): strin
             }
             if (diffDays === 7) {
                 try {
-                    const rtf = new Intl.RelativeTimeFormat(locale, { numeric: "always" })
+                    const rtf = new Intl.RelativeTimeFormat(wordLocale, { numeric: "auto" })
                     const res = rtf.format(-1, "week")
                     return res.charAt(0).toUpperCase() + res.slice(1)
                 } catch {

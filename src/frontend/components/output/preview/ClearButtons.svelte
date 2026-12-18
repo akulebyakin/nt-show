@@ -123,6 +123,8 @@
         </button>
     {/if}
 
+    <p class="label"><T id="nt.clear_title" /> <span class="shortcut">Esc — <T id="nt.clear_everything" /></span></p>
+
     <div class="buttons">
         {#each layers as { id, label, shortcut, cleared, hidden } (id)}
             {#if !hidden}
@@ -173,6 +175,25 @@
         gap: 6px;
     }
 
+    .label {
+        display: flex;
+        justify-content: space-between;
+        align-items: baseline;
+        padding: 0 2px;
+
+        font-size: 11px;
+        font-weight: 600;
+        letter-spacing: 0.08em;
+        text-transform: uppercase;
+        color: var(--text-muted);
+    }
+    .label .shortcut {
+        font-weight: normal;
+        letter-spacing: 0;
+        text-transform: none;
+        opacity: 0.8;
+    }
+
     .buttons {
         display: grid;
         grid-auto-flow: column;
@@ -205,7 +226,7 @@
         height: 32px;
         padding: 0 2px;
 
-        font-size: 11px;
+        font-size: 11.5px;
         white-space: nowrap;
         overflow: hidden;
 
@@ -224,8 +245,12 @@
     }
     .clearLayer.filled,
     .scene {
-        border-color: #55555f;
-        background-color: #34343c;
+        font-weight: 600;
+        border-color: #6a6a76;
+        background-color: #3a3a44;
+    }
+    .clearLayer.filled {
+        box-shadow: inset 0 -2px 0 var(--secondary);
     }
     .timer .clearLayer {
         height: 28px;

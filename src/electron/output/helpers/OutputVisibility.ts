@@ -51,7 +51,11 @@ export class OutputVisibility {
 
         const displays = screen.getAllDisplays()
         const isSingleScreenAutoStartup = autoStartup && displays.length <= 1
-        if (isSingleScreenAutoStartup) return false
+        if (isSingleScreenAutoStartup) {
+            // NT Show: with one display the output stays hidden until LIVE is pressed
+            if (window.isVisible()) this.hideWindow(window)
+            return false
+        }
 
         const bounds: Rectangle = this.resolveOutputBounds(output, autoPosition)
 

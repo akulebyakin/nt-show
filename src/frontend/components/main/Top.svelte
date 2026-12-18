@@ -93,11 +93,11 @@
 
         <div class="tools">
             {#if !settingsDisabled}
-                <TopButton id="outputs" icon="screen" hideLabel />
+                <TopButton id="outputs" icon="screen" hideLabel={false} />
             {/if}
-            <TopButton id="draw" red={$drawTool === "fill" || ($drawTool === "zoom" && $drawSettings.zoom?.size !== 100) || !!($drawTool === "paint" && $paintCache?.length)} hideLabel />
+            <TopButton id="draw" red={$drawTool === "fill" || ($drawTool === "zoom" && $drawSettings.zoom?.size !== 100) || !!($drawTool === "paint" && $paintCache?.length)} hideLabel={false} />
             {#if !settingsDisabled}
-                <TopButton id="settings" hideLabel />
+                <TopButton id="settings" hideLabel={false} />
             {/if}
         </div>
 
@@ -252,6 +252,12 @@
         border-radius: 8px !important;
         border-bottom: none !important;
     }
+    /* short labels next to the icons, so it is clear what they are */
+    .tools :global(button span) {
+        margin-inline-start: 6px;
+        font-size: 0.88em;
+        white-space: nowrap;
+    }
     .tools :global(button.isActive) {
         background-color: var(--primary-lighter) !important;
     }
@@ -298,6 +304,11 @@
         box-shadow: 0 0 0 2px var(--secondary);
     }
 
+    @media screen and (max-width: 1400px) {
+        .tools :global(button span) {
+            display: none;
+        }
+    }
     @media screen and (max-width: 1240px) {
         .logo {
             display: none;

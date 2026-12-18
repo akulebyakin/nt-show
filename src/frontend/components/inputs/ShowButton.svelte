@@ -279,7 +279,15 @@
         const categoryIcon = $categories[trimmed?.category || ""]?.icon
         return categoryIcon === "scripture" || categoryIcon === "presentation" ? categoryIcon : "show"
     }
-    $: details = [kind ? translateText("nt.kind_" + kind, $dictionary) : "", show.layoutInfo?.name || "", Number(showDuration) ? joinTime(secondsToTime(showDuration)) : ""].filter(Boolean).join(" · ")
+    // a song says nothing with "Song": its key and arrangement help more
+    $: songKey = kind === "show" ? ($showsCache[id]?.meta?.key || "").trim() : ""
+    $: arrangement = show.layoutInfo?.name || (kind === "show" ? getArrangementName($showsCache[id]) : "")
+    function getArrangementName(cached: any) {
+        const layouts = cached?.layouts || {}
+        if (Object.keys(layouts).length < 2) return ""
+        return layouts[cached.settings?.activeLayout || ""]?.name || ""
+    }
+    $: details = [kind && kind !== "show" ? translateText("nt.kind_" + kind, $dictionary) : "", songKey ? `${translateText("nt.song_key", $dictionary)} ${songKey}` : "", arrangement, Number(showDuration) ? joinTime(secondsToTime(showDuration)) : ""].filter(Boolean).join(" · ")
     // only icons that tell something about the state
     $: showIcon = !isProject || show.played || show.locked || iconID === "private"
 
