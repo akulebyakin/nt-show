@@ -7,7 +7,9 @@ NT Show работает на Mac с Apple Silicon (M1 и новее). Mac на 
 
 1. Скачайте `NTShow-arm64.dmg` со страницы [последнего релиза](https://github.com/akulebyakin/nt-show/releases/latest).
 2. Откройте файл и перетащите **NT Show** в **Программы**.
-3. Запустите NT Show.
+3. Запустите NT Show. При первом запуске откроется приветствие с выбором языка.
+
+![Первый запуск NT Show](../../assets/screens/welcome.webp)
 
 ## Если macOS не открывает приложение
 

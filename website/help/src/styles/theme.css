@@ -56,10 +56,22 @@ h1#_top {
 }
 
 /* Узкий скриншот телефона не растягивается на всю ширину. */
-.sl-markdown-content img[alt^="Пульт"] {
+.sl-markdown-content img[alt^="Пульт"],
+.sl-markdown-content img[alt^="Плейлист служения"],
+.sl-markdown-content img[alt^="Правая колонка"] {
   max-width: 300px;
 }
 
 .starlight-aside {
   border-radius: 0.875rem;
+}
+
+/* Narrow dialogs and cards: don't blow them up to full column width */
+.sl-markdown-content img[alt^="Выбор выхода"],
+.sl-markdown-content img[alt^="Подключение"],
+.sl-markdown-content img[alt^="Первый запуск"],
+.sl-markdown-content img[alt^="Быстрый ввод"],
+.sl-markdown-content img[alt^="Вход AI"] {
+  max-width: 560px;
+  width: 100%;
 }

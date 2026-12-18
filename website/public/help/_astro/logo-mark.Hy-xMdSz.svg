@@ -1,0 +1,14 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 6 240 150" width="480" height="300" role="img" aria-label="NT Show">
+<defs>
+<radialGradient id="lhorizon" gradientUnits="userSpaceOnUse" cx="120" cy="180" r="100" gradientTransform="translate(120 180) scale(2.56 1) translate(-120 -180)">
+  <stop offset=".60" stop-color="#05070f"/><stop offset=".612" stop-color="#5b9bff" stop-opacity=".55"/>
+  <stop offset=".66" stop-color="#5b9bff" stop-opacity=".08"/><stop offset=".74" stop-color="#5b9bff" stop-opacity="0"/>
+</radialGradient>
+<filter id="ldrop" x="-40%" y="-40%" width="180%" height="200%"><feDropShadow dx="0" dy="20" stdDeviation="20" flood-color="#000" flood-opacity=".5"/></filter>
+<clipPath id="lfront"><rect x="40" y="30" width="160" height="100" rx="14"/></clipPath></defs>
+<rect x="40" y="30" width="160" height="100" rx="14" fill="#f0a742" transform="translate(120 80) rotate(-10) translate(-26 8) translate(-120 -80)"/>
+<rect x="40" y="30" width="160" height="100" rx="14" fill="#4fb3bf" transform="translate(120 80) rotate(10) translate(26 8) translate(-120 -80)"/>
+<g filter="url(#ldrop)"><rect x="40" y="30" width="160" height="100" rx="14" fill="#0a0f1f"/></g>
+<g clip-path="url(#lfront)"><rect x="40" y="30" width="160" height="100" rx="14" fill="url(#lhorizon)"/></g>
+<rect x="40.5" y="30.5" width="159" height="99" rx="13.5" fill="none" stroke="#fff" stroke-opacity=".12"/>
+</svg>
