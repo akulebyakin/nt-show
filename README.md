@@ -11,7 +11,17 @@
   <img alt="Platform" src="https://img.shields.io/badge/platform-macOS-lightgrey.svg?style=for-the-badge" />
 </p>
 
-> ⚠️ Проект в активной разработке. Готовых сборок пока нет.
+<p align="center">
+  <a href="https://github.com/akulebyakin/nt-show/releases/latest"><b>Скачать для Mac (Apple Silicon)</b></a>
+  &nbsp;·&nbsp;
+  <a href="https://ntshow.app">ntshow.app</a>
+</p>
+
+<p align="center">
+  <img src="docs/screenshots/main.jpg" alt="Главный экран NT Show: плейлист служения, слайды песни с цветными группами, эфир и медиа" width="100%" />
+</p>
+
+> ⚠️ Проект в активной разработке: это первая тестовая версия.
 
 ## Что это
 
@@ -24,7 +34,18 @@ NT Show — форк [FreeShow](https://github.com/ChurchApps/FreeShow) со с�
 
 ## Скриншоты
 
-Появятся после первой версии нового интерфейса. Пока смотрите [макеты](https://claude.ai/artifact/8NSccVetydZ9b8g4qKzzja).
+Главный экран (вверху): библиотека и плейлист служения слева, слайды песни с цветными группами в центре, эфир и кнопки очистки справа, медиа снизу.
+
+**Редактор.** Слайд крупно, текст песни целиком (вставьте текст, слайды разобьются сами) и аранжировка, которую можно собрать перетаскиванием.
+
+![Редактор](docs/screenshots/editor.jpg)
+
+<table>
+  <tr>
+    <td width="50%"><b>Экраны и трансляция.</b> Что сейчас в эфире, все выходы и запись.<br><br><img src="docs/screenshots/screens.jpg" alt="Экраны и трансляция" /></td>
+    <td width="50%"><b>NT Cloud.</b> Песни, плейлисты и медиа одинаковые на всех компьютерах церкви, папки Google Drive.<br><br><img src="docs/screenshots/cloud.jpg" alt="NT Cloud" /></td>
+  </tr>
+</table>
 
 ## План
 
