@@ -35,6 +35,13 @@ body,
     overscroll-behavior: none;
 }
 
+/* --kb: height of the open iPhone keyboard */
+#app {
+    position: relative;
+    height: calc(100% - var(--kb, 0px));
+    transition: height 0.25s ease-out;
+}
+
 button {
     font-family: inherit;
     cursor: pointer;

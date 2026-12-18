@@ -1,6 +1,7 @@
 // Small wrappers around native features; they do nothing in a plain browser.
 import { Capacitor, registerPlugin, type PluginListenerHandle } from "@capacitor/core"
 import { Haptics, ImpactStyle } from "@capacitor/haptics"
+import { Keyboard } from "@capacitor/keyboard"
 import { StatusBar, Style } from "@capacitor/status-bar"
 
 export const isNative = Capacitor.isNativePlatform()
@@ -13,6 +14,14 @@ export function setupStatusBar() {
     if (!isNative) return
     StatusBar.setStyle({ style: Style.Dark }).catch(() => {})
     if (Capacitor.getPlatform() === "android") StatusBar.setOverlaysWebView({ overlay: true }).catch(() => {})
+}
+
+/** Keeps text fields above the iPhone keyboard: its height goes to --kb and the app shrinks by it (Android resizes by itself). */
+export function setupKeyboard() {
+    if (!isNative || Capacitor.getPlatform() !== "ios") return
+    const set = (height: number) => document.documentElement.style.setProperty("--kb", `${height}px`)
+    Keyboard.addListener("keyboardWillShow", ({ keyboardHeight }) => set(keyboardHeight)).catch(() => {})
+    Keyboard.addListener("keyboardWillHide", () => set(0)).catch(() => {})
 }
 
 /** A Mac with NT Show found on the local network (Bonjour service _freeshow._udp). */
