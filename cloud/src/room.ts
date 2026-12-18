@@ -6,6 +6,7 @@
 import { DurableObject } from "cloudflare:workers"
 import { applyOps, diffDoc, docHash, isDocKind, normalizeDoc, pathId, type ClientMessage, type DocKind, type DocMeta, type Op, type PresenceUser, type ServerMessage } from "../../src/frontend/utils/ntCloud/ops"
 import type { Env } from "./index"
+import { runTool, type AgentStore, type Catalog, type ToolResult } from "./agent"
 
 export interface MemberInfo {
     churchId: string
@@ -95,6 +96,21 @@ export class ChurchRoom extends DurableObject<Env> {
         const path = url.pathname
 
         if (path === "/ws") return this.openSocket(request, member)
+        if (path === "/catalog") {
+            if (request.method === "GET") return json({ catalog: this.catalog() })
+            if (request.method !== "PUT") return json({ error: "Method not allowed" }, 405)
+            if (member.role === "viewer") return json({ error: "Read only access" }, 403)
+            const body = (await request.json().catch(() => null)) as Catalog | null
+            if (!body || typeof body !== "object") return json({ error: "Invalid JSON" }, 400)
+            const list = (value: unknown, extra: string[] = []) =>
+                (Array.isArray(value) ? value : [])
+                    .filter((a) => a && typeof a.id === "string" && typeof a.name === "string")
+                    .slice(0, 2000)
+                    .map((a) => Object.fromEntries([["id", a.id.slice(0, 100)], ["name", a.name.slice(0, 200)], ...extra.filter((k) => Array.isArray(a[k])).map((k) => [k, a[k].slice(0, 20).map(String)])]))
+            const catalog: Catalog = { actions: list(body.actions, ["tags"]), templates: list(body.templates), overlays: list(body.overlays), device: str(body.device, 80) || member.memberName, updatedAt: Date.now() }
+            this.sql.exec("INSERT INTO meta (k, v) VALUES ('catalog', ?) ON CONFLICT(k) DO UPDATE SET v = excluded.v", JSON.stringify(catalog))
+            return json({ ok: true })
+        }
         if (path === "/index" && request.method === "GET") return json({ docs: this.index(), users: this.presence() })
 
         const match = path.match(/^\/docs\/([a-z]+)\/([^/]+)$/)
@@ -126,6 +142,42 @@ export class ChurchRoom extends DurableObject<Env> {
         }
 
         return json({ error: "Not found" }, 404)
+    }
+
+    // AI AGENTS (MCP tools, see agent.ts and mcp.ts), called by the Worker over RPC
+
+    async agentTool(member: MemberInfo, name: string, args: unknown): Promise<ToolResult> {
+        this.rememberChurch(member)
+        const room = this
+        const store: AgentStore = {
+            churchName: member.churchName,
+            list(kind) {
+                return room.sql
+                    .exec<DocRow>("SELECT id, name, version, updated_at, json FROM docs WHERE kind = ? AND deleted = 0", kind)
+                    .toArray()
+                    .map((row) => {
+                        let parsed: any
+                        return { id: row.id, name: row.name || "", version: row.version, updatedAt: row.updated_at, doc: () => (parsed ??= JSON.parse(row.json)) }
+                    })
+            },
+            get(kind, id) {
+                const row = room.getRow(kind, id)
+                if (!row || row.deleted) return null
+                return { version: row.version, doc: JSON.parse(row.json) }
+            },
+            change(kind, id, ops, base) {
+                return room.change(kind, id, { mode: "patch", ops, base }, member, null)
+            },
+            catalog: () => room.catalog(),
+            online: () => room.presence().map((u) => ({ name: u.name, device: u.deviceName, live: u.live || undefined, activeShow: u.activeShow })),
+            mediaExists: async (sha) => !!(await room.env.BUCKET.head(`churches/${member.churchId}/media/${sha}`))
+        }
+        return runTool(name, args, store, { memberId: member.memberId, memberName: member.memberName, role: member.role })
+    }
+
+    catalog(): Catalog | null {
+        const row = this.sql.exec<{ v: string }>("SELECT v FROM meta WHERE k = 'catalog'").toArray()[0]
+        return row ? JSON.parse(row.v) : null
     }
 
     // WEBSOCKETS
