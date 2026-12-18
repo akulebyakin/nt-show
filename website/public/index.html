@@ -51,18 +51,40 @@ a{color:#c9d6ff}a:hover{color:#f2f2f4}
 @keyframes kb{from{transform:scale(1)}to{transform:scale(1.12)}}
 .x2{animation:x2 8s infinite}.x2b{opacity:0;animation:x2b 8s infinite}.b2{animation:b2 8s infinite}.b2b{animation:b2b 8s infinite}.kb{animation:kb 12s ease-in-out infinite alternate}
 </style>
+<style>
+@media (max-width: 600px){
+.hdr{flex-wrap:nowrap!important;padding:16px 20px!important;gap:12px!important}
+.hdr img{width:32px!important;height:32px!important}
+.hdr a{padding:10px 16px!important;font-size:14px!important}
+.words{height:150px!important}
+}
+.appfit>div{transform-origin:0 0}
+</style>
+<script>
+(function(){
+  function fit(){
+    document.querySelectorAll('.appfit').forEach(function(w){
+      var a=w.firstElementChild, W=960, cw=w.clientWidth;
+      if(cw<W){var k=cw/W;a.style.width=W+'px';a.style.transform='scale('+k+')';w.style.height=(a.offsetHeight*k)+'px';}
+      else{a.style.width='';a.style.transform='';w.style.height='';}
+    });
+  }
+  window.addEventListener('resize',fit);window.addEventListener('load',fit);document.addEventListener('DOMContentLoaded',fit);
+  if(window.ResizeObserver)document.addEventListener('DOMContentLoaded',function(){document.querySelectorAll('.appfit').forEach(function(w){new ResizeObserver(fit).observe(w.firstElementChild)})});
+})();
+</script>
 </head>
 <body>
 <div style="font-family: Montserrat, system-ui, sans-serif; color: #f2f2f4; background: #000000; overflow: hidden">
-<header style="max-width: 1240px; margin: 0 auto; padding: 24px 32px; display: flex; flex-wrap: wrap; gap: 16px; align-items: center; justify-content: space-between">
+<header class="hdr" style="max-width: 1240px; margin: 0 auto; padding: 24px 32px; display: flex; flex-wrap: wrap; gap: 16px; align-items: center; justify-content: space-between">
   <span style="display: flex; align-items: center; gap: 12px"><img src="/media/icon-256.png" alt="" style="width: 38px; height: 38px"><span style="font-family: Montserrat, sans-serif; font-weight: 700; font-size: 19px; color: #f2f2f4">NT Show</span></span>
-  <span style="display: flex; align-items: center; gap: 12px"><a href="https://github.com/akulebyakin/nt-show/releases" style="background: #ffffff; color: #000; text-decoration: none; font-weight: 700; font-size: 15px; padding: 12px 20px; border-radius: 999px; white-space: nowrap">Скачать для Mac</a></span>
+  <span style="display: flex; align-items: center; gap: 12px"><a href="https://github.com/akulebyakin/nt-show/releases/latest" style="background: #ffffff; color: #000; text-decoration: none; font-weight: 700; font-size: 15px; padding: 12px 20px; border-radius: 999px; white-space: nowrap">Скачать для Mac</a></span>
 </header>
 <section style="position: relative; text-align: center; padding: 30px 32px 0">
   <div aria-hidden="true" style="position: absolute; left: 50%; top: 0; width: 1400px; height: 1100px; margin-left: -700px; background: conic-gradient(from 180deg at 50% 0%, rgba(255,255,255,0) 158deg, rgba(200,215,255,.14) 180deg, rgba(255,255,255,0) 202deg); pointer-events: none"></div>
   <div style="position: relative"><a href="https://freeshow.app" style="display: inline-flex; align-items: center; gap: 8px; padding: 8px 14px; border: 1px solid #24242a; border-radius: 999px; font-size: 14px; color: #a0a0aa; text-decoration: none; "><span style="width: 7px; height: 7px; border-radius: 50%; background: #9db8ff"></span>Форк FreeShow · GPL-3.0</a></div>
-  <div style="position: relative; height: 240px; margin-top: 24px"><h1 class="w1" style="position: absolute; inset: 0; margin: 0; display: flex; align-items: center; justify-content: center; font-family: Montserrat, sans-serif; font-weight: 900; font-size: clamp(64px, 12vw, 180px); line-height: 1; letter-spacing: -0.04em">Песни</h1><p aria-hidden="true" class="w2" style="position: absolute; inset: 0; margin: 0; display: flex; align-items: center; justify-content: center; font-family: Montserrat, sans-serif; font-weight: 900; font-size: clamp(64px, 12vw, 180px); line-height: 1; letter-spacing: -0.04em">Библия</p><p aria-hidden="true" class="w3" style="position: absolute; inset: 0; margin: 0; display: flex; align-items: center; justify-content: center; font-family: Montserrat, sans-serif; font-weight: 900; font-size: clamp(64px, 12vw, 180px); line-height: 1; letter-spacing: -0.04em">Видео</p><p aria-hidden="true" class="w4" style="position: absolute; inset: 0; margin: 0; display: flex; align-items: center; justify-content: center; font-family: Montserrat, sans-serif; font-weight: 900; font-size: clamp(64px, 12vw, 180px); line-height: 1; letter-spacing: -0.04em">Облако</p><p aria-hidden="true" class="w5" style="position: absolute; inset: 0; margin: 0; display: flex; align-items: center; justify-content: center; font-family: Montserrat, sans-serif; font-weight: 900; font-size: clamp(64px, 12vw, 180px); line-height: 1; letter-spacing: -0.04em">Эфир</p></div>
-  <div style="position: relative; max-width: 1180px; margin: 24px auto 0"><div role="img" aria-label="Окно NT Show: песня выводится на экран, слайды переключаются" style="overflow-x: auto; border-radius: 14px">
+  <div class="words" style="position: relative; height: 240px; margin-top: 24px"><h1 class="w1" style="position: absolute; inset: 0; margin: 0; display: flex; align-items: center; justify-content: center; font-family: Montserrat, sans-serif; font-weight: 900; font-size: clamp(64px, 12vw, 180px); line-height: 1; letter-spacing: -0.04em">Песни</h1><p aria-hidden="true" class="w2" style="position: absolute; inset: 0; margin: 0; display: flex; align-items: center; justify-content: center; font-family: Montserrat, sans-serif; font-weight: 900; font-size: clamp(64px, 12vw, 180px); line-height: 1; letter-spacing: -0.04em">Библия</p><p aria-hidden="true" class="w3" style="position: absolute; inset: 0; margin: 0; display: flex; align-items: center; justify-content: center; font-family: Montserrat, sans-serif; font-weight: 900; font-size: clamp(64px, 12vw, 180px); line-height: 1; letter-spacing: -0.04em">Видео</p><p aria-hidden="true" class="w4" style="position: absolute; inset: 0; margin: 0; display: flex; align-items: center; justify-content: center; font-family: Montserrat, sans-serif; font-weight: 900; font-size: clamp(64px, 12vw, 180px); line-height: 1; letter-spacing: -0.04em">Облако</p><p aria-hidden="true" class="w5" style="position: absolute; inset: 0; margin: 0; display: flex; align-items: center; justify-content: center; font-family: Montserrat, sans-serif; font-weight: 900; font-size: clamp(64px, 12vw, 180px); line-height: 1; letter-spacing: -0.04em">Эфир</p></div>
+  <div style="position: relative; max-width: 1180px; margin: 24px auto 0"><div role="img" aria-label="Окно NT Show: песня выводится на экран, слайды переключаются" class="appfit" style="overflow: hidden; border-radius: 14px">
 <div style="min-width: 960px; background: #141416; border: 1px solid #2c2c33; border-radius: 14px; overflow: hidden; font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Inter, sans-serif; color: #e9e9ee; box-shadow: 0 50px 140px rgba(0,0,0,.65); text-align: left">
   <div style="display: flex; align-items: center; gap: 14px; padding: 9px 14px; background: #1a1a1d; border-bottom: 1px solid #2c2c33">
     <span style="display: flex; gap: 7px"><span style="width: 11px; height: 11px; border-radius: 50%; background: #ff5f57"></span><span style="width: 11px; height: 11px; border-radius: 50%; background: #febc2e"></span><span style="width: 11px; height: 11px; border-radius: 50%; background: #28c840"></span></span>
@@ -140,7 +162,7 @@ a{color:#c9d6ff}a:hover{color:#f2f2f4}
   <div style="display: flex; flex-direction: column; align-items: center; gap: 12px"><svg role="img" aria-label="Mac" width="150" height="100" viewBox="0 0 150 100" fill="none" stroke="#9db8ff" stroke-width="3"><rect x="20" y="6" width="110" height="72" rx="6"></rect><path d="M6 90h138" stroke-linecap="round"></path></svg><span style="font-size: 15px; color: #f2f2f4">macOS</span></div>
   <div style="display: flex; flex-direction: column; align-items: center; gap: 12px; opacity: .55"><svg role="img" aria-label="iPhone" width="56" height="100" viewBox="0 0 56 100" fill="none" stroke="#a0a0aa" stroke-width="3"><rect x="4" y="4" width="48" height="92" rx="10"></rect></svg><span style="font-size: 15px; color: #f2f2f4">iOS · скоро</span></div>
   <div style="display: flex; flex-direction: column; align-items: center; gap: 12px; opacity: .55"><svg role="img" aria-label="Android" width="56" height="100" viewBox="0 0 56 100" fill="none" stroke="#a0a0aa" stroke-width="3"><rect x="4" y="4" width="48" height="92" rx="6"></rect></svg><span style="font-size: 15px; color: #f2f2f4">Android · скоро</span></div>
-</div><a href="https://github.com/akulebyakin/nt-show/releases" style="background: #ffffff; color: #000; text-decoration: none; font-weight: 700; font-size: 17px; padding: 18px 32px; border-radius: 999px; white-space: nowrap">Скачать для macOS</a></section>
+</div><a href="https://github.com/akulebyakin/nt-show/releases/latest" style="background: #ffffff; color: #000; text-decoration: none; font-weight: 700; font-size: 17px; padding: 18px 32px; border-radius: 999px; white-space: nowrap">Скачать для macOS</a></section>
 <footer style="border-top: 1px solid #24242a"><div style="max-width: 1240px; margin: 0 auto; padding: 28px 32px; display: flex; flex-wrap: wrap; gap: 16px; justify-content: space-between; align-items: center; font-size: 14px; color: #a0a0aa"><span>NT Show · <a href="https://freeshow.app" style="color: #a0a0aa">форк FreeShow</a> · GPL-3.0</span><span style="display: flex; gap: 20px"><a href="https://github.com/akulebyakin/nt-show" style="color: #a0a0aa">GitHub</a><a href="https://github.com/ChurchApps/FreeShow" style="color: #a0a0aa">FreeShow</a></span></div></footer>
 </div>
 </body>
