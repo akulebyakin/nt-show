@@ -11,7 +11,8 @@ const config: CapacitorConfig = {
     server: { androidScheme: "http" },
     plugins: {
         SplashScreen: { launchShowDuration: 0, backgroundColor: "#0c0c0d" },
-        Keyboard: { resize: "native", resizeOnFullScreen: true }
+        // iOS: the app makes room for the keyboard itself (setupKeyboard), SwiftUI undoes the plugin's own resize
+        Keyboard: { resize: "none", resizeOnFullScreen: true }
     }
 }
 

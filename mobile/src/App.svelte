@@ -6,7 +6,7 @@
     import Remote from "./components/Remote.svelte"
     import Service from "./components/Service.svelte"
     import TabBar from "./components/TabBar.svelte"
-    import { setupStatusBar } from "./lib/native"
+    import { setupKeyboard, setupStatusBar } from "./lib/native"
     import { connect, openShow, status } from "./lib/remote"
 
     let tab: "remote" | "service" = "remote"
@@ -17,6 +17,7 @@
 
     onMount(() => {
         setupStatusBar()
+        setupKeyboard()
         // previews and tests: ?host=192.168.0.27[:5510]
         const param = new URLSearchParams(location.search).get("host")
         if (param) {
