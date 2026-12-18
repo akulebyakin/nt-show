@@ -97,7 +97,6 @@ import {
     transitionData,
     variableTags,
     variables,
-    version,
     videoMarkers
 } from "./../stores"
 import { checkForUpdates } from "./checkForUpdates"
@@ -105,6 +104,7 @@ import { DEFAULT_WIDTH, isMainWindow, PANEL_WIDTHS, startAutosave } from "./comm
 import { setLanguage } from "./language"
 import { startRemoteController } from "./remoteController"
 import { send } from "./request"
+import { NT_SHOW_VERSION } from "../values/ntShow"
 
 export function updateSyncedSettings(data: any) {
     if (!data || !Object.keys(data).length) return
@@ -325,7 +325,7 @@ const updateList: { [key in SaveListSettings | SaveListSyncedSettings]: any } = 
     alertUpdates: (v: any) => {
         alertUpdates.set(v !== false)
         // make sure "special" is set before checking
-        setTimeout(() => checkForUpdates(get(version)), 50)
+        setTimeout(() => checkForUpdates(NT_SHOW_VERSION), 50)
     },
     autoOutput: (v: any) => autoOutput.set(v),
     maxConnections: (v: any) => maxConnections.set(v),

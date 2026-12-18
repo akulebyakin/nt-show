@@ -2,7 +2,8 @@
     import { onMount } from "svelte"
     import { Main } from "../../../../types/IPC/Main"
     import { sendMain } from "../../../IPC/main"
-    import { alertUpdates, special, version } from "../../../stores"
+    import { alertUpdates, special } from "../../../stores"
+    import { NT_SHOW_VERSION } from "../../../values/ntShow"
     import { getUpdateData } from "../../../utils/checkForUpdates"
     import Loader from "../Loader.svelte"
     import T from "../../helpers/T.svelte"
@@ -36,7 +37,7 @@
         hasUpdate = false
 
         try {
-            const currentVersion = $version
+            const currentVersion = NT_SHOW_VERSION
             const includeBeta = currentVersion.includes("-beta") || $special.betaVersionAlert
             const updateData = await getUpdateData(currentVersion, includeBeta)
 
@@ -59,8 +60,9 @@
 
     onMount(checkUpdates)
 
-    $: isBeta = $version.includes("-beta")
-    $: versionsMatch = !!latestVersion && $version === latestVersion
+    // NT Show compares its own version with the release tags (package.json keeps the FreeShow version)
+    const isBeta = NT_SHOW_VERSION.includes("-beta")
+    $: versionsMatch = !!latestVersion && NT_SHOW_VERSION === latestVersion
 </script>
 
 <div class="settings">
@@ -76,7 +78,7 @@
 
 {#if !loading && !versionsMatch && latestVersion}
     <div class="versions">
-        <span class="value">v{$version}</span>
+        <span class="value">v{NT_SHOW_VERSION}</span>
         <span class="label" style="color: var(--secondary);font-weight: bold;">→</span>
         <span class="value">v{latestVersion}</span>
     </div>

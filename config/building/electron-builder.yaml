@@ -1,6 +1,6 @@
 appId: app.ntshow
 productName: NT Show
-artifactName: NTShow-${version}-${arch}.${ext}
+artifactName: NTShow-${arch}.${ext}
 electronLanguages:
     - en-US
 
