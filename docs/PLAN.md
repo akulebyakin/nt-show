@@ -23,7 +23,7 @@
 | Стрим и запись | `src/electron/streaming/RtmpStreamer.ts`, `OutputRecording.ts`, `encoderProfiles.ts` | RTMP-трансляция через ffmpeg, аппаратное кодирование VideoToolbox на Mac уже поддержано. |
 | NDI / OMT / Blackmagic | `src/electron/ndi`, `src/electron/blackmagic`, `src/electron/omt` | Выходы для vMix/OBS/ATEM. |
 | Веб-пульт, сцена | `src/server/remote`, `src/server/stage`, `src/server/controller` | Веб-приложения, которые открываются на телефоне в той же сети. |
-| Сборка под Mac | `config/building/electron-builder.yaml` | DMG и ZIP для Intel и Apple Silicon. Подпись и нотаризация выключены (`notarize: false`). |
+| Сборка под Mac | `config/building/electron-builder.yaml` | DMG и ZIP только для Apple Silicon (M1 и новее), Intel не собираем. Подпись и нотаризация выключены (`notarize: false`). |
 
 Вывод: стримы, видео, NDI и даже R2 уже есть. Главная работа — новый интерфейс и **настоящая
 мгновенная синхронизация** вместо выгрузки архива.
@@ -149,7 +149,7 @@
 
 | Платформа | Что делаем |
 |---|---|
-| **macOS** (основная) | Electron-приложение. Сборка DMG для Apple Silicon и Intel. Для установки без предупреждений нужен Apple Developer ID (99 $/год) и нотаризация. |
+| **macOS** (основная) | Electron-приложение. Сборка DMG только для Apple Silicon (M1 и новее). Для установки без предупреждений нужен Apple Developer ID (99 $/год) и нотаризация. |
 | **iOS / Android** | Отдельное лёгкое приложение: пульт (вперёд/назад, плейлист), правка текста песен, загрузка видео с телефона. Основа — существующий веб-пульт `src/server/remote`, упакованный в Capacitor, но подключённый к NT Cloud, а не только к локальной сети. |
 | Windows / Linux | Собираются из того же кода, отдельно не тестируем на первом этапе. |
 

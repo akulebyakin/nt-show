@@ -76,13 +76,12 @@ mac:
         - "**/node_modules/macadam/**/*.node"
         - "**/node_modules/openmediatransport/**"
     target:
+        # NT Show: Apple Silicon only (M1 and newer), no Intel builds
         - target: dmg
           arch:
-              - x64
               - arm64
         - target: zip
           arch:
-              - x64
               - arm64
     category: public.app-category.utilities
     hardenedRuntime: true
