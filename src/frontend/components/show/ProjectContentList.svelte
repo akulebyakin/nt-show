@@ -14,6 +14,7 @@
     import { clone } from "../helpers/array"
     import { fadeColor } from "../helpers/color"
     import { history } from "../helpers/history"
+    import { loadShows } from "../helpers/setShow"
     import Icon from "../helpers/Icon.svelte"
     import { getExtension, getFileName, getMediaType, removeExtension } from "../helpers/media"
     import T from "../helpers/T.svelte"
@@ -100,6 +101,15 @@
     $: projectReadOnly = readOnly || profile[activeProjectParent] === "read" || tree.find((a) => a.id === activeProjectParent)?.readOnly
 
     $: projectItemsList = currentProject?.shows || []
+
+    // NT Show: songs in the playlist show their key, which is only in the full show
+    let loadedFor = ""
+    $: if (projectId && projectItemsList.length && loadedFor !== projectId) loadPlaylistShows()
+    function loadPlaylistShows() {
+        loadedFor = projectId || ""
+        const ids = projectItemsList.filter((a) => a && (a.type || "show") === "show").map((a) => a.id)
+        if (ids.length) loadShows(ids)
+    }
 
     $: lessVisibleSection = projectItemsList.length > 10 || projectItemsList.length < 1 || projectItemsList.some((a) => a.type === "section")
 

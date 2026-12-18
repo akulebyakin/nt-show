@@ -276,7 +276,9 @@ export class OutputLifecycle {
         }
 
         window.setSkipTaskbar(!!options.skipTaskbar)
-        if (isMac && !osr) window.minimize()
+        // hidden until the output is turned on. NT Show: a panel (an output that stays on top) can't be minimized:
+        // minimize() put it on the screen as a black window, also on a Mac with one display
+        if (isMac && !osr && options.type !== "panel") window.minimize()
 
         window.once("show", () => {
             if (options.alwaysOnTop) setOutputAlwaysOnTop(window, true)

@@ -20,6 +20,15 @@
 
     export let disableTransitions = false
 
+    function isOutputEmpty(output: Output, style: any) {
+        const out = output.out || {}
+        if (style?.backgroundImage) return false
+        if (out.slide || out.background || out.transition) return false
+        if (Array.isArray(out.overlays) && out.overlays.length) return false
+        if (Array.isArray(out.effects) && out.effects.length) return false
+        return true
+    }
+
     $: enabledOuts = sortObject(sortByName(keysToID($outputs).filter((a) => a.enabled)), "stageOutput")
     // the show page has its own section for the stage outputs (StageMonitor)
     $: mainOuts = enabledOuts.filter((a) => !a.stageOutput)
@@ -282,6 +291,14 @@ aria-label={fullscreen ? "Exit fullscreen preview" : "Toggle fullscreen preview"
             <div class="previewContainer" class:onAir={onAir && !fullscreen}>
                 <PreviewOutput outputId={output.id} {disableTransitions} disabled={outs.length > 1 && !fullscreen && !output?.active} {fullscreen} />
 
+                <!-- NT Show: say that nothing is shown, a plain black box looks broken -->
+                {#if !fullscreen && isOutputEmpty(output, style)}
+                    <div class="emptyOutput">
+                        <Icon id="hide" size={1.4} white />
+                        <span><T id="nt.no_output" /></span>
+                    </div>
+                {/if}
+
                 <!-- BADGES (LIVE / REC) -->
                 {#if !fullscreen}
                     <div class="badges">
@@ -516,6 +533,22 @@ aria-label={fullscreen ? "Exit fullscreen preview" : "Toggle fullscreen preview"
         border-radius: 2px;
         pointer-events: none;
         z-index: 10;
+    }
+
+    .emptyOutput {
+        position: absolute;
+        inset: 0;
+        display: flex;
+        flex-direction: column;
+        align-items: center;
+        justify-content: center;
+        gap: 6px;
+
+        font-size: 0.85em;
+        color: var(--text-muted, rgb(255 255 255 / 0.5));
+        opacity: 0.7;
+        pointer-events: none;
+        z-index: 1;
     }
 
     /* NT Show: live output frame */

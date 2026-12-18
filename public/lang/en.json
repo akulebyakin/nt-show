@@ -312,7 +312,8 @@
         "_title_display": "Present",
         "_title_display_stop": "Stop presentation",
         "again_confirm": "Click again to confirm",
-        "_title_outputs": "Screens and streaming"
+        "_title_outputs": "Screens and streaming",
+        "outputs": "Screens"
     },
     "empty": {
         "general": "Nothing here",
@@ -1948,7 +1949,7 @@
     "nt": {
         "show": "Show",
         "edit": "Editor",
-        "reflow": "Reflow",
+        "reflow": "Text",
         "scripture": "Bible",
         "stage": "Stage",
         "search": "Search songs, media, Bible verses",
@@ -2100,6 +2101,20 @@
         "remote_pause": "Pause",
         "remote_reset": "Reset",
         "remote_until": "until",
-        "remote_search": "Search songs"
+        "remote_search": "Search songs",
+        "version": "Version",
+        "based_on": "Based on",
+        "splash_title": "Pick a song",
+        "splash_hint": "Click a song in the library or the service playlist on the left. Its slides will show here.",
+        "splash_edit_title": "Nothing to edit",
+        "splash_edit_hint": "Pick a song in the library or the playlist to edit its slides.",
+        "splash_search": "Quick search",
+        "no_output": "Nothing on screen",
+        "no_stage": "No stage layout",
+        "no_stage_hint": "Click to choose what the musicians see",
+        "clear_title": "Clear",
+        "clear_everything": "clear all",
+        "song_key": "Key",
+        "library_search": "Search songs"
     }
 }
