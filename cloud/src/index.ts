@@ -2,6 +2,9 @@
 // documents and live updates in the church's Durable Object, media files in R2.
 
 import { ChurchRoom, json, type MemberInfo } from "./room"
+import { handleMcp } from "./mcp"
+import { authorize, oauthMetadata, register, resourceMetadata, token } from "./oauth"
+import { DAY, inviteCode, normalizeCode, randomToken, sha256 } from "./util"
 
 export { ChurchRoom }
 
@@ -14,7 +17,7 @@ export interface Env {
 
 type Role = MemberInfo["role"]
 const ROLES: Role[] = ["owner", "editor", "viewer"]
-const VERSION = "0.1.0"
+const VERSION = "0.2.0"
 
 // single uploads up to 95 MB, bigger files use multipart uploads (parts of 5 MB to 95 MB)
 const MAX_SINGLE_UPLOAD = 95 * 1024 * 1024
@@ -43,10 +46,24 @@ async function route(request: Request, env: Env): Promise<Response> {
     if (path === "/api/churches" && method === "POST") return createChurch(request, env)
     if (path === "/api/join" && method === "POST") return join(request, env)
 
+    // AI AGENTS: OAuth sign-in with an invite code, then MCP
+
+    if (path === "/.well-known/oauth-authorization-server") return json(oauthMetadata(url.origin))
+    if (path === "/.well-known/oauth-protected-resource" || path === "/.well-known/oauth-protected-resource/mcp") return json(resourceMetadata(url.origin))
+    if (path === "/oauth/register" && method === "POST") return register(request, env)
+    if (path === "/oauth/authorize" && (method === "GET" || method === "POST")) return authorize(request, env)
+    if (path === "/oauth/token" && method === "POST") return token(request, env)
+
     // MEMBERS ONLY
 
     const member = await authenticate(request, env)
-    if (!member) return json({ error: "Unauthorized" }, 401)
+    if (!member) {
+        if (path === "/mcp") return new Response(JSON.stringify({ error: "Unauthorized" }), { status: 401, headers: { "content-type": "application/json", "www-authenticate": `Bearer resource_metadata="${url.origin}/.well-known/oauth-protected-resource"` } })
+        return json({ error: "Unauthorized" }, 401)
+    }
+
+    if (path === "/mcp") return handleMcp(request, env, member)
+    if (path === "/api/catalog" && (method === "GET" || method === "PUT")) return forwardToRoom(request, env, member, "/catalog")
 
     if (path === "/api/me" && method === "GET") return json({ member: { id: member.memberId, name: member.memberName, role: member.role }, church: { id: member.churchId, name: member.churchName } })
 
@@ -297,46 +314,13 @@ function fileMeta(request: Request, member: MemberInfo) {
 
 // HELPERS
 
-const DAY = 24 * 60 * 60 * 1000
-const CODE_ALPHABET = "ABCDEFGHJKLMNPQRSTUVWXYZ23456789"
-
-function inviteCode() {
-    const bytes = crypto.getRandomValues(new Uint8Array(8))
-    const chars = Array.from(bytes, (b) => CODE_ALPHABET[b % CODE_ALPHABET.length]).join("")
-    return chars.slice(0, 4) + "-" + chars.slice(4)
-}
-
-function normalizeCode(code: unknown) {
-    const clean = String(code || "")
-        .toUpperCase()
-        .replace(/[^A-Z0-9]/g, "")
-    if (clean.length !== 8) return ""
-    return clean.slice(0, 4) + "-" + clean.slice(4)
-}
-
-function randomToken() {
-    const bytes = crypto.getRandomValues(new Uint8Array(32))
-    return (
-        "ntc_" +
-        btoa(String.fromCharCode(...bytes))
-            .replace(/\+/g, "-")
-            .replace(/\//g, "_")
-            .replace(/=+$/, "")
-    )
-}
-
-async function sha256(text: string) {
-    const digest = await crypto.subtle.digest("SHA-256", new TextEncoder().encode(text))
-    return Array.from(new Uint8Array(digest), (b) => b.toString(16).padStart(2, "0")).join("")
-}
-
 function cors(response: Response) {
     // a WebSocket upgrade response can't be changed
     if (response.status === 101) return response
     const res = new Response(response.body, response)
     res.headers.set("access-control-allow-origin", "*")
     res.headers.set("access-control-allow-methods", "GET, HEAD, POST, PUT, PATCH, DELETE, OPTIONS")
-    res.headers.set("access-control-allow-headers", "authorization, content-type, range, x-file-name, x-admin-secret")
-    res.headers.set("access-control-expose-headers", "content-range, content-length, etag, x-file-name")
+    res.headers.set("access-control-allow-headers", "authorization, content-type, range, x-file-name, x-admin-secret, mcp-protocol-version, mcp-session-id")
+    res.headers.set("access-control-expose-headers", "content-range, content-length, etag, x-file-name, www-authenticate, mcp-session-id")
     return res
 }

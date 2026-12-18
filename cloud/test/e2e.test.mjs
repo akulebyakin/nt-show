@@ -259,3 +259,156 @@ test("media upload and ranged download", async () => {
     assert.equal(done.status, 200, JSON.stringify(done.data))
     assert.equal(done.data.size, big.length)
 })
+
+test("AI agent: sign in with an invite code (OAuth + PKCE) and manage a service over MCP", async () => {
+    // not signed in: the MCP client is told where to sign in
+    const anonymous = await fetch(BASE + "/mcp", { method: "POST", body: "{}", headers: { "content-type": "application/json" } })
+    assert.equal(anonymous.status, 401)
+    assert.match(anonymous.headers.get("www-authenticate") || "", /resource_metadata=".+\/\.well-known\/oauth-protected-resource"/)
+    const resource = await api("/.well-known/oauth-protected-resource")
+    assert.equal(resource.data.resource, BASE + "/mcp")
+    const meta = await api("/.well-known/oauth-authorization-server")
+    assert.deepEqual(meta.data.code_challenge_methods_supported, ["S256"])
+
+    const redirect = "https://claude.ai/api/mcp/auth_callback"
+    assert.equal((await api("/oauth/register", { method: "POST", body: { redirect_uris: ["http://evil.example/cb"] } })).status, 400)
+    const client = await api("/oauth/register", { method: "POST", body: { redirect_uris: [redirect], client_name: "Claude" } })
+    assert.equal(client.status, 201, JSON.stringify(client.data))
+
+    const verifier = "v".repeat(20) + createHash("sha256").update(String(Math.random())).digest("hex")
+    const challenge = createHash("sha256").update(verifier).digest("base64url")
+    const query = new URLSearchParams({ response_type: "code", client_id: client.data.client_id, redirect_uri: redirect, state: "xyz", code_challenge: challenge, code_challenge_method: "S256" })
+
+    // another redirect address is refused
+    const wrongRedirect = await fetch(BASE + "/oauth/authorize?" + query.toString().replace(encodeURIComponent(redirect), encodeURIComponent("https://evil.example/cb")), { redirect: "manual" })
+    assert.equal(wrongRedirect.status, 400)
+
+    const form = await fetch(BASE + "/oauth/authorize?" + query, { redirect: "manual" })
+    assert.equal(form.status, 200)
+    assert.match(await form.text(), /Код приглашения/)
+
+    const badCode = await fetch(BASE + "/oauth/authorize", { method: "POST", redirect: "manual", body: new URLSearchParams({ ...Object.fromEntries(query), invite: "AAAA-AAAA" }) })
+    assert.equal(badCode.status, 400)
+
+    const invite = await api("/api/invites", { token: owner, method: "POST", body: { role: "owner", uses: 1 } })
+    const allowed = await fetch(BASE + "/oauth/authorize", { method: "POST", redirect: "manual", body: new URLSearchParams({ ...Object.fromEntries(query), invite: invite.data.code, name: "Claude" }) })
+    assert.equal(allowed.status, 302)
+    const back = new URL(allowed.headers.get("location"))
+    assert.equal(back.origin + back.pathname, redirect)
+    assert.equal(back.searchParams.get("state"), "xyz")
+    const code = back.searchParams.get("code")
+
+    const tokenBody = { grant_type: "authorization_code", code, redirect_uri: redirect, client_id: client.data.client_id, code_verifier: verifier }
+    const wrongVerifier = await fetch(BASE + "/oauth/token", { method: "POST", body: new URLSearchParams({ ...tokenBody, code_verifier: "x".repeat(50) }) })
+    assert.equal(wrongVerifier.status, 400)
+    // the code was used up by the failed try: sign in again
+    const allowed2 = await fetch(BASE + "/oauth/authorize", { method: "POST", redirect: "manual", body: new URLSearchParams({ ...Object.fromEntries(query), invite: (await api("/api/invites", { token: owner, method: "POST", body: { role: "editor", uses: 1 } })).data.code, name: "Claude" }) })
+    const code2 = new URL(allowed2.headers.get("location")).searchParams.get("code")
+    const issued = await fetch(BASE + "/oauth/token", { method: "POST", body: new URLSearchParams({ ...tokenBody, code: code2 }) })
+    const tokens = await issued.json()
+    assert.equal(issued.status, 200, JSON.stringify(tokens))
+    const agent = tokens.access_token
+    const replay = await fetch(BASE + "/oauth/token", { method: "POST", body: new URLSearchParams({ ...tokenBody, code: code2 }) })
+    assert.equal(replay.status, 400)
+
+    // the agent is a member (editor, never owner)
+    const me = await api("/api/me", { token: agent })
+    assert.equal(me.data.member.role, "editor")
+    assert.equal(me.data.member.name, "Claude")
+
+    let rpcId = 0
+    const rpc = async (method, params, token = agent) => {
+        const res = await api("/mcp", { token, method: "POST", body: { jsonrpc: "2.0", id: ++rpcId, method, params } })
+        assert.equal(res.status, 200, JSON.stringify(res.data))
+        return res.data
+    }
+    const call = async (name, args, token) => {
+        const res = await rpc("tools/call", { name, arguments: args }, token)
+        const text = res.result.content[0].text
+        let value = text
+        try {
+            value = JSON.parse(text)
+        } catch {}
+        return { error: res.result.isError, value, text }
+    }
+    const ok = async (name, args) => {
+        const res = await call(name, args)
+        assert.ok(!res.error, name + ": " + res.text)
+        return res.value
+    }
+
+    const init = await rpc("initialize", { protocolVersion: "2025-06-18", capabilities: {}, clientInfo: { name: "test", version: "1" } })
+    assert.equal(init.result.protocolVersion, "2025-06-18")
+    assert.equal((await api("/mcp", { token: agent, method: "POST", body: { jsonrpc: "2.0", method: "notifications/initialized" } })).status, 202)
+    const tools = (await rpc("tools/list", {})).result.tools.map((t) => t.name)
+    for (const name of ["create_playlist", "add_to_playlist", "create_song", "set_arrangement", "check_slides", "list_macros"]) assert.ok(tools.includes(name), name)
+
+    // a Mac sends its macros; the agent can use them later without it
+    assert.equal((await api("/api/catalog", { token: owner, method: "PUT", body: { actions: [{ id: "act1", name: "Свет: служение" }], templates: [{ id: "default", name: "Default" }], overlays: [] } })).status, 200)
+    assert.equal((await ok("list_macros", {})).macros[0].name, "Свет: служение")
+
+    const mac = socket(owner, "Operator Mac")
+    await mac.opened
+
+    const song = await ok("create_song", { name: "Велик наш Бог", artist: "NT Worship", key: "G", lyrics: "[Куплет 1]\nСтрока один\nСтрока два\n\nСтрока три\n\n[Припев]\nВелик наш Бог\n\n[Куплет 2]\nЕщё куплет\n\n[Припев]" })
+    assert.deepEqual(song.groups, ["Куплет 1", "Припев", "Куплет 2"])
+    assert.deepEqual(song.arrangements[0].sequence, ["Куплет 1", "Припев", "Куплет 2", "Припев"])
+    const created = await mac.next((m) => m.type === "patch" && m.kind === "show" && m.id === song.id)
+    assert.equal(created.byName, "Claude")
+
+    const full = await ok("get_song", { song: "велик наш" })
+    assert.deepEqual(full.groups[0].slides, ["Строка один\nСтрока два", "Строка три"])
+
+    const arranged = await ok("set_arrangement", { song: song.id, name: "Воскресенье", sequence: ["Куплет 1", "Припев", "Припев"], make_default: true })
+    assert.equal(arranged.arrangements.find((a) => a.default).name, "Воскресенье")
+
+    // fix a typo with a word that mixes Latin and Cyrillic letters, then let the check find another one
+    const fixed = await ok("set_group_text", { song: song.id, group: "Припев", text: "Велик наш Бог\n\nВелик наш Бoг и это очень длинная строка, которая не влезет на экран" })
+    assert.equal(fixed.slides.length, 2)
+
+    const playlist = await ok("create_playlist", {
+        name: "Воскресенье 20 декабря",
+        items: [{ type: "section", name: "Прославление", macro: "свет" }, { type: "song", song: "Велик наш Бог", arrangement: "Default" }]
+    })
+    assert.equal(playlist.items[0].macro, "Свет: служение")
+    assert.equal(playlist.items[1].arrangement, "Default")
+    const pushed = await mac.next((m) => m.type === "patch" && m.kind === "project" && m.id === playlist.id)
+    assert.ok(pushed.ops.some((op) => op.p[0] === "shows"))
+
+    await ok("add_to_playlist", { playlist: playlist.id, items: [{ type: "section", name: "Проповедь" }], position: 0 })
+    await ok("move_playlist_item", { playlist: playlist.id, from: 0, to: 2 })
+    const changed = await ok("update_playlist_item", { playlist: playlist.id, index: 1, arrangement: "Воскресенье", notes: "тональность G" })
+    assert.equal(changed.arrangement, "Воскресенье")
+    const view = await ok("get_playlist", { playlist: "воскресенье 20" })
+    assert.deepEqual(
+        view.items.map((i) => i.name || i.song),
+        ["Прославление", "Велик наш Бог", "Проповедь"]
+    )
+
+    const check = await ok("check_slides", { playlist: playlist.id })
+    const issues = check.songs[0].issues.join("\n")
+    assert.match(issues, /Latin and Cyrillic.*Бoг/)
+    assert.match(issues, /long line/)
+    assert.match(issues, /not in arrangement "Воскресенье": Куплет 2/)
+
+    const found = await ok("search_songs", { query: "строка три" })
+    assert.equal(found[0].id, song.id)
+
+    await ok("set_slide_macro", { song: song.id, position: 1, macro: "act1" })
+    const doc = await api(`/api/docs/show/${song.id}`, { token: owner })
+    const layout = doc.data.doc.layouts[doc.data.doc.settings.activeLayout]
+    assert.deepEqual(layout.slides[0].actions.slideActions[0].actionValues, { run_action: { id: "act1" } })
+
+    const removed = await ok("remove_playlist_item", { playlist: playlist.id, index: 2 })
+    assert.equal(removed.removed, "Проповедь")
+
+    // read-only devices can look but not change
+    const denied = await call("create_playlist", { name: "x" }, viewer)
+    assert.ok(denied.error)
+    assert.ok(!(await call("list_playlists", {}, viewer)).error)
+
+    // disconnecting the agent in NT Cloud ends its access
+    await api(`/api/members/${me.data.member.id}`, { token: owner, method: "DELETE" })
+    assert.equal((await api("/mcp", { token: agent, method: "POST", body: { jsonrpc: "2.0", id: 1, method: "ping" } })).status, 401)
+    mac.ws.close()
+})

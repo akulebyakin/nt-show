@@ -19,6 +19,7 @@ import { loadShows, setShow } from "../../components/helpers/setShow"
 import { activeEdit, activePage, activeShow, cloudUsers, deletedShows, folders, outputs, projects, renamedShows, shows, showsCache, special } from "../../stores"
 import { newToast } from "../common"
 import { save } from "../save"
+import { watchCatalog } from "./catalog"
 import { addEntry, addMissed, describeOps, type FeedEntry } from "./feed"
 import { addForeignPaths, forgetMedia, fromCloud, isSearchNeeded, resetSearch, runTransfers, setMediaEnabled, setSearched, startMedia, stopMedia, toCloudDoc } from "./media"
 import { applyOps, diffDoc, docHash, docKey, normalizeDoc as normalizeLocal, stableStringify, type DocKind, type DocMeta, type Op, type PresenceUser, type ServerMessage } from "./ops"
@@ -815,8 +816,21 @@ function watchStores() {
     unsubscribers.push(activePage.subscribe(() => setTimeout(sendPresence)))
     unsubscribers.push(activeEdit.subscribe(() => setTimeout(sendPresence)))
     unsubscribers.push(outputs.subscribe(() => onOutputsChanged()))
+    if (getConfig().role !== "viewer") unsubscribers.push(watchCatalog(sendCatalog))
     lastPresence = ""
     sendPresence()
+}
+
+/** macros, templates and overlays for AI agents (they can use them when this computer is off) */
+async function sendCatalog(catalog: unknown) {
+    if (!running) return false
+    try {
+        await cloudApi("/api/catalog", { method: "PUT", body: JSON.stringify({ ...(catalog as object), device: getConfig().deviceName }) })
+        return true
+    } catch (err) {
+        console.warn("NT Cloud: could not send the list of macros", err)
+        return false
+    }
 }
 
 function scheduleScan() {
