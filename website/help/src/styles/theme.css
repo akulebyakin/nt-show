@@ -1,0 +1,65 @@
+/*
+ * Вид NT Show на переменных Starlight: Montserrat, акцент #4c8dff, тёмные поверхности #141416 / #1a1a1d / #24242a,
+ * как в приложении и на ntshow.app. Тёмная тема Starlight — :root, светлая — [data-theme="light"].
+ */
+:root {
+  --sl-font: "Montserrat Variable", system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+  --sl-color-accent-low: #142446;
+  --sl-color-accent: #4c8dff;
+  --sl-color-accent-high: #b3ceff;
+  --sl-color-white: #ffffff;
+  --sl-color-gray-1: #ececf0;
+  --sl-color-gray-2: #c8c8d0;
+  --sl-color-gray-3: #a0a0aa;
+  --sl-color-gray-4: #7a7a85;
+  --sl-color-gray-5: #24242a;
+  --sl-color-gray-6: #1a1a1d;
+  --sl-color-black: #141416;
+}
+
+:root[data-theme="light"] {
+  --sl-color-accent-low: #dde8ff;
+  --sl-color-accent: #1f5fd6;
+  --sl-color-accent-high: #123c8a;
+  --sl-color-white: #141416;
+  --sl-color-gray-1: #24242a;
+  --sl-color-gray-2: #3a3a42;
+  --sl-color-gray-3: #55555f;
+  --sl-color-gray-4: #7a7a85;
+  --sl-color-gray-5: #dcdce2;
+  --sl-color-gray-6: #ececf0;
+  --sl-color-gray-7: #f5f5f8;
+  --sl-color-black: #ffffff;
+}
+
+.sl-markdown-content :is(h1, h2, h3),
+h1#_top {
+  font-weight: 800;
+  letter-spacing: -0.02em;
+}
+
+/* Кнопки-«пилюли», как на ntshow.app. */
+.sl-link-button {
+  border-radius: 999px;
+}
+
+.sl-link-button.primary {
+  background: #4c8dff;
+  border-color: #4c8dff;
+  color: #fff;
+}
+
+/* Скриншоты приложения: тонкая рамка и скруглённые углы. */
+.sl-markdown-content img[src*="/_astro/"] {
+  border: 1px solid var(--sl-color-gray-5);
+  border-radius: 0.875rem;
+}
+
+/* Узкий скриншот телефона не растягивается на всю ширину. */
+.sl-markdown-content img[alt^="Пульт"] {
+  max-width: 300px;
+}
+
+.starlight-aside {
+  border-radius: 0.875rem;
+}

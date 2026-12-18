@@ -1,0 +1,38 @@
+---
+title: Помощь NT Show
+description: Короткие инструкции по NT Show — программе для показа песен, Писания, видео и трансляций в церкви.
+template: splash
+hero:
+  tagline: Короткие инструкции обо всём, что умеет NT Show.
+  image:
+    file: ../../assets/logo.png
+  actions:
+    - text: С чего начать
+      link: /help/install/
+      icon: right-arrow
+    - text: Скачать для Mac
+      link: https://github.com/akulebyakin/nt-show/releases/latest
+      icon: external
+      variant: minimal
+---
+
+import { CardGrid, LinkCard } from "@astrojs/starlight/components";
+
+<CardGrid>
+  <LinkCard title="Установка" description="Скачайте NT Show и откройте его в первый раз." href="/help/install/" />
+  <LinkCard title="Главный экран" description="Что где находится: библиотека, слайды, эфир, медиа." href="/help/main-screen/" />
+  <LinkCard title="Плейлист служения" description="Соберите программу из песен, видео и разделов." href="/help/playlist/" />
+  <LinkCard title="Показ" description="Слайды в эфир, очистка слоёв, таймеры и горячие клавиши." href="/help/live/" />
+  <LinkCard title="Библия" description="Найдите место Писания и выведите стихи на экран." href="/help/bible/" />
+  <LinkCard title="Медиа" description="Видео, картинки, звук, оверлеи и камеры." href="/help/media/" />
+  <LinkCard title="Песни" description="Новая песня из текста, группы, аранжировки." href="/help/songs/" />
+  <LinkCard title="Редактор" description="Оформление слайдов, текст песни и порядок частей." href="/help/editor/" />
+  <LinkCard title="Файлы .pro" description="Импорт и экспорт песен и плейлистов .pro." href="/help/pro-files/" />
+  <LinkCard title="Экраны" description="Проектор, NDI и несколько выходов." href="/help/outputs/" />
+  <LinkCard title="Трансляция и запись" description="Стрим по RTMP и запись в файл." href="/help/stream/" />
+  <LinkCard title="Монитор сцены" description="Что видят музыканты и проповедник." href="/help/stage/" />
+  <LinkCard title="Пульт на телефоне" description="Листайте слайды и правьте текст с телефона." href="/help/remote/" />
+  <LinkCard title="NT Cloud" description="Одни и те же песни на всех компьютерах церкви, правки сразу." href="/help/cloud/" />
+  <LinkCard title="Папки Google Drive" description="Медиа из общей папки сами появляются в медиатеке." href="/help/google-drive/" />
+  <LinkCard title="AI-агент" description="Соберите служение через Claude или ChatGPT." href="/help/ai/" />
+</CardGrid>
