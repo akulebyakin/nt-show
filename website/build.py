@@ -16,6 +16,10 @@ assert body.count('style="position: relative; height: 240px; margin-top: 24px"')
 body = body.replace('style="position: relative; height: 240px; margin-top: 24px"', 'class="words" style="position: relative; height: 240px; margin-top: 24px"')
 # Download buttons open the newest release (GitHub falls back to the releases list while there is none)
 body = body.replace('href="https://github.com/akulebyakin/nt-show/releases"', 'href="https://github.com/akulebyakin/nt-show/releases/latest"')
+# Footer: a link to the knowledge base (ntshow.app/help, built from website/help)
+GH = '<a href="https://github.com/akulebyakin/nt-show" style="color: #a0a0aa">GitHub</a>'
+assert body.count(GH) == 1
+body = body.replace(GH, '<a href="/help/" style="color: #a0a0aa">Помощь</a>' + GH)
 MOBILE = """<style>
 @media (max-width: 600px){
 .hdr{flex-wrap:nowrap!important;padding:16px 20px!important;gap:12px!important}
