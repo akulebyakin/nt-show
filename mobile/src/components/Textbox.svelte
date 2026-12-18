@@ -3,6 +3,11 @@
     import autosize, { getAutoSizeOptions, type AutosizeTypes } from "../render/autosize"
     import { formatTextLines } from "../render/text"
     import { getStyles } from "../render/style"
+
+    // the song's font is usually not on the phone: fall back to a sans font, not the default serif
+    function withFallbackFont(style: string) {
+        return style.replace(/font-family:\s*([^;]+)/gi, (_, f) => `font-family: ${f.trim()}, Onest, -apple-system, sans-serif`)
+    }
     import { mediaCache, requestThumbnail } from "../lib/remote"
     import type { Item } from "../lib/types"
 
@@ -59,7 +64,7 @@
                 {#each formatTextLines(item.lines) as line}
                     <div class="break" style="{lineStyle}{line.align || ''}">
                         {#each line.text || [] as text}
-                            {@const textStyle = text.style?.replace(/font-size:\s*0(?:px)?;?/gi, "") || ""}
+                            {@const textStyle = withFallbackFont(text.style?.replace(/font-size:\s*0(?:px)?;?/gi, "") || "")}
                             <span style="{textStyle};{fontSize ? `font-size: ${fontSize}px;` : ''}">{@html text.value?.replaceAll("\n", "<br>") || "<br>"}</span>
                         {/each}
                     </div>
