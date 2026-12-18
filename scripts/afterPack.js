@@ -26,4 +26,12 @@ exports.default = async function afterPack(context) {
     keepMatching(path.join(unpackedModules, "node-hid", "prebuilds"), (e) => e.endsWith(`-${platform}-${arch}`))
     const jazzTarget = platform === "win32" ? "win64" : platform === "linux" ? "linux64" : arch === "arm64" ? "macosa64" : "macos64"
     keepMatching(path.join(unpackedModules, "jazz-midi", "bin"), (e) => e === jazzTarget)
+
+    // opus keeps the binaries of every arch built in this checkout, so building x64 + arm64 leaks Intel files into the arm64 app
+    const opusDir = path.join(unpackedModules, "@discordjs", "opus")
+    const opusTarget = `-${platform}-${arch}-`
+    if (fs.existsSync(path.join(opusDir, "prebuild")) && fs.readdirSync(path.join(opusDir, "prebuild")).some((e) => e.includes(opusTarget))) {
+        keepMatching(path.join(opusDir, "prebuild"), (e) => e.includes(opusTarget))
+        fs.rmSync(path.join(opusDir, "build-tmp-napi-v3"), { recursive: true, force: true })
+    }
 }
