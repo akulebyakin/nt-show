@@ -21,7 +21,7 @@ export default defineConfig({
     starlight({
       title: "Помощь NT Show",
       description: "Короткие инструкции по NT Show: песни, плейлист служения, показ, экраны, пульт на телефоне и NT Cloud.",
-      logo: { src: "./src/assets/logo.png" },
+      logo: { src: "./src/assets/logo-mark.svg", alt: "" },
       favicon: "/favicon.png",
       defaultLocale: "root",
       locales: { root: { label: "Русский", lang: "ru" } },
