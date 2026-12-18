@@ -20,7 +20,7 @@ import { dropActions } from "../helpers/dropActions"
 import { history } from "../helpers/history"
 import { setDrawerTabData } from "../helpers/historyHelpers"
 import { encodeFilePath, getExtension, getFileName, getMediaLayerType, getMediaStyle, getMediaType, removeExtension } from "../helpers/media"
-import { getActiveOutputs, getAllEnabledOutputs, getCurrentStyle, getFirstActiveOutput, getFirstOutput, isOutCleared, setOutput } from "../helpers/output"
+import { getActiveOutputs, getAllEnabledOutputs, getCurrentStyle, getFirstActiveOutput, getFirstOutput, isOutCleared, refreshOut, setOutput } from "../helpers/output"
 import { setRandomValue } from "../helpers/randomValue"
 import { loadShows, setShow } from "../helpers/setShow"
 import { getLabelId, getLayoutRef } from "../helpers/show"
@@ -604,6 +604,9 @@ export async function setShowAPI(id: string, value: string) {
     await loadShows([id])
     try {
         setShow(id, JSON.parse(value))
+        // redraw outputs showing this show, so text edits (e.g. from the phone app) appear live at once
+        const live = getActiveOutputs(get(outputs), true, true, true).filter((outputId) => get(outputs)[outputId]?.out?.slide?.id === id)
+        if (live.length) refreshOut(live)
     } catch (err) {
         console.error(err)
     }

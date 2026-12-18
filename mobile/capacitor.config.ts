@@ -11,7 +11,7 @@ const config: CapacitorConfig = {
     server: { androidScheme: "http" },
     plugins: {
         SplashScreen: { launchShowDuration: 0, backgroundColor: "#0c0c0d" },
-        Keyboard: { resize: "none" }
+        Keyboard: { resize: "native", resizeOnFullScreen: true }
     }
 }
 
