@@ -57,7 +57,7 @@ export const ntCloudStatus = writable<{
 /** latest changes, newest first */
 export const ntCloudFeed = writable<FeedEntry[]>([])
 
-export const DEFAULT_CLOUD_URL = "https://nt-cloud.wowand.workers.dev"
+export const DEFAULT_CLOUD_URL = "https://cloud.ntshow.app"
 
 export function getConfig(): NtCloudConfig {
     return get(special).ntCloud || {}
