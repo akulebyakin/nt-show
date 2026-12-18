@@ -1,5 +1,5 @@
 import Bonjour, { type Service } from "bonjour-service"
-import { type ChildProcess, spawn } from "child_process"
+import { type ChildProcess, execFileSync, spawn } from "child_process"
 import crypto from "crypto"
 import os from "os"
 import { isMac } from ".."
@@ -77,7 +77,7 @@ export function publishPort(name: string, port: number) {
     const previousService = publishedServices[name]
     if (previousService) return // already published (changes to data/port will require a restart)
 
-    checkAndPublish(name, port, uniqueName, { ip: ips[0], ips })
+    checkAndPublish(name, port, uniqueName, { ip: ips[0], ips, name: getComputerName() })
 }
 
 export function unpublishPorts() {
@@ -112,7 +112,7 @@ export function unpublishPorts() {
 // On macOS, publish via dns-sd to use the native Bonjour stack, avoiding hostname conflicts with mDNSResponder
 function publishViaDnsSd(name: string, port: number, uniqueName: string) {
     const ip = ips[0] ?? "localhost"
-    const args = ["-R", uniqueName, "_freeshow._udp", "local", String(port), `ip=${ip}`, `ips=${ips.join(",")}`]
+    const args = ["-R", uniqueName, "_freeshow._udp", "local", String(port), `ip=${ip}`, `ips=${ips.join(",")}`, `name=${getComputerName()}`]
 
     try {
         const proc = spawn("dns-sd", args, { stdio: "ignore" })
@@ -131,6 +131,19 @@ function publishViaDnsSd(name: string, port: number, uniqueName: string) {
 }
 
 /// HELPERS ///
+
+// the name people know the computer by ("MacBook Pro"), shown by the NT Show phone app
+let computerName = ""
+function getComputerName() {
+    if (computerName) return computerName
+    try {
+        if (isMac) computerName = execFileSync("scutil", ["--get", "ComputerName"], { encoding: "utf8", timeout: 1000 }).trim()
+    } catch {
+        // fall back to the host name
+    }
+    if (!computerName) computerName = os.hostname().replace(/\.local$/, "")
+    return computerName
+}
 
 export function getLocalIPs() {
     const results: Record<string, string[]> = {}

@@ -100,6 +100,8 @@ export async function sendData(id: Clients, msg: ClientMessage, check = false) {
         const data = await API_ACTIONS[apiId]?.(msg.data)
 
         if (apiId === "get_thumbnail") msg.data.thumbnail = data
+        // the phone app asks for several songs at once and needs to know which one came back
+        else if (apiId === "get_show" && data) msg.data = { ...data, id: msg.data.id }
         else msg.data = data
 
         if (id === "REMOTE" && apiId === "create_show") {

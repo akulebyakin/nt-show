@@ -60,6 +60,7 @@ import {
     playMedia,
     rearrangeGroups,
     removeProjectItem,
+    moveProjectItem,
     renameProject,
     selectEffectById,
     selectOverlayById,
@@ -200,6 +201,7 @@ export type API_emitter = {
 // ADD
 
 export type API_add_to_project = { projectId: string; id: string; data?: any }
+export type API_move_project_item = { projectId: string; from: number; to: number }
 
 // CREATE
 
@@ -402,6 +404,7 @@ export const API_ACTIONS = {
     delete_show: (data: API_id) => deleteShow(data.id),
     delete_project: (data: API_id) => deleteProject(data.id),
     remove_project_item: (data: API_id_index) => removeProjectItem(data),
+    move_project_item: (data: API_move_project_item) => moveProjectItem(data),
 
     // EDIT
     rename_project: (data: API_rename) => renameProject(data),

@@ -1,0 +1,36 @@
+{
+    "name": "nt-show-mobile",
+    "private": true,
+    "version": "0.1.0",
+    "description": "NT Show for iPhone and Android: switch slides on the Mac, edit text, add songs to the service",
+    "license": "GPL-3.0",
+    "type": "module",
+    "scripts": {
+        "dev": "vite --host",
+        "build": "vite build",
+        "check": "svelte-check --tsconfig ./tsconfig.json",
+        "sync": "npm run build && cap sync",
+        "ios": "npm run sync && cap open ios",
+        "android": "npm run sync && cap open android"
+    },
+    "dependencies": {
+        "@capacitor/android": "^9.2.0",
+        "@capacitor/core": "^9.2.0",
+        "@capacitor/haptics": "^9.0.0",
+        "@capacitor/ios": "^9.2.0",
+        "@capacitor/keyboard": "^9.0.0",
+        "@capacitor/preferences": "^9.0.2",
+        "@capacitor/splash-screen": "^9.0.2",
+        "@capacitor/status-bar": "^9.0.2",
+        "socket.io-client": "^4.8.4"
+    },
+    "devDependencies": {
+        "@capacitor/cli": "^9.2.0",
+        "@sveltejs/vite-plugin-svelte": "^3.1.2",
+        "@tsconfig/svelte": "^5.0.4",
+        "svelte": "^4.2.20",
+        "svelte-check": "^3.8.6",
+        "typescript": "^5.6.3",
+        "vite": "^5.4.21"
+    }
+}
