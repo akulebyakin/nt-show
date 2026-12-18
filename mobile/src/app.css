@@ -1,0 +1,63 @@
+:root {
+    --bg: #0c0c0d;
+    --text: #ededee;
+    --muted: #8d8d93;
+    --line: #242426;
+    --surface: #1e1e20;
+    --sheet: #18181a;
+    --field: #232326;
+    --accent: #4c8dff;
+    --live: #ff453a;
+    /* safe areas: real values on phones, overridable for previews */
+    --sat: env(safe-area-inset-top, 0px);
+    --sab: env(safe-area-inset-bottom, 0px);
+    --slide-bg: radial-gradient(ellipse 160% 100% at 50% 150%, #05070f 60%, rgba(91, 155, 255, 0.55) 61.2%, rgba(91, 155, 255, 0.08) 66%, rgba(0, 0, 0, 0) 74%), #0a0f1f;
+    color-scheme: dark;
+}
+
+* {
+    box-sizing: border-box;
+    -webkit-tap-highlight-color: transparent;
+}
+
+html,
+body,
+#app {
+    margin: 0;
+    height: 100%;
+    overflow: hidden;
+    background: var(--bg);
+    color: var(--text);
+    font-family: Onest, system-ui, -apple-system, sans-serif;
+    -webkit-font-smoothing: antialiased;
+    -webkit-user-select: none;
+    user-select: none;
+    overscroll-behavior: none;
+}
+
+/* --kb: height of the open iPhone keyboard */
+#app {
+    position: relative;
+    height: calc(100% - var(--kb, 0px));
+    transition: height 0.25s ease-out;
+}
+
+button {
+    font-family: inherit;
+    cursor: pointer;
+    -webkit-user-select: none;
+    user-select: none;
+}
+button:active {
+    opacity: 0.85;
+}
+
+input,
+textarea {
+    -webkit-user-select: text;
+    user-select: text;
+}
+
+a {
+    color: var(--accent);
+}

@@ -14,13 +14,13 @@ import { send } from "../../utils/request"
 import { parseEngScriptureRefToNumbers, resolveScriptureReference } from "../drawer/bible/scripture"
 import { isOutputRecording, startOutputRecording, stopMediaRecorder, stopOutputRecording } from "../drawer/live/recorder"
 import { getDynamicValue } from "../edit/scripts/itemHelpers"
-import { keysToID, removeDeleted, sortByName } from "../helpers/array"
+import { clone, keysToID, removeDeleted, sortByName } from "../helpers/array"
 import { ondrop } from "../helpers/drop"
 import { dropActions } from "../helpers/dropActions"
 import { history } from "../helpers/history"
 import { setDrawerTabData } from "../helpers/historyHelpers"
 import { encodeFilePath, getExtension, getFileName, getMediaLayerType, getMediaStyle, getMediaType, removeExtension } from "../helpers/media"
-import { getActiveOutputs, getAllEnabledOutputs, getCurrentStyle, getFirstActiveOutput, getFirstOutput, isOutCleared, setOutput } from "../helpers/output"
+import { getActiveOutputs, getAllEnabledOutputs, getCurrentStyle, getFirstActiveOutput, getFirstOutput, isOutCleared, refreshOut, setOutput } from "../helpers/output"
 import { setRandomValue } from "../helpers/randomValue"
 import { loadShows, setShow } from "../helpers/setShow"
 import { getLabelId, getLayoutRef } from "../helpers/show"
@@ -30,7 +30,7 @@ import { VideoPlayer } from "../media/video/videoPlayer"
 import { clearBackground, clearSlide } from "../output/clear"
 import { getPlainEditorText } from "../show/getTextEditor"
 import { getSlideGroups } from "../show/tools/groups"
-import type { API_add_to_project, API_create_project, API_create_show, API_disable_slide, API_draw_zoom, API_edit_timer, API_group, API_id_index, API_id_value, API_layout, API_media, API_output_lock, API_rearrange, API_scripture, API_seek, API_slide_index, API_toggle_id, API_toggle_specific, API_variable, API_volume } from "./api"
+import type { API_add_to_project, API_create_project, API_create_show, API_disable_slide, API_draw_zoom, API_edit_timer, API_group, API_id_index, API_id_value, API_layout, API_media, API_move_project_item, API_output_lock, API_rearrange, API_scripture, API_seek, API_slide_index, API_toggle_id, API_toggle_specific, API_variable, API_volume } from "./api"
 import { convertText } from "../../converters/txt"
 
 export function selectShowById(id: string) {
@@ -604,6 +604,9 @@ export async function setShowAPI(id: string, value: string) {
     await loadShows([id])
     try {
         setShow(id, JSON.parse(value))
+        // redraw outputs showing this show, so text edits (e.g. from the phone app) appear live at once
+        const live = getActiveOutputs(get(outputs), true, true, true).filter((outputId) => get(outputs)[outputId]?.out?.slide?.id === id)
+        if (live.length) refreshOut(live)
     } catch (err) {
         console.error(err)
     }
@@ -1269,6 +1272,16 @@ export function removeProjectItem(data: API_id_index) {
     projectItems.splice(data.index, 1)
 
     history({ id: "UPDATE", newData: { key: "shows", data: projectItems }, oldData: { id: data.id }, location: { page: "show", id: "project_key" } })
+}
+
+export function moveProjectItem(data: API_move_project_item) {
+    const projectItems = clone(get(projects)[data.projectId]?.shows || [])
+    if (!projectItems[data.from] || data.to < 0 || data.to >= projectItems.length || data.from === data.to) return
+
+    const [moved] = projectItems.splice(data.from, 1)
+    projectItems.splice(data.to, 0, moved)
+
+    history({ id: "UPDATE", newData: { key: "shows", data: projectItems }, oldData: { id: data.projectId }, location: { page: "show", id: "project_key" } })
 }
 
 // EDIT
