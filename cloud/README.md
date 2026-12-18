@@ -19,7 +19,7 @@
    коды приглашений        документов и история
 ```
 
-Адрес: **https://nt-cloud.wowand.workers.dev**
+Адрес: **https://cloud.ntshow.app** (старый адрес https://nt-cloud.wowand.workers.dev тоже работает)
 
 ## Как это работает
 
@@ -42,7 +42,7 @@
 агент меняет песни и плейлисты в облаке, а компьютеры получают изменения при синхронизации.
 
 Подключение в Claude: **Настройки → Коннекторы → Добавить свой коннектор**, адрес
-`https://nt-cloud.wowand.workers.dev/mcp`. Откроется страница NT Cloud: введите код приглашения
+`https://cloud.ntshow.app/mcp`. Откроется страница NT Cloud: введите код приглашения
 (в NT Show: NT Cloud → Пригласить, роль «Редактор»). Агент станет участником церкви с ролью `editor`
 (даже по коду владельца) и появится в списке устройств, там же его можно отключить. С кодом роли `viewer` агент
 может только смотреть.
@@ -112,6 +112,6 @@ npx wrangler secret put ADMIN_SECRET   # сменить секрет для со
 Новая церковь:
 
 ```sh
-curl -X POST https://nt-cloud.wowand.workers.dev/api/churches \
+curl -X POST https://cloud.ntshow.app/api/churches \
   -H "x-admin-secret: <секрет>" -H "content-type: application/json" -d '{"name":"Название"}'
 ```

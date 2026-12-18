@@ -5,6 +5,9 @@
     "main": "src/index.ts",
     "compatibility_date": "2025-09-01",
     "workers_dev": true,
+    // Main address https://cloud.ntshow.app is a Workers custom domain attached in the dashboard/API, not a
+    // route here: a route makes `wrangler dev` rewrite request URLs to that host and breaks the OAuth test.
+    // workers.dev stays on so Macs connected before the move keep working.
     "observability": { "enabled": true },
     "durable_objects": {
         "bindings": [{ "name": "ROOM", "class_name": "ChurchRoom" }]
