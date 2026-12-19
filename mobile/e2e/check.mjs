@@ -1,38 +1,24 @@
 // Walks through the phone app against the pretend Mac (mock-mac.mjs) and saves a screenshot of every step.
-//   Android emulator: node check.mjs --android --host 10.0.2.2 --out shots
+//   Android emulator: adb reverse tcp:5510 tcp:5510 && node check.mjs --android --host 127.0.0.1 --out shots
 //   Plain browser:    node check.mjs --web http://localhost:5173 --host localhost --out shots
-// On Android the page is driven through the WebView's DevTools (Playwright _android) and touched with real taps (adb),
-// so the system bars, the keyboard and the Back button are the real ones.
+// On Android the page is read and typed into through the WebView's DevTools socket (debug builds only),
+// and touched with real taps (adb), so the system bars, the keyboard and the Back button are the real ones.
 import { execFileSync } from "node:child_process"
 import { mkdirSync, writeFileSync } from "node:fs"
 import { join } from "node:path"
-import { _android, chromium } from "playwright"
 
 const arg = (name, def) => {
     const i = process.argv.indexOf(name)
     return i > 0 ? process.argv[i + 1] : def
 }
 const android = process.argv.includes("--android")
-const host = arg("--host", android ? "10.0.2.2" : "localhost")
+const host = arg("--host", android ? "127.0.0.1" : "localhost")
 const out = arg("--out", "shots")
 const mockUrl = arg("--mock", "http://localhost:5510")
 const PACKAGE = "app.ntshow.mobile"
 mkdirSync(out, { recursive: true })
 
 const wait = (ms) => new Promise((r) => setTimeout(r, ms))
-/** adb, waiting for the emulator to come back when it is briefly "offline" (it happens on a busy CI machine) */
-function adb(...a) {
-    for (let attempt = 1; ; attempt++) {
-        try {
-            return execFileSync("adb", a, { maxBuffer: 64 << 20, stdio: ["ignore", "pipe", "pipe"] })
-        } catch (e) {
-            if (attempt >= 4 || !/offline|not found|closed/.test(String(e.stderr || e.message))) throw e
-            console.log(`adb ${a[0]}: device not ready, waiting (${attempt})`)
-            execFileSync("adb", ["wait-for-device"], { timeout: 60000 })
-            execFileSync("sleep", ["3"])
-        }
-    }
-}
 const results = []
 function check(name, ok, detail = "") {
     results.push({ name, ok, detail })
@@ -42,126 +28,184 @@ async function calls() {
     return (await fetch(`${mockUrl}/calls`)).json()
 }
 
-let page
-let browser
-let webviewTop = 0
-let dpr = 1
-let closeDevice = null
-
-if (android) {
-    // Playwright's Android support finds the app's WebView through adb and drives it over DevTools.
-    // A freshly booted emulator sometimes never answers the first attach: then restart the app and try again.
-    const [device] = await _android.devices()
-    if (!device) throw new Error("no Android device or emulator found by adb")
-    closeDevice = () => device.close()
-    const within = (ms, promise) => Promise.race([promise, new Promise((_, reject) => setTimeout(() => reject(new Error(`no answer in ${ms / 1000} s`)), ms))])
-    for (let attempt = 1; attempt <= 3 && !page; attempt++) {
-        adb("shell", "am", "force-stop", PACKAGE)
-        if (attempt === 1) adb("shell", "pm", "clear", PACKAGE)
-        adb("shell", "am", "start", "-n", `${PACKAGE}/.MainActivity`)
+/** adb, waiting for the emulator to come back when it is briefly "offline" */
+function adb(...a) {
+    for (let attempt = 1; ; attempt++) {
         try {
-            const webview = await within(60000, device.webView({ pkg: PACKAGE }))
-            page = await within(30000, webview.page())
+            return execFileSync("adb", a, { maxBuffer: 64 << 20, stdio: ["ignore", "pipe", "pipe"], timeout: 60000 })
         } catch (e) {
-            console.log(`attach attempt ${attempt} failed: ${e.message}`)
+            if (attempt >= 3 || !/offline|not found|closed/.test(String(e.stderr || e.message))) throw e
+            console.log(`adb ${a[0]}: device not ready, waiting (${attempt})`)
+            execFileSync("adb", ["wait-for-device"], { timeout: 60000 })
         }
     }
-    if (!page) throw new Error("could not attach to the app's WebView")
-    try {
-        await page.waitForSelector(".screen", { timeout: 30000 })
-    } catch (e) {
-        // leave what is on the phone for the artifact, then fail
-        writeFileSync(join(out, "00-start-failure.png"), adb("exec-out", "screencap", "-p"))
-        writeFileSync(join(out, "00-page.html"), `${page.url()}\n${await page.content().catch((x) => String(x))}`)
-        writeFileSync(join(out, "00-logcat.txt"), adb("logcat", "-d", "-t", "800"))
-        // and in the job log, where it can be read without downloading the artifact
-        console.log("page:", page.url(), "\n", (await page.content().catch((x) => String(x))).slice(0, 3000))
-        console.log(
-            adb("logcat", "-d", "-t", "800")
-                .toString()
-                .split("\n")
-                .filter((l) => /chromium|Capacitor|console|FATAL|AndroidRuntime|WebView/i.test(l))
-                .slice(-80)
-                .join("\n")
-        )
-        throw e
+}
+
+// --- the page: Playwright in the browser, a bare DevTools connection on Android ---
+
+/** Runs `fn(arg)` in the page and returns its JSON result. */
+let evaluate
+/** Types text into the focused field. */
+let insertText
+let closePage = async () => {}
+
+async function openAndroid() {
+    adb("shell", "am", "force-stop", PACKAGE)
+    adb("shell", "pm", "clear", PACKAGE)
+    adb("shell", "am", "start", "-n", `${PACKAGE}/.MainActivity`)
+    let socket = ""
+    for (let i = 0; i < 60 && !socket; i++) {
+        await wait(1000)
+        const pid = adb("shell", "pidof", PACKAGE).toString().trim()
+        if (pid && adb("shell", "cat", "/proc/net/unix").toString().includes(`webview_devtools_remote_${pid}`)) socket = `webview_devtools_remote_${pid}`
     }
-    dpr = await page.evaluate(() => window.devicePixelRatio)
-} else {
-    browser = await chromium.launch(process.env.CHROMIUM_PATH ? { executablePath: process.env.CHROMIUM_PATH } : {})
-    const context = await browser.newContext({ viewport: { width: 393, height: 852 }, deviceScaleFactor: 2, isMobile: true, hasTouch: true })
-    page = await context.newPage()
-    await page.goto(arg("--web", "http://localhost:5173"))
-    await page.waitForSelector(".screen")
-}
-page.on("console", (m) => m.type() === "error" && console.log("page error:", m.text()))
+    if (!socket) throw new Error("the app's WebView DevTools socket did not appear: is this a debug build?")
+    adb("forward", "tcp:9333", `localabstract:${socket}`)
+    let target
+    for (let i = 0; i < 30 && !target; i++) {
+        const list = await fetch("http://127.0.0.1:9333/json").then(
+            (r) => r.json(),
+            () => []
+        )
+        target = list.find((t) => t.type === "page" && t.webSocketDebuggerUrl)
+        if (!target) await wait(1000)
+    }
+    if (!target) throw new Error("no page in the app's WebView")
 
-async function webviewOffset() {
-    // where the WebView sits on the screen, from the accessibility tree
-    adb("shell", "uiautomator", "dump", "/sdcard/ui.xml")
-    const xml = adb("shell", "cat", "/sdcard/ui.xml").toString()
-    const m = xml.match(/class="android\.webkit\.WebView"[^>]*bounds="\[(\d+),(\d+)\]/)
-    return m ? Number(m[2]) : 0
-}
-
-/** A real finger tap on Android, a click in the browser. */
-/** `then`: what should appear after the tap; on a slow emulator a tap is sometimes lost, so it is tried once more. */
-async function tap(selector, then = "") {
-    const el = page.locator(selector).first()
-    await el.waitFor({ state: "visible", timeout: 15000 }).catch(() => {
-        throw new Error(`not on screen: ${selector}`)
+    const ws = new WebSocket(target.webSocketDebuggerUrl)
+    await new Promise((resolve, reject) => {
+        ws.onopen = resolve
+        ws.onerror = () => reject(new Error("DevTools connection failed"))
     })
-    if (!android) {
-        await el.click()
+    let nextId = 1
+    const pending = new Map()
+    ws.onmessage = (event) => {
+        const msg = JSON.parse(event.data)
+        if (msg.id && pending.has(msg.id)) {
+            pending.get(msg.id)(msg)
+            pending.delete(msg.id)
+        } else if (msg.method === "Runtime.consoleAPICalled" && msg.params.type === "error") {
+            console.log("page error:", msg.params.args.map((a) => a.value ?? a.description).join(" "))
+        }
+    }
+    const send = (method, params = {}) =>
+        new Promise((resolve, reject) => {
+            const id = nextId++
+            pending.set(id, (msg) => (msg.error ? reject(new Error(`${method}: ${msg.error.message}`)) : resolve(msg.result)))
+            ws.send(JSON.stringify({ id, method, params }))
+            setTimeout(() => pending.has(id) && (pending.delete(id), reject(new Error(`${method}: no answer`))), 20000)
+        })
+    await send("Runtime.enable")
+    evaluate = async (fn, a) => {
+        const res = await send("Runtime.evaluate", { expression: `(${fn})(${JSON.stringify(a ?? null)})`, returnByValue: true, awaitPromise: true })
+        if (res.exceptionDetails) throw new Error(res.exceptionDetails.exception?.description || res.exceptionDetails.text)
+        return res.result.value
+    }
+    insertText = async (text) => {
+        for (const ch of text) {
+            await send("Input.insertText", { text: ch })
+            await wait(30)
+        }
+    }
+    closePage = async () => {
+        ws.close()
+        adb("forward", "--remove", "tcp:9333")
+    }
+}
+
+let browserPage
+async function openWeb() {
+    const { chromium } = await import("playwright")
+    const browser = await chromium.launch(process.env.CHROMIUM_PATH ? { executablePath: process.env.CHROMIUM_PATH } : {})
+    const context = await browser.newContext({ viewport: { width: 393, height: 852 }, deviceScaleFactor: 2, isMobile: true, hasTouch: true })
+    browserPage = await context.newPage()
+    browserPage.on("console", (m) => m.type() === "error" && console.log("page error:", m.text()))
+    await browserPage.goto(arg("--web", "http://localhost:5173"))
+    evaluate = (fn, a) => browserPage.evaluate(`(${fn})(${JSON.stringify(a ?? null)})`)
+    insertText = (text) => browserPage.keyboard.type(text, { delay: 30 })
+    closePage = () => browser.close()
+}
+
+// --- finding things on the page: "css" or "css@n" (the n-th match), "text=..." ---
+
+function findInPage(selector) {
+    let el
+    if (selector.startsWith("text=")) {
+        const text = selector.slice(5)
+        el = [...document.querySelectorAll("body *")].find((e) => e.children.length === 0 && e.textContent.includes(text))
     } else {
-        const box = await el.boundingBox()
-        const x = Math.round((box.x + box.width / 2) * dpr)
-        const y = Math.round((box.y + box.height / 2) * dpr + webviewTop)
+        const [css, nth] = selector.split("@")
+        el = document.querySelectorAll(css)[Number(nth) || 0]
+    }
+    if (!el) return null
+    const r = el.getBoundingClientRect()
+    if (!r.width || !r.height) return null
+    return { x: r.x, y: r.y, width: r.width, height: r.height }
+}
+const box = (selector) => evaluate(findInPage, selector)
+const count = (css) => evaluate((s) => document.querySelectorAll(s).length, css)
+async function waitFor(selector, timeout = 15000) {
+    const end = Date.now() + timeout
+    while (Date.now() < end) {
+        if (await box(selector)) return true
+        await wait(250)
+    }
+    return false
+}
+async function mustSee(selector, timeout = 15000, why = "not on screen") {
+    if (!(await waitFor(selector, timeout))) throw new Error(`${why}: ${selector}`)
+}
+
+let dpr = 1
+let webviewTop = 0
+
+/** A real finger tap on Android, a click in the browser. `then`: what should appear after it (a lost tap is tried once more). */
+async function tap(selector, then = "") {
+    await mustSee(selector)
+    const b = await box(selector)
+    if (!android) {
+        await browserPage.mouse.click(b.x + b.width / 2, b.y + b.height / 2)
+    } else {
+        const x = Math.round((b.x + b.width / 2) * dpr)
+        const y = Math.round((b.y + b.height / 2) * dpr + webviewTop)
         adb("shell", "input", "tap", String(x), String(y))
-        if (
-            then &&
-            !(await page
-                .locator(then)
-                .first()
-                .waitFor({ state: "visible", timeout: 5000 })
-                .then(
-                    () => true,
-                    () => false
-                ))
-        ) {
+        if (then && !(await waitFor(then, 5000))) {
             console.log(`  tap on ${selector} at ${x},${y} showed nothing, tapping again`)
             adb("shell", "input", "tap", String(x), String(y))
         }
     }
-    if (then)
-        await page
-            .locator(then)
-            .first()
-            .waitFor({ state: "visible", timeout: 15000 })
-            .catch(() => {
-                throw new Error(`after tapping ${selector}, not on screen: ${then}`)
-            })
+    if (then) await mustSee(then, 15000, `after tapping ${selector}, not on screen`)
 }
 async function type(text) {
-    // typed through DevTools into the focused field: "adb shell input text" drops characters on a busy emulator
     // wait until the tapped field really has the focus, or the first letters get lost
-    await page.waitForFunction(() => ["INPUT", "TEXTAREA"].includes(document.activeElement?.tagName || ""), null, { timeout: 5000 })
+    const end = Date.now() + 5000
+    while (Date.now() < end && !(await evaluate(() => ["INPUT", "TEXTAREA"].includes(document.activeElement?.tagName || "")))) await wait(200)
     await wait(500)
-    await page.keyboard.type(text, { delay: 30 })
+    await insertText(text)
 }
 async function back() {
-    if (android) adb("shell", "input", "keyevent", "4")
+    adb("shell", "input", "keyevent", "4")
 }
 async function shot(name) {
     await wait(700)
     const file = join(out, `${name}.png`)
     if (android) writeFileSync(file, adb("exec-out", "screencap", "-p"))
-    else await page.screenshot({ path: file })
+    else await browserPage.screenshot({ path: file })
     console.log("  shot", file)
 }
 
 try {
-    if (android) webviewTop = await webviewOffset()
+    if (android) await openAndroid()
+    else await openWeb()
+    await mustSee(".screen", 30000, "the app did not open")
+    if (android) {
+        dpr = await evaluate(() => window.devicePixelRatio)
+        // where the WebView sits on the screen (below the status bar with an older WebView), from the accessibility tree
+        adb("shell", "uiautomator", "dump", "/sdcard/ui.xml")
+        const xml = adb("shell", "cat", "/sdcard/ui.xml").toString()
+        webviewTop = Number((xml.match(/class="android\.webkit\.WebView"[^>]*bounds="\[\d+,(\d+)\]/) || [])[1]) || 0
+        console.log(`  page scale ${dpr}, page starts ${webviewTop}px from the top`)
+    }
     await shot("01-connect")
 
     // 1. connect by address, then the remote password
@@ -169,23 +213,21 @@ try {
     await tap("input[inputmode=url]")
     await type(`${host}:5510`)
     await shot("02-address-keyboard")
-    await tap("button.go")
-    await page.waitForSelector("input[type=password]", { timeout: 20000 })
+    await tap("button.go", "input[type=password]")
     check("Mac asks for the password", true)
     await tap("input[type=password]")
     await type("2468")
-    await tap("button.go")
-    await page.waitForSelector(".grid .slide", { timeout: 20000 })
-    check("connected, slides of the first song shown", (await page.locator(".grid .slide").count()) === 4)
+    await tap("button.go", ".grid .slide")
+    check("connected, slides of the first song shown", (await count(".grid .slide")) === 4)
     if (android) adb("shell", "input", "keyevent", "111") // hide the keyboard if still up
     await shot("03-remote")
 
     // 2. put the second slide on screen
-    await tap(".grid .slide >> nth=1")
+    await tap(".grid .slide@1", ".grid .slide.current")
     await wait(800)
     const selected = (await calls()).filter((c) => c.channel === "API:index_select_slide").pop()
     check("tapping a slide sends it to the screen", selected?.data?.index === 1 && selected?.data?.showId === "psalm23", JSON.stringify(selected?.data))
-    check("live slide marked", (await page.locator(".grid .slide.current").count()) === 1)
+    check("live slide marked", (await count(".grid .slide.current")) === 1)
     await tap("button.next")
     await wait(800)
     check(
@@ -195,24 +237,22 @@ try {
     await shot("04-live")
 
     // 3. service tab, then Back returns to the remote
-    await tap("nav .pill button >> nth=1")
-    await page.waitForSelector("text=Приветствие", { timeout: 10000 })
-    check("service shows the songs and the picture", (await page.locator("text=Воскликните Господу").count()) > 0)
+    await tap("nav .pill button@1", "text=Приветствие")
+    check("service shows the songs and the picture", !!(await box("text=Воскликните Господу")))
     await shot("05-service")
     if (android) {
         await back()
-        await wait(600)
-        check("Back returns from the service to the remote", (await page.locator(".grid .slide").count()) > 0)
-    } else await tap("nav .pill button >> nth=0")
+        check("Back returns from the service to the remote", await waitFor(".grid .slide", 5000))
+    } else await tap("nav .pill button@0", ".grid .slide")
 
-    // 4. add sheet, search, Back closes it
+    // 4. add sheet, Back closes it
     await tap("nav button.add", ".dim")
     await wait(500)
     await shot("06-add")
     if (android) {
         await back()
-        await wait(600)
-        check("Back closes the add sheet", (await page.locator(".dim").count()) === 0)
+        await wait(800)
+        check("Back closes the add sheet", (await count(".dim")) === 0)
     } else {
         await tap("button.close")
         await wait(400)
@@ -220,13 +260,12 @@ try {
 
     // 5. edit the slide text with the keyboard open
     await tap("button.pencil", "textarea")
-    await page.waitForSelector("textarea", { timeout: 10000 })
     await tap("textarea")
-    await wait(1200)
+    await wait(1500)
     await shot("07-edit-keyboard")
-    const box = await page.locator("textarea").boundingBox()
-    const viewport = await page.evaluate(() => window.innerHeight)
-    check("text field stays above the keyboard", box && box.y + 20 < viewport, `field top ${Math.round(box?.y)} of ${viewport}`)
+    const field = await box("textarea")
+    const viewport = await evaluate(() => innerHeight)
+    check("text field stays above the keyboard", !!field && field.y + 20 < viewport, `field top ${Math.round(field?.y)} of ${viewport}`)
     await type(" ok")
     await tap("button.strong")
     await wait(800)
@@ -237,22 +276,21 @@ try {
     // 6. Back with nothing open puts the app in the background, it does not quit
     if (android) {
         await back()
-        await wait(1000)
-        const top = adb("shell", "dumpsys", "activity", "activities").toString()
-        const resumed = (top.match(/(topResumedActivity|mResumedActivity)[^\n]*/) || [""])[0]
+        await wait(1500)
+        const activities = adb("shell", "dumpsys", "activity", "activities").toString()
+        const resumed = (activities.match(/(topResumedActivity|mResumedActivity)[^\n]*/) || [""])[0]
         check("Back on the remote leaves the app (to the home screen)", !resumed.includes(PACKAGE), resumed.trim())
         adb("shell", "am", "start", "-n", `${PACKAGE}/.MainActivity`)
-        await wait(1500)
+        await wait(2000)
         await shot("09-reopened")
-        check("reopened app is still connected", (await page.locator(".grid .slide").count()) > 0)
+        check("reopened app is still connected", (await count(".grid .slide")) > 0)
     }
 } catch (e) {
     check("walkthrough finished", false, String(e?.message || e).split("\n")[0])
     await shot("99-failure").catch(() => {})
 } finally {
     writeFileSync(join(out, "results.json"), JSON.stringify(results, null, 2))
-    await browser?.close().catch(() => {})
-    await closeDevice?.().catch(() => {})
+    await closePage().catch(() => {})
     const failed = results.filter((r) => !r.ok)
     console.log(failed.length ? `${failed.length} check(s) failed` : `all ${results.length} checks passed`)
     process.exit(failed.length ? 1 : 0)
