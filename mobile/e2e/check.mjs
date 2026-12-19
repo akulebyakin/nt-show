@@ -105,14 +105,42 @@ async function webviewOffset() {
 }
 
 /** A real finger tap on Android, a click in the browser. */
-async function tap(selector) {
+/** `then`: what should appear after the tap; on a slow emulator a tap is sometimes lost, so it is tried once more. */
+async function tap(selector, then = "") {
     const el = page.locator(selector).first()
-    await el.waitFor({ state: "visible", timeout: 15000 })
-    if (!android) return el.click()
-    const box = await el.boundingBox()
-    const x = Math.round((box.x + box.width / 2) * dpr)
-    const y = Math.round((box.y + box.height / 2) * dpr + webviewTop)
-    adb("shell", "input", "tap", String(x), String(y))
+    await el.waitFor({ state: "visible", timeout: 15000 }).catch(() => {
+        throw new Error(`not on screen: ${selector}`)
+    })
+    if (!android) {
+        await el.click()
+    } else {
+        const box = await el.boundingBox()
+        const x = Math.round((box.x + box.width / 2) * dpr)
+        const y = Math.round((box.y + box.height / 2) * dpr + webviewTop)
+        adb("shell", "input", "tap", String(x), String(y))
+        if (
+            then &&
+            !(await page
+                .locator(then)
+                .first()
+                .waitFor({ state: "visible", timeout: 5000 })
+                .then(
+                    () => true,
+                    () => false
+                ))
+        ) {
+            console.log(`  tap on ${selector} at ${x},${y} showed nothing, tapping again`)
+            adb("shell", "input", "tap", String(x), String(y))
+        }
+    }
+    if (then)
+        await page
+            .locator(then)
+            .first()
+            .waitFor({ state: "visible", timeout: 15000 })
+            .catch(() => {
+                throw new Error(`after tapping ${selector}, not on screen: ${then}`)
+            })
 }
 async function type(text) {
     // typed through DevTools into the focused field: "adb shell input text" drops characters on a busy emulator
@@ -137,7 +165,7 @@ try {
     await shot("01-connect")
 
     // 1. connect by address, then the remote password
-    await tap("button.link")
+    await tap("button.link", "input[inputmode=url]")
     await tap("input[inputmode=url]")
     await type(`${host}:5510`)
     await shot("02-address-keyboard")
@@ -178,7 +206,7 @@ try {
     } else await tap("nav .pill button >> nth=0")
 
     // 4. add sheet, search, Back closes it
-    await tap("nav button.add")
+    await tap("nav button.add", ".dim")
     await wait(500)
     await shot("06-add")
     if (android) {
@@ -191,7 +219,7 @@ try {
     }
 
     // 5. edit the slide text with the keyboard open
-    await tap("button.pencil")
+    await tap("button.pencil", "textarea")
     await page.waitForSelector("textarea", { timeout: 10000 })
     await tap("textarea")
     await wait(1200)
