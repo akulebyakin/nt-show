@@ -46,7 +46,15 @@ if (android) {
     const webview = await device.webView({ pkg: PACKAGE }, { timeout: 60000 })
     page = await webview.page()
     closeDevice = () => device.close()
-    await page.waitForSelector(".screen", { timeout: 30000 })
+    try {
+        await page.waitForSelector(".screen", { timeout: 30000 })
+    } catch (e) {
+        // leave what is on the phone for the artifact, then fail
+        writeFileSync(join(out, "00-start-failure.png"), adb("exec-out", "screencap", "-p"))
+        writeFileSync(join(out, "00-page.html"), `${page.url()}\n${await page.content().catch((x) => String(x))}`)
+        writeFileSync(join(out, "00-logcat.txt"), adb("logcat", "-d", "-t", "800"))
+        throw e
+    }
     dpr = await page.evaluate(() => window.devicePixelRatio)
 } else {
     browser = await chromium.launch(process.env.CHROMIUM_PATH ? { executablePath: process.env.CHROMIUM_PATH } : {})
