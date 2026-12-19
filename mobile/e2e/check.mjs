@@ -20,7 +20,19 @@ const PACKAGE = "app.ntshow.mobile"
 mkdirSync(out, { recursive: true })
 
 const wait = (ms) => new Promise((r) => setTimeout(r, ms))
-const adb = (...a) => execFileSync("adb", a, { maxBuffer: 64 << 20 })
+/** adb, waiting for the emulator to come back when it is briefly "offline" (it happens on a busy CI machine) */
+function adb(...a) {
+    for (let attempt = 1; ; attempt++) {
+        try {
+            return execFileSync("adb", a, { maxBuffer: 64 << 20, stdio: ["ignore", "pipe", "pipe"] })
+        } catch (e) {
+            if (attempt >= 4 || !/offline|not found|closed/.test(String(e.stderr || e.message))) throw e
+            console.log(`adb ${a[0]}: device not ready, waiting (${attempt})`)
+            execFileSync("adb", ["wait-for-device"], { timeout: 60000 })
+            execFileSync("sleep", ["3"])
+        }
+    }
+}
 const results = []
 function check(name, ok, detail = "") {
     results.push({ name, ok, detail })
