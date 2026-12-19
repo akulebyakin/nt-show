@@ -1,0 +1,10 @@
+{
+    "name": "nt-show-mobile-e2e",
+    "private": true,
+    "description": "Checks the Android app on an emulator against a pretend NT Show Mac",
+    "type": "module",
+    "dependencies": {
+        "playwright": "1.57.0",
+        "socket.io": "^4.8.1"
+    }
+}

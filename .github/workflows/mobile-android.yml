@@ -1,0 +1,169 @@
+name: mobile-android
+
+# Android-версия мобильного приложения (mobile/).
+#   - build: собирает APK (debug для проверки и release для установки на телефоны);
+#   - emulator: ставит debug-APK на эмулятор Android и проходит по приложению против «пробного Mac»
+#     (mobile/e2e/mock-mac.mjs), снимки экранов — в артефакте android-screens-<api>;
+#   - release (только вручную, «Run workflow» с галочкой «release»): выкладывает подписанный APK в релиз mobile-v<версия>.
+# Подпись release-APK: секреты ANDROID_KEYSTORE_BASE64, ANDROID_KEYSTORE_PASSWORD, ANDROID_KEY_ALIAS
+# (и при отличии ANDROID_KEY_PASSWORD). Без них release-APK собирается неподписанным и в релиз не идёт.
+on:
+  pull_request:
+    branches: [main]
+    paths: ["mobile/**", ".github/workflows/mobile-android.yml"]
+  push:
+    branches: [main]
+    paths: ["mobile/**", ".github/workflows/mobile-android.yml"]
+  workflow_dispatch:
+    inputs:
+      release:
+        description: "Выложить подписанный APK в релиз GitHub"
+        type: boolean
+        default: false
+
+permissions:
+  contents: read
+
+concurrency:
+  group: mobile-android-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    outputs:
+      version: ${{ steps.version.outputs.version }}
+      signed: ${{ steps.keystore.outputs.signed }}
+    defaults:
+      run:
+        working-directory: mobile
+    steps:
+      - uses: actions/checkout@v5
+      - uses: actions/setup-node@v5
+        with:
+          node-version: 24
+          cache: npm
+          cache-dependency-path: mobile/package-lock.json
+      - uses: actions/setup-java@v5
+        with:
+          distribution: temurin
+          java-version: 21
+      - uses: android-actions/setup-android@v3
+      - name: Version
+        id: version
+        run: echo "version=$(node -p "require('./package.json').version")" >> "$GITHUB_OUTPUT"
+      - name: Web part
+        run: |
+          npm ci
+          npm run build
+          npx cap sync android
+      - name: Keystore
+        id: keystore
+        env:
+          KEYSTORE_BASE64: ${{ secrets.ANDROID_KEYSTORE_BASE64 }}
+        run: |
+          if [ -n "$KEYSTORE_BASE64" ]; then
+            echo "$KEYSTORE_BASE64" | base64 -d > "$RUNNER_TEMP/ntshow.keystore"
+            echo "NTSHOW_KEYSTORE=$RUNNER_TEMP/ntshow.keystore" >> "$GITHUB_ENV"
+            echo "signed=true" >> "$GITHUB_OUTPUT"
+          else
+            echo "signed=false" >> "$GITHUB_OUTPUT"
+          fi
+      - name: Gradle
+        working-directory: mobile/android
+        env:
+          NTSHOW_KEYSTORE_PASSWORD: ${{ secrets.ANDROID_KEYSTORE_PASSWORD }}
+          NTSHOW_KEY_ALIAS: ${{ secrets.ANDROID_KEY_ALIAS }}
+          NTSHOW_KEY_PASSWORD: ${{ secrets.ANDROID_KEY_PASSWORD }}
+        run: ./gradlew --no-daemon assembleDebug assembleRelease "-PversionCode=${{ github.run_number }}"
+      - name: Name the files
+        run: |
+          mkdir -p ../apk
+          cp android/app/build/outputs/apk/debug/app-debug.apk "../apk/nt-show-${{ steps.version.outputs.version }}-debug.apk"
+          for f in android/app/build/outputs/apk/release/*.apk; do
+            cp "$f" "../apk/nt-show-${{ steps.version.outputs.version }}$( [ "${{ steps.keystore.outputs.signed }}" = true ] || echo -unsigned ).apk"
+          done
+          ls -la ../apk
+      - uses: actions/upload-artifact@v4
+        with:
+          name: nt-show-android
+          path: apk/
+          retention-days: 30
+
+  emulator:
+    needs: build
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    strategy:
+      fail-fast: false
+      matrix:
+        # 26 = самый старый поддерживаемый Android (8.0), 35 = Android 15 (обязательный «край в край»)
+        api: [26, 35]
+    steps:
+      - uses: actions/checkout@v5
+      - uses: actions/setup-node@v5
+        with:
+          node-version: 24
+      - uses: actions/download-artifact@v5
+        with:
+          name: nt-show-android
+          path: apk
+      - name: Enable KVM
+        run: |
+          echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' | sudo tee /etc/udev/rules.d/99-kvm4all.rules
+          sudo udevadm control --reload-rules
+          sudo udevadm trigger --name-match=kvm
+      - name: Pretend Mac
+        working-directory: mobile/e2e
+        run: |
+          npm ci --no-audit --no-fund
+          nohup node mock-mac.mjs > "$RUNNER_TEMP/mock-mac.log" 2>&1 &
+          sleep 2
+          cat "$RUNNER_TEMP/mock-mac.log"
+      - name: Walk through the app
+        uses: reactivecircus/android-emulator-runner@v2
+        with:
+          api-level: ${{ matrix.api }}
+          target: google_apis
+          arch: x86_64
+          profile: pixel_6
+          disable-animations: true
+          emulator-options: -no-window -gpu swiftshader_indirect -noaudio -no-boot-anim -no-snapshot
+          script: |
+            adb install -r apk/*-debug.apk
+            cd mobile/e2e && node check.mjs --android --host 10.0.2.2 --out "$RUNNER_TEMP/shots"
+      - name: Pretend Mac log
+        if: always()
+        run: cat "$RUNNER_TEMP/mock-mac.log" || true
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: android-screens-${{ matrix.api }}
+          path: ${{ runner.temp }}/shots/
+          retention-days: 30
+
+  release:
+    needs: [build, emulator]
+    if: github.event_name == 'workflow_dispatch' && inputs.release && needs.build.outputs.signed == 'true'
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/download-artifact@v5
+        with:
+          name: nt-show-android
+          path: apk
+      - name: GitHub release
+        env:
+          GH_TOKEN: ${{ github.token }}
+          VERSION: ${{ needs.build.outputs.version }}
+        run: |
+          tag="mobile-v${VERSION}"
+          notes="NT Show для Android ${VERSION}. Скачайте nt-show-${VERSION}.apk на телефон и откройте его (Android попросит разрешить установку из этого источника)."
+          if gh release view "$tag" --repo "$GITHUB_REPOSITORY" > /dev/null 2>&1; then
+            gh release upload "$tag" "apk/nt-show-${VERSION}.apk" --clobber --repo "$GITHUB_REPOSITORY"
+          else
+            gh release create "$tag" "apk/nt-show-${VERSION}.apk" --repo "$GITHUB_REPOSITORY" --target "$GITHUB_SHA" --title "NT Show для Android ${VERSION}" --notes "$notes" --latest=false
+          fi

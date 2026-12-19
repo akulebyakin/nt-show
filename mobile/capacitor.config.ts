@@ -11,8 +11,11 @@ const config: CapacitorConfig = {
     server: { androidScheme: "http" },
     plugins: {
         SplashScreen: { launchShowDuration: 0, backgroundColor: "#0c0c0d" },
-        // iOS: the app makes room for the keyboard itself (setupKeyboard), SwiftUI undoes the plugin's own resize
-        Keyboard: { resize: "none", resizeOnFullScreen: true }
+        // iOS: the app makes room for the keyboard itself (setupKeyboard), SwiftUI undoes the plugin's own resize.
+        // Android: Capacitor's SystemBars shrinks the page above the keyboard and keeps it clear of the system bars.
+        Keyboard: { resize: "none" },
+        // light status bar icons on the dark app
+        SystemBars: { style: "DARK" }
     }
 }
 

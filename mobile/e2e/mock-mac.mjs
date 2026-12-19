@@ -1,0 +1,132 @@
+// A pretend NT Show Mac for automatic checks of the phone app: the same socket.io "REMOTE" channel on port 5510,
+// a password, one service with two songs and a picture. It answers the calls the phone makes and logs them.
+// node mock-mac.mjs [port]
+import { createServer } from "node:http"
+import { Server } from "socket.io"
+
+const PORT = Number(process.argv[2]) || 5510
+export const PASSWORD = "2468"
+
+function song(id, name, parts) {
+    const slides = {}
+    const layout = []
+    parts.forEach(([group, text], i) => {
+        const sid = `${id}_s${i}`
+        slides[sid] = {
+            group,
+            color: null,
+            items: [{ type: "text", style: "inset:0px;width:1920px;height:1080px;", lines: text.split("\n").map((line) => ({ align: "", text: [{ value: line, style: "font-size:90px;" }] })) }]
+        }
+        layout.push({ id: sid })
+    })
+    return { name, category: "song", settings: { activeLayout: "main", template: null }, meta: {}, slides, layouts: { main: { name: "Основной", slides: layout } }, media: {}, timestamps: { created: Date.now(), modified: null, used: null } }
+}
+
+const shows = {
+    psalm23: song("psalm23", "Господь — Пастырь мой", [
+        ["Куплет 1", "Господь — Пастырь мой\nя ни в чём не буду нуждаться"],
+        ["Куплет 2", "Он покоит меня на злачных пажитях\nи водит меня к водам тихим"],
+        ["Припев", "Подкрепляет душу мою\nнаправляет меня на стези правды"],
+        ["Куплет 3", "Если я пойду и долиною смертной тени\nне убоюсь зла"]
+    ]),
+    psalm100: song("psalm100", "Воскликните Господу", [
+        ["Куплет 1", "Воскликните Господу, вся земля\nслужите Господу с веселием"],
+        ["Припев", "Идите пред лице Его\nс восклицанием"],
+        ["Куплет 2", "Входите во врата Его со славословием\nво дворы Его с хвалою"]
+    ])
+}
+const project = {
+    id: "service",
+    name: "Воскресное служение",
+    created: Date.now(),
+    used: Date.now(),
+    shows: [{ id: "psalm23" }, { id: "psalm100" }, { id: "/media/welcome.jpg", type: "image", name: "Приветствие" }]
+}
+
+let out = { id: null, index: null, layout: "main" }
+const log = (...a) => console.log(new Date().toISOString().slice(11, 19), ...a)
+
+const http = createServer((req, res) => {
+    // GET /log answers with the calls received so far (the checks read it)
+    if (req.url === "/calls") {
+        res.writeHead(200, { "content-type": "application/json" })
+        return res.end(JSON.stringify(calls))
+    }
+    res.writeHead(404).end()
+})
+const io = new Server(http, { cors: { origin: "*" } })
+const calls = []
+
+function list() {
+    return Object.fromEntries(Object.entries(shows).map(([id, s]) => [id, { name: s.name, category: s.category, timestamps: s.timestamps }]))
+}
+function outData() {
+    return out.id ? { slide: { id: out.id, index: out.index, layout: out.layout }, background: null } : { slide: null }
+}
+
+io.on("connection", (socket) => {
+    log("phone connected", socket.handshake.address)
+    const reply = (channel, data) => socket.emit("REMOTE", { channel, data })
+    const all = (channel, data) => io.emit("REMOTE", { channel, data })
+
+    socket.on("REMOTE", ({ channel, data }) => {
+        calls.push({ channel, data })
+        log("<-", channel, data ? JSON.stringify(data).slice(0, 120) : "")
+        switch (channel) {
+            case "PASSWORD":
+                return reply("PASSWORD", { password: true })
+            case "ACCESS":
+                if (data !== PASSWORD) return reply("ERROR", { key: "wrongPass" })
+                reply("ACCESS", null)
+                reply("SHOWS", list())
+                reply("PROJECTS", [project])
+                reply("PROJECT", project.id)
+                return reply("OUT_DATA", outData())
+            case "API:get_output":
+                return reply("API:get_output", outData())
+            case "API:get_cleared":
+                return reply("API:get_cleared", { all: !out.id, slide: !out.id, background: true, overlays: true, audio: true })
+            case "API:get_show":
+                return reply("API:get_show", { ...shows[data.id], id: data.id })
+            case "API:index_select_slide":
+                out = { id: data.showId, index: data.index, layout: data.layoutId || "main" }
+                return all("OUT_DATA", outData())
+            case "API:next_slide":
+            case "API:previous_slide": {
+                if (!out.id) return
+                const count = shows[out.id].layouts.main.slides.length
+                out.index = Math.max(0, Math.min(count - 1, out.index + (channel === "API:next_slide" ? 1 : -1)))
+                return all("OUT_DATA", outData())
+            }
+            case "API:clear_slide":
+                out = { id: null, index: null, layout: "main" }
+                return all("OUT_DATA", outData())
+            case "API:set_show":
+                shows[data.id] = { ...JSON.parse(data.value) }
+                return all("SHOW", { ...shows[data.id], id: data.id })
+            case "API:add_to_project":
+                project.shows.push(data.data ? { id: data.id, ...data.data } : { id: data.id })
+                return all("PROJECTS", [project])
+            case "API:move_project_item": {
+                const [moved] = project.shows.splice(data.from, 1)
+                project.shows.splice(data.to, 0, moved)
+                return all("PROJECTS", [project])
+            }
+            case "API:index_select_project_item":
+                return
+            case "SEARCH_SHOWS": {
+                const q = String(data?.query || "").toLowerCase()
+                const results = Object.entries(shows)
+                    .filter(([, s]) => !q || s.name.toLowerCase().includes(q))
+                    .map(([id]) => ({ id }))
+                return reply("SEARCH_SHOWS", { query: data?.query || "", results })
+            }
+            case "GET_MEDIA_FOLDERS":
+                return reply("GET_MEDIA_FOLDERS", [{ id: "pictures", name: "Картинки" }])
+            case "GET_MEDIA_FOLDER":
+                return reply("GET_MEDIA_FOLDER", { id: "pictures", path: "/media", parent: null, folders: [], files: [{ path: "/media/welcome.jpg", name: "Приветствие", type: "image" }] })
+        }
+    })
+})
+
+http.listen(PORT, "0.0.0.0", () => log(`pretend NT Show listening on :${PORT}, password ${PASSWORD}`))

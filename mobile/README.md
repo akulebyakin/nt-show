@@ -29,6 +29,23 @@ Node 24+ is needed for the Capacitor CLI.
 - `android/app/src/main/java/app/ntshow/mobile/DiscoveryPlugin.java`: the same with `NsdManager`.
 - `Info.plist`: local network permission, `NSBonjourServices`, ATS local networking.
 
+## Android
+
+GitHub Actions builds it (`.github/workflows/mobile-android.yml`) on every PR that touches `mobile/`:
+a debug and a release APK (artifact `nt-show-android`), then the debug APK walks through the app on Android 8 and 15
+emulators against a pretend Mac (`e2e/mock-mac.mjs`, screenshots in `android-screens-<api>`).
+Run the workflow by hand with «release» ticked to put the signed APK on a `mobile-v<version>` GitHub release.
+
+Signing: the keystore is never in the repository. The workflow reads it from the secrets `ANDROID_KEYSTORE_BASE64`,
+`ANDROID_KEYSTORE_PASSWORD`, `ANDROID_KEY_ALIAS` (and `ANDROID_KEY_PASSWORD` if it differs).
+Keep a copy of the keystore: without it, phones cannot update to a newer APK.
+
+Locally: Android Studio (or the SDK command-line tools) and Java 21, then `npm run android`, or
+`npm run sync && cd android && ./gradlew assembleDebug`.
+
+Check against the pretend Mac in a browser: `node e2e/mock-mac.mjs`, `npm run dev`, then
+`cd e2e && npm ci && node check.mjs --web http://localhost:5173` (password 2468).
+
 ## TestFlight
 
 ```sh
