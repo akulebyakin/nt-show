@@ -1,12 +1,12 @@
 // Walks through the phone app against the pretend Mac (mock-mac.mjs) and saves a screenshot of every step.
 //   Android emulator: node check.mjs --android --host 10.0.2.2 --out shots
 //   Plain browser:    node check.mjs --web http://localhost:5173 --host localhost --out shots
-// On Android the page is driven through the WebView's DevTools socket and touched with real taps (adb),
+// On Android the page is driven through the WebView's DevTools (Playwright _android) and touched with real taps (adb),
 // so the system bars, the keyboard and the Back button are the real ones.
 import { execFileSync } from "node:child_process"
 import { mkdirSync, writeFileSync } from "node:fs"
 import { join } from "node:path"
-import { chromium } from "playwright"
+import { _android, chromium } from "playwright"
 
 const arg = (name, def) => {
     const i = process.argv.indexOf(name)
@@ -34,24 +34,18 @@ let page
 let browser
 let webviewTop = 0
 let dpr = 1
+let closeDevice = null
 
 if (android) {
     adb("shell", "am", "force-stop", PACKAGE)
     adb("shell", "pm", "clear", PACKAGE)
     adb("shell", "am", "start", "-n", `${PACKAGE}/.MainActivity`)
-    let socketName = ""
-    for (let i = 0; i < 60 && !socketName; i++) {
-        await wait(1000)
-        const sockets = adb("shell", "cat", "/proc/net/unix").toString()
-        socketName = (sockets.match(/@(webview_devtools_remote_\d+)/) || [])[1] || ""
-    }
-    if (!socketName) throw new Error("WebView DevTools socket not found: is this a debug build?")
-    adb("forward", "tcp:9333", `localabstract:${socketName}`)
-    browser = await chromium.connectOverCDP("http://localhost:9333")
-    for (let i = 0; i < 30 && !page; i++) {
-        page = browser.contexts().flatMap((c) => c.pages())[0]
-        if (!page) await wait(500)
-    }
+    // Playwright's Android support finds the app's WebView through adb and drives it over DevTools
+    const [device] = await _android.devices()
+    if (!device) throw new Error("no Android device or emulator found by adb")
+    const webview = await device.webView({ pkg: PACKAGE }, { timeout: 60000 })
+    page = await webview.page()
+    closeDevice = () => device.close()
     await page.waitForSelector(".screen", { timeout: 30000 })
     dpr = await page.evaluate(() => window.devicePixelRatio)
 } else {
@@ -188,6 +182,7 @@ try {
 } finally {
     writeFileSync(join(out, "results.json"), JSON.stringify(results, null, 2))
     await browser?.close().catch(() => {})
+    await closeDevice?.().catch(() => {})
     const failed = results.filter((r) => !r.ok)
     console.log(failed.length ? `${failed.length} check(s) failed` : `all ${results.length} checks passed`)
     process.exit(failed.length ? 1 : 0)
