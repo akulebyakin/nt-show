@@ -53,6 +53,16 @@ if (android) {
         writeFileSync(join(out, "00-start-failure.png"), adb("exec-out", "screencap", "-p"))
         writeFileSync(join(out, "00-page.html"), `${page.url()}\n${await page.content().catch((x) => String(x))}`)
         writeFileSync(join(out, "00-logcat.txt"), adb("logcat", "-d", "-t", "800"))
+        // and in the job log, where it can be read without downloading the artifact
+        console.log("page:", page.url(), "\n", (await page.content().catch((x) => String(x))).slice(0, 3000))
+        console.log(
+            adb("logcat", "-d", "-t", "800")
+                .toString()
+                .split("\n")
+                .filter((l) => /chromium|Capacitor|console|FATAL|AndroidRuntime|WebView/i.test(l))
+                .slice(-80)
+                .join("\n")
+        )
         throw e
     }
     dpr = await page.evaluate(() => window.devicePixelRatio)
