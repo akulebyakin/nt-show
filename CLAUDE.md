@@ -10,7 +10,7 @@ NT Show — форк [FreeShow](https://github.com/ChurchApps/FreeShow) 1.6.9 (G
 - `cloud/` — NT Cloud (Cloudflare Worker + Durable Object + D1 + R2), см. `cloud/README.md`.
 - `mobile/` — приложение для iPhone/Android (Capacitor), см. `mobile/README.md`.
 - `website/` — сайт ntshow.app и база знаний.
-- `docs/PLAN.md` — план, `docs/CI.md` — CI и автомерж, `docs/WINDOWS.md` — разработка на Windows.
+- `docs/PLAN.md` — план, `docs/CI.md` — CI и автомерж, `docs/WINDOWS.md` и `docs/LINUX.md` — разработка на Windows и Linux.
 - Версия NT Show — `src/frontend/values/ntShow.ts` (в `package.json` остаётся версия FreeShow).
 
 ## Команды
