@@ -167,14 +167,14 @@ jobs:
       - name: Pretend Mac log
         if: always()
         run: cat "$RUNNER_TEMP/mock-mac.log" || true
-      - name: Small copies of the screens in the log
+      - name: Screens in the log (base64)
         # for reading the screens where the artifact can't be downloaded
         if: always()
         run: |
           for f in "$RUNNER_TEMP"/shots/*.png; do
             [ -f "$f" ] || continue
             echo "=== $(basename "$f")"
-            ffmpeg -loglevel error -i "$f" -vf scale=360:-1 -q:v 5 -f mjpeg - | base64 -w 0
+            base64 -w 0 "$f"
             echo
           done
       - name: Why the emulator stopped

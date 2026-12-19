@@ -159,7 +159,9 @@ async function mustSee(selector, timeout = 15000, why = "not on screen") {
 /** the window that has the focus, e.g. the app or a system dialog over it */
 function focused() {
     try {
-        return (adb("shell", "dumpsys", "window").toString().match(/mCurrentFocus=[^\n]*/) || ["?"])[0]
+        return (adb("shell", "dumpsys", "window")
+            .toString()
+            .match(/mCurrentFocus=[^\n]*/) || ["?"])[0]
     } catch (e) {
         return String(e.message).split("\n")[0]
     }
@@ -170,22 +172,25 @@ let webviewTop = 0
 let screenHeight = 2400
 const innerHeightPx = () => screenHeight
 
-/** A real finger tap on Android, a click in the browser. `then`: what should appear after it (a lost tap is tried once more). */
+/** A real finger tap on Android, a click in the browser. `then`: what should appear after it.
+ * On a slow emulator the page can still be moving (keyboard opening) or a tap gets lost: then look again and tap again. */
 async function tap(selector, then = "") {
-    await mustSee(selector)
-    const b = await box(selector)
-    if (!android) {
-        await browserPage.mouse.click(b.x + b.width / 2, b.y + b.height / 2)
-    } else {
-        const x = Math.round((b.x + b.width / 2) * dpr)
-        const y = Math.round((b.y + b.height / 2) * dpr + webviewTop)
-        adb("shell", "input", "tap", String(x), String(y))
-        if (then && !(await waitFor(then, 5000))) {
-            console.log(`  tap on ${selector} at ${x},${y} showed nothing, tapping again`)
+    for (let attempt = 1; attempt <= 3; attempt++) {
+        await mustSee(selector)
+        await wait(300)
+        const b = await box(selector)
+        if (!b) continue
+        if (!android) {
+            await browserPage.mouse.click(b.x + b.width / 2, b.y + b.height / 2)
+        } else {
+            const x = Math.round((b.x + b.width / 2) * dpr)
+            const y = Math.round((b.y + b.height / 2) * dpr + webviewTop)
+            if (attempt > 1) console.log(`  tap on ${selector} again (${attempt}) at ${x},${y}`)
             adb("shell", "input", "tap", String(x), String(y))
         }
+        if (!then || (await waitFor(then, 5000))) return
     }
-    if (then) await mustSee(then, 15000, `after tapping ${selector}, not on screen`)
+    await mustSee(then, 10000, `after tapping ${selector}, not on screen`)
 }
 async function type(text) {
     // wait until the tapped field really has the focus, or the first letters get lost
