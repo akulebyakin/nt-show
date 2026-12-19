@@ -166,6 +166,12 @@ jobs:
       - name: Pretend Mac log
         if: always()
         run: cat "$RUNNER_TEMP/mock-mac.log" || true
+      - name: Why the emulator stopped
+        if: failure()
+        run: |
+          sudo dmesg | grep -iE "oom|killed|kvm|segfault|qemu" | tail -40 || true
+          free -m
+          ls -la /tmp/android-runner/ 2>/dev/null || true
       - uses: actions/upload-artifact@v4
         if: always()
         with:
