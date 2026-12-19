@@ -162,6 +162,7 @@ jobs:
             adb wait-for-device
             adb install -r apk/*-debug.apk
             adb reverse tcp:5510 tcp:5510
+            for i in 1 2 3 4 5 6 7 8 9 10 11 12; do adb shell echo alive $i; sleep 5; done
             cd mobile/e2e && timeout 600 node check.mjs --android --host 127.0.0.1 --out "$RUNNER_TEMP/shots"
       - name: Pretend Mac log
         if: always()
