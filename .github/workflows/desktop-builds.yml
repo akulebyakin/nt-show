@@ -61,7 +61,11 @@ jobs:
               run: |
                   sudo apt-get update
                   sudo apt-get install -y libfontconfig1-dev uuid-dev libltc-dev libusb-1.0-0-dev libudev-dev libegl1-mesa-dev libgles2-mesa-dev --fix-missing
+            # osr-capture misses #include <cstddef> and does not compile with GCC 11 (Ubuntu 22.04);
+            # 22.04 is kept on purpose so the .deb also runs on older Ubuntu (glibc 2.35)
             - name: Install dependencies
+              env:
+                  CXXFLAGS: "-include cstddef"
               run: npm ci
             - name: Build app
               run: npm run build
