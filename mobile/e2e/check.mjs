@@ -94,8 +94,8 @@ async function tap(selector) {
     adb("shell", "input", "tap", String(x), String(y))
 }
 async function type(text) {
-    if (android) adb("shell", "input", "text", text.replace(/ /g, "%s"))
-    else await page.keyboard.type(text)
+    // typed through DevTools into the focused field: "adb shell input text" drops characters on a busy emulator
+    await page.keyboard.type(text, { delay: 30 })
 }
 async function back() {
     if (android) adb("shell", "input", "keyevent", "4")
