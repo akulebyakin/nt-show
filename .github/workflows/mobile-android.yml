@@ -167,6 +167,16 @@ jobs:
       - name: Pretend Mac log
         if: always()
         run: cat "$RUNNER_TEMP/mock-mac.log" || true
+      - name: Small copies of the screens in the log
+        # for reading the screens where the artifact can't be downloaded
+        if: always()
+        run: |
+          for f in "$RUNNER_TEMP"/shots/*.png; do
+            [ -f "$f" ] || continue
+            echo "=== $(basename "$f")"
+            convert "$f" -resize 360x -quality 70 jpg:- | base64 -w 0
+            echo
+          done
       - name: Why the emulator stopped
         if: failure()
         run: |
