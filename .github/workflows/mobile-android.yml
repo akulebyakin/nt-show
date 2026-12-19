@@ -135,13 +135,16 @@ jobs:
           ram-size: 4096M
           cores: 3
           disable-animations: true
+          # the pretend Mac is reached through "adb reverse" (127.0.0.1:5510 on the phone): the emulator's own
+          # network to the host (10.0.2.2) took the emulator down now and then on the CI machine
           emulator-options: -no-window -gpu swiftshader_indirect -noaudio -no-boot-anim -no-snapshot
           # the emulator reports "booted" a little before it can take work: let it settle first
           script: |
             sleep 30
             adb wait-for-device
             adb install -r apk/*-debug.apk
-            cd mobile/e2e && timeout 600 node check.mjs --android --host 10.0.2.2 --out "$RUNNER_TEMP/shots"
+            adb reverse tcp:5510 tcp:5510
+            cd mobile/e2e && timeout 600 node check.mjs --android --host 127.0.0.1 --out "$RUNNER_TEMP/shots"
       - name: Pretend Mac log
         if: always()
         run: cat "$RUNNER_TEMP/mock-mac.log" || true
