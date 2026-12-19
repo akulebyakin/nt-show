@@ -174,7 +174,7 @@ jobs:
           for f in "$RUNNER_TEMP"/shots/*.png; do
             [ -f "$f" ] || continue
             echo "=== $(basename "$f")"
-            convert "$f" -resize 360x -quality 70 jpg:- | base64 -w 0
+            ffmpeg -loglevel error -i "$f" -vf scale=360:-1 -q:v 5 -f mjpeg - | base64 -w 0
             echo
           done
       - name: Why the emulator stopped
