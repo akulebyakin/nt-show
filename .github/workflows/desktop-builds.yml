@@ -18,6 +18,10 @@ on:
 permissions:
     contents: write
 
+concurrency:
+    group: desktop-builds-${{ github.ref }}
+    cancel-in-progress: true
+
 jobs:
     build_windows:
         name: "Build Windows x64"
@@ -90,7 +94,6 @@ jobs:
                   GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
                   GH_REPO: ${{ github.repository }}
               run: |
-                  gh release delete windows-preview --yes --cleanup-tag || true
                   gh release delete preview --yes --cleanup-tag || true
                   gh release create preview out/*.exe out/*.deb out/*.AppImage --prerelease --target "$GITHUB_SHA" \
                     --title "NT Show для Windows и Linux (тестовая сборка)" \
