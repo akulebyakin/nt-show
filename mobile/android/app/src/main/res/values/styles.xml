@@ -14,6 +14,8 @@
         <item name="windowActionBar">false</item>
         <item name="windowNoTitle">true</item>
         <item name="android:background">@null</item>
+        <!-- shows behind the status and navigation bars when an older WebView does not draw under them -->
+        <item name="android:windowBackground">@color/ntBackground</item>
     </style>
 
 
