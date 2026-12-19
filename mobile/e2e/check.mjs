@@ -37,15 +37,24 @@ let dpr = 1
 let closeDevice = null
 
 if (android) {
-    adb("shell", "am", "force-stop", PACKAGE)
-    adb("shell", "pm", "clear", PACKAGE)
-    adb("shell", "am", "start", "-n", `${PACKAGE}/.MainActivity`)
-    // Playwright's Android support finds the app's WebView through adb and drives it over DevTools
+    // Playwright's Android support finds the app's WebView through adb and drives it over DevTools.
+    // A freshly booted emulator sometimes never answers the first attach: then restart the app and try again.
     const [device] = await _android.devices()
     if (!device) throw new Error("no Android device or emulator found by adb")
-    const webview = await device.webView({ pkg: PACKAGE }, { timeout: 60000 })
-    page = await webview.page()
     closeDevice = () => device.close()
+    const within = (ms, promise) => Promise.race([promise, new Promise((_, reject) => setTimeout(() => reject(new Error(`no answer in ${ms / 1000} s`)), ms))])
+    for (let attempt = 1; attempt <= 3 && !page; attempt++) {
+        adb("shell", "am", "force-stop", PACKAGE)
+        if (attempt === 1) adb("shell", "pm", "clear", PACKAGE)
+        adb("shell", "am", "start", "-n", `${PACKAGE}/.MainActivity`)
+        try {
+            const webview = await within(60000, device.webView({ pkg: PACKAGE }))
+            page = await within(30000, webview.page())
+        } catch (e) {
+            console.log(`attach attempt ${attempt} failed: ${e.message}`)
+        }
+    }
+    if (!page) throw new Error("could not attach to the app's WebView")
     try {
         await page.waitForSelector(".screen", { timeout: 30000 })
     } catch (e) {

@@ -97,12 +97,13 @@ jobs:
   emulator:
     needs: build
     runs-on: ubuntu-latest
-    timeout-minutes: 30
+    timeout-minutes: 25
     strategy:
       fail-fast: false
       matrix:
-        # 26 = самый старый поддерживаемый Android (8.0), 35 = Android 15 (обязательный «край в край»)
-        api: [26, 35]
+        # 33 = Android 13, 35 = Android 15 (обязательный «край в край»). Старее не берём: в образах эмулятора
+        # стоит старый WebView без обновлений, а на настоящих телефонах он обновляется через Google Play.
+        api: [33, 35]
     steps:
       - uses: actions/checkout@v5
       - uses: actions/setup-node@v5
@@ -135,7 +136,7 @@ jobs:
           emulator-options: -no-window -gpu swiftshader_indirect -noaudio -no-boot-anim -no-snapshot
           script: |
             adb install -r apk/*-debug.apk
-            cd mobile/e2e && node check.mjs --android --host 10.0.2.2 --out "$RUNNER_TEMP/shots"
+            cd mobile/e2e && timeout 600 node check.mjs --android --host 10.0.2.2 --out "$RUNNER_TEMP/shots"
       - name: Pretend Mac log
         if: always()
         run: cat "$RUNNER_TEMP/mock-mac.log" || true

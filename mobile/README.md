@@ -32,8 +32,8 @@ Node 24+ is needed for the Capacitor CLI.
 ## Android
 
 GitHub Actions builds it (`.github/workflows/mobile-android.yml`) on every PR that touches `mobile/`:
-a debug and a release APK (artifact `nt-show-android`), then the debug APK walks through the app on Android 8 and 15
-emulators against a pretend Mac (`e2e/mock-mac.mjs`, screenshots in `android-screens-<api>`).
+a debug and a release APK (artifact `nt-show-android`), then the debug APK walks through the app on Android 13 and 15
+emulators (Android 13 and 15) against a pretend Mac (`e2e/mock-mac.mjs`, screenshots in `android-screens-<api>`).
 Run the workflow by hand with «release» ticked to put the signed APK on a `mobile-v<version>` GitHub release.
 
 Signing: the keystore is never in the repository. The workflow reads it from the secrets `ANDROID_KEYSTORE_BASE64`,
