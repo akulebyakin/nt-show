@@ -1,0 +1,114 @@
+name: Windows & Linux builds
+# NT Show: установщики для Windows (x64, без подписи) и Linux (Ubuntu/Debian .deb и AppImage, x64).
+# - push в ветку claude/** с изменением этого файла: тестовые сборки в пре-релиз «preview»
+#   (не трогает «последний релиз», ссылки сайта releases/latest не меняются);
+# - ручной запуск с тегом: установщики добавляются в этот релиз (например, v0.1.2).
+on:
+    push:
+        branches:
+            - "claude/**"
+        paths:
+            - ".github/workflows/desktop-builds.yml"
+    workflow_dispatch:
+        inputs:
+            tag:
+                description: "Тег релиза, к которому приложить установщики (например, v0.1.2)"
+                required: true
+
+permissions:
+    contents: write
+
+concurrency:
+    group: desktop-builds-${{ github.ref }}
+    cancel-in-progress: true
+
+jobs:
+    build_windows:
+        name: "Build Windows x64"
+        runs-on: windows-2022
+        steps:
+            - uses: actions/checkout@v5
+            - uses: actions/setup-node@v5
+              with:
+                  node-version: 22
+            - name: Install dependencies
+              run: npm ci
+            - name: Build app
+              run: npm run build
+            # local config: same as the release config, but without FreeShow's Azure code signing
+            - name: Package installer
+              run: npx electron-builder --config config/building/electron-builder.local.yaml --win --x64 --publish never
+            - name: List output
+              shell: bash
+              run: ls -la dist
+            - uses: actions/upload-artifact@v4
+              with:
+                  name: windows
+                  path: |
+                      dist/*.exe
+                      dist/*.blockmap
+                      dist/latest.yml
+
+    build_linux:
+        name: "Build Linux x64"
+        runs-on: ubuntu-22.04
+        steps:
+            - uses: actions/checkout@v5
+            - uses: actions/setup-node@v5
+              with:
+                  node-version: 22
+            - name: Install libraries
+              run: |
+                  sudo apt-get update
+                  sudo apt-get install -y libfontconfig1-dev uuid-dev libltc-dev libusb-1.0-0-dev libudev-dev libegl1-mesa-dev libgles2-mesa-dev --fix-missing
+            # osr-capture misses #include <cstddef> and does not compile with GCC 11 (Ubuntu 22.04);
+            # 22.04 is kept on purpose so the .deb also runs on older Ubuntu (glibc 2.35)
+            - name: Install dependencies
+              env:
+                  CXXFLAGS: "-include cstddef"
+              run: npm ci
+            - name: Build app
+              run: npm run build
+            - name: Package installers
+              run: npx electron-builder --config config/building/electron-builder.local.yaml --linux deb AppImage --x64 --publish never
+            - name: List output
+              run: ls -la dist
+            - uses: actions/upload-artifact@v4
+              with:
+                  name: linux
+                  path: |
+                      dist/*.deb
+                      dist/*.AppImage
+                      dist/latest-linux.yml
+
+    publish:
+        name: "Publish"
+        needs: [build_windows, build_linux]
+        runs-on: ubuntu-latest
+        steps:
+            - uses: actions/download-artifact@v4
+              with:
+                  path: out
+                  merge-multiple: true
+            - name: List files
+              run: ls -la out
+            - name: Publish preview pre-release
+              if: github.event_name == 'push'
+              env:
+                  GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+                  GH_REPO: ${{ github.repository }}
+              run: |
+                  gh release delete preview --yes --cleanup-tag || true
+                  gh release create preview out/*.exe out/*.deb out/*.AppImage --prerelease --target "$GITHUB_SHA" \
+                    --title "NT Show для Windows и Linux (тестовая сборка)" \
+                    --notes "Тестовые сборки из ветки ${GITHUB_REF_NAME} (${GITHUB_SHA::7}).
+
+                  Windows 10/11 (64-бит): NTShow-x64.exe. Без цифровой подписи: Windows покажет SmartScreen, нажмите «Подробнее» → «Выполнить в любом случае».
+
+                  Ubuntu/Debian (64-бит): .deb ставится командой sudo apt install ./имя-файла.deb. AppImage запускается без установки: chmod +x файл, затем двойной щелчок."
+            - name: Attach to release
+              if: github.event_name == 'workflow_dispatch'
+              env:
+                  GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+                  GH_REPO: ${{ github.repository }}
+              run: gh release upload "${{ inputs.tag }}" out/* --clobber
