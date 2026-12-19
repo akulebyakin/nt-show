@@ -1,0 +1,74 @@
+name: Windows build
+# NT Show: сборка установщика для Windows (x64, без подписи) на GitHub-раннере Windows.
+# - push в ветку claude/** с изменением этого файла: тестовая сборка в пре-релиз «windows-preview»
+#   (не трогает «последний релиз», ссылки сайта releases/latest не меняются);
+# - ручной запуск с тегом: установщик добавляется в этот релиз (например, v0.1.2).
+on:
+    push:
+        branches:
+            - "claude/**"
+        paths:
+            - ".github/workflows/windows.yml"
+    workflow_dispatch:
+        inputs:
+            tag:
+                description: "Тег релиза, к которому приложить установщик (например, v0.1.2)"
+                required: true
+
+permissions:
+    contents: write
+
+jobs:
+    build_windows:
+        name: "Build Windows x64"
+        runs-on: windows-2022
+
+        steps:
+            - name: Check out Git repository
+              uses: actions/checkout@v5
+
+            - name: Install Node.js and NPM
+              uses: actions/setup-node@v5
+              with:
+                  node-version: 22
+
+            - name: Install dependencies
+              run: npm ci
+
+            - name: Build app
+              run: npm run build
+
+            # local config: same as the release config, but without FreeShow's Azure code signing
+            - name: Package installer
+              run: npx electron-builder --config config/building/electron-builder.local.yaml --win --x64 --publish never
+
+            - name: List output
+              shell: bash
+              run: ls -la dist
+
+            - name: Upload workflow artifact
+              uses: actions/upload-artifact@v4
+              with:
+                  name: NTShow-windows-x64
+                  path: |
+                      dist/*.exe
+                      dist/*.blockmap
+                      dist/latest.yml
+
+            - name: Publish preview pre-release
+              if: github.event_name == 'push'
+              shell: bash
+              env:
+                  GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+              run: |
+                  gh release delete windows-preview --yes --cleanup-tag || true
+                  gh release create windows-preview dist/*.exe --prerelease --target "$GITHUB_SHA" \
+                    --title "NT Show для Windows (тестовая сборка)" \
+                    --notes "Тестовая сборка для Windows x64 из ветки ${GITHUB_REF_NAME} (${GITHUB_SHA::7}). Без цифровой подписи: Windows покажет предупреждение SmartScreen, нажмите «Подробнее» → «Выполнить в любом случае»."
+
+            - name: Attach to release
+              if: github.event_name == 'workflow_dispatch'
+              shell: bash
+              env:
+                  GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+              run: gh release upload "${{ inputs.tag }}" dist/*.exe dist/*.blockmap dist/latest.yml --clobber
