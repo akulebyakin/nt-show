@@ -71,7 +71,7 @@ npm start
 - Windows: установите [Visual Studio](https://visualstudio.microsoft.com/downloads/) с «Desktop development with C++» и Windows 10 SDK.
 - Debian/Ubuntu: `sudo apt-get install build-essential pkg-config libfontconfig1-dev libudev-dev libusb-1.0-0-dev`.
 
-Дальше те же `npm install` и `npm start`. Подробная инструкция для Windows, процесс работы и Claude Code: [docs/WINDOWS.md](docs/WINDOWS.md).
+Дальше те же `npm install` и `npm start`. Подробные инструкции, процесс работы и Claude Code: [Windows](docs/WINDOWS.md), [Linux](docs/LINUX.md).
 </details>
 
 ## Ошибки и предложения
