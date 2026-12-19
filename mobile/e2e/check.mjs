@@ -156,6 +156,15 @@ async function mustSee(selector, timeout = 15000, why = "not on screen") {
     if (!(await waitFor(selector, timeout))) throw new Error(`${why}: ${selector}`)
 }
 
+/** the window that has the focus, e.g. the app or a system dialog over it */
+function focused() {
+    try {
+        return (adb("shell", "dumpsys", "window").toString().match(/mCurrentFocus=[^\n]*/) || ["?"])[0]
+    } catch (e) {
+        return String(e.message).split("\n")[0]
+    }
+}
+
 let dpr = 1
 let webviewTop = 0
 let screenHeight = 2400
@@ -221,6 +230,7 @@ try {
             felt = await evaluate(() => window.__touchY)
         }
         webviewTop = felt === null ? 0 : Math.max(0, Math.round(probeY - felt * dpr))
+        if (felt === null) console.log("  the page did not feel the test tap; on top: " + focused())
         console.log(`  page scale ${dpr}, page starts ${webviewTop}px from the top`)
     }
     await shot("01-connect")
@@ -304,6 +314,7 @@ try {
     }
 } catch (e) {
     check("walkthrough finished", false, String(e?.message || e).split("\n")[0])
+    if (android) console.log("  on top: " + focused())
     await shot("99-failure").catch(() => {})
 } finally {
     writeFileSync(join(out, "results.json"), JSON.stringify(results, null, 2))
