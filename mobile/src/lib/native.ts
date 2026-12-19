@@ -1,4 +1,5 @@
 // Small wrappers around native features; they do nothing in a plain browser.
+import { App } from "@capacitor/app"
 import { Capacitor, registerPlugin, type PluginListenerHandle } from "@capacitor/core"
 import { Haptics, ImpactStyle } from "@capacitor/haptics"
 import { Keyboard } from "@capacitor/keyboard"
@@ -13,7 +14,17 @@ export function haptic() {
 export function setupStatusBar() {
     if (!isNative) return
     StatusBar.setStyle({ style: Style.Dark }).catch(() => {})
-    if (Capacitor.getPlatform() === "android") StatusBar.setOverlaysWebView({ overlay: true }).catch(() => {})
+}
+
+/**
+ * Android "Back" (button or swipe from the edge). The handler closes whatever is open and returns true;
+ * when nothing is open it returns false and the app goes to the background, like other Android apps.
+ */
+export function setupBackButton(handler: () => boolean) {
+    if (!isNative || Capacitor.getPlatform() !== "android") return
+    App.addListener("backButton", () => {
+        if (!handler()) App.minimizeApp().catch(() => {})
+    }).catch(() => {})
 }
 
 /** Keeps text fields above the iPhone keyboard: its height goes to --kb and the app shrinks by it (Android resizes by itself). */
