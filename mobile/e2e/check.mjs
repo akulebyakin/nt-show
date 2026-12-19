@@ -95,6 +95,9 @@ async function tap(selector) {
 }
 async function type(text) {
     // typed through DevTools into the focused field: "adb shell input text" drops characters on a busy emulator
+    // wait until the tapped field really has the focus, or the first letters get lost
+    await page.waitForFunction(() => ["INPUT", "TEXTAREA"].includes(document.activeElement?.tagName || ""), null, { timeout: 5000 })
+    await wait(500)
     await page.keyboard.type(text, { delay: 30 })
 }
 async function back() {
