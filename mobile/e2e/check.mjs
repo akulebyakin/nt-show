@@ -158,6 +158,8 @@ async function mustSee(selector, timeout = 15000, why = "not on screen") {
 
 let dpr = 1
 let webviewTop = 0
+let screenHeight = 2400
+const innerHeightPx = () => screenHeight
 
 /** A real finger tap on Android, a click in the browser. `then`: what should appear after it (a lost tap is tried once more). */
 async function tap(selector, then = "") {
@@ -200,10 +202,25 @@ try {
     await mustSee(".screen", 30000, "the app did not open")
     if (android) {
         dpr = await evaluate(() => window.devicePixelRatio)
-        // where the WebView sits on the screen (below the status bar with an older WebView), from the accessibility tree
-        adb("shell", "uiautomator", "dump", "/sdcard/ui.xml")
-        const xml = adb("shell", "cat", "/sdcard/ui.xml").toString()
-        webviewTop = Number((xml.match(/class="android\.webkit\.WebView"[^>]*bounds="\[\d+,(\d+)\]/) || [])[1]) || 0
+        screenHeight =
+            Number(
+                (adb("shell", "wm", "size")
+                    .toString()
+                    .match(/(\d+)x(\d+)\s*$/m) || [])[2]
+            ) || 2400
+        // where the page starts on the screen (below the status bar with an older WebView): tap an empty spot and see where the page felt it
+        await evaluate(() => {
+            window.__touchY = null
+            addEventListener("touchstart", (e) => (window.__touchY = e.touches[0].clientY), { once: true, capture: true })
+        })
+        const probeY = Math.round(innerHeightPx() / 5)
+        adb("shell", "input", "tap", "20", String(probeY))
+        let felt = null
+        for (let i = 0; i < 20 && felt === null; i++) {
+            await wait(150)
+            felt = await evaluate(() => window.__touchY)
+        }
+        webviewTop = felt === null ? 0 : Math.max(0, Math.round(probeY - felt * dpr))
         console.log(`  page scale ${dpr}, page starts ${webviewTop}px from the top`)
     }
     await shot("01-connect")
