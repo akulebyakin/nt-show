@@ -788,8 +788,9 @@ async function push(kind: DocKind, id: string, doc: any, base: number) {
         inflight.delete(key)
     }
     if (!result || result.type === "error" || result.ok === false) {
-        // try again on the next change or reconnect
-        baseline.delete(key)
+        // try again on the next change or reconnect (a stopped sync loop only on the next real change)
+        if (result?.code !== "loop") baseline.delete(key)
+        else console.warn("NT Cloud: stopped a sync loop", key)
         return false
     }
 
@@ -926,7 +927,9 @@ async function sendPatch(kind: DocKind, id: string, ops: Op[], base: number, doc
 
     if (!ack || ack.type === "error" || ack.ok === false) {
         // not sent: compare with the last synced version again on the next scan
-        baseline.delete(key)
+        // (the server stopped a sync loop: wait for the next real change)
+        if (ack?.code !== "loop") baseline.delete(key)
+        else console.warn("NT Cloud: stopped a sync loop", key)
         if (ack?.code === "forbidden") newToast("NT Cloud: read only access")
         return
     }

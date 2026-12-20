@@ -224,6 +224,52 @@ test("live changes reach other devices and merge per slide", async () => {
     v.ws.close()
 })
 
+test("standard groups in different languages don't loop between devices", async () => {
+    const a = socket(owner, "Mac (ru)")
+    const b = socket(editor, "XPS (en)")
+    await Promise.all([a.opened, b.opened])
+    await a.next((m) => m.type === "hello")
+    await b.next((m) => m.type === "hello")
+
+    const slide = (group, color, notes = "") => ({ group, color, globalGroup: "verse", settings: {}, notes, items: [] })
+    const show = (group, color) => ({ name: "Песня", category: "song", settings: {}, slides: { s1: slide(group, color) }, layouts: {}, media: {} })
+
+    a.send({ type: "put", reqId: "g1", kind: "show", id: "groups", base: 0, doc: show("Куплет", "#3a67d6") })
+    const first = await a.next((m) => m.type === "ack" && m.reqId === "g1")
+    const stored = (await api("/api/docs/show/groups", { token: owner })).data
+    assert.equal(stored.doc.slides.s1.group, "Verse")
+    assert.equal(stored.doc.slides.s1.color, undefined)
+
+    // the other device writes its own translation and colour: nothing is saved
+    b.send({ type: "patch", reqId: "g2", kind: "show", id: "groups", base: first.version, ops: [{ p: ["slides", "s1"], v: slide("Verse", "#ff0000") }] })
+    const same = await b.next((m) => m.type === "ack" && m.reqId === "g2")
+    assert.equal(same.version, first.version)
+    assert.equal((await api("/api/docs/show/groups", { token: owner })).data.version, first.version)
+
+    // two devices that keep returning the document to the same two states are stopped
+    let version = first.version
+    const results = []
+    for (let i = 0; i < 6; i++) {
+        const ws = i % 2 ? b : a
+        const reqId = "loop" + i
+        ws.send({ type: "patch", reqId, kind: "show", id: "groups", base: version, ops: [{ p: ["slides", "s1"], v: slide("Verse", null, i % 2 ? "" : "x") }] })
+        const reply = await ws.next((m) => (m.type === "ack" || m.type === "error") && m.reqId === reqId)
+        results.push(reply.type === "error" ? reply.code : "ok")
+        if (reply.type === "ack") version = reply.version
+    }
+    // (the 5th change is the state the server already has, so there is nothing to save)
+    assert.deepEqual(results, ["ok", "ok", "ok", "loop", "ok", "loop"])
+    assert.equal((await api("/api/docs/show/groups", { token: owner })).data.version, first.version + 3)
+
+    // a real change still goes through
+    a.send({ type: "patch", reqId: "g3", kind: "show", id: "groups", base: version, ops: [{ p: ["name"], v: "Песня 2" }] })
+    const real = await a.next((m) => m.type === "ack" && m.reqId === "g3")
+    assert.equal(real.version, version + 1)
+
+    a.ws.close()
+    b.ws.close()
+})
+
 test("media upload and ranged download", async () => {
     const bytes = new Uint8Array(300_000).map((_, i) => i % 251)
     const sha = createHash("sha256").update(bytes).digest("hex")

@@ -40,8 +40,9 @@ export function groupColor(color: string | null | undefined, group: string | nul
 }
 
 export function groupName(group: string | null | undefined, globalGroup?: string): string {
+    // standard groups are stored in English in the cloud: show them in Russian
+    if (group !== null && globalGroup && GLOBAL_NAMES[globalGroup]) return GLOBAL_NAMES[globalGroup]
     if (group) return group
-    if (globalGroup && GLOBAL_NAMES[globalGroup]) return GLOBAL_NAMES[globalGroup]
     return "—"
 }
 

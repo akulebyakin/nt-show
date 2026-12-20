@@ -27,6 +27,23 @@ const IGNORED: Record<DocKind, { top: string[]; nested: Record<string, string[]>
     folder: { top: ["id"], nested: {} }
 }
 
+/**
+ * Standard slide groups. Each device writes their name in its interface language and their
+ * colour from its own settings into every song it shows (createGroups in helpers/show.ts).
+ * In the cloud they are stored in English and without a colour, so two devices with different
+ * languages or colours don't keep changing the same song back and forth.
+ */
+export const DEFAULT_GROUP_NAMES: Record<string, string> = {
+    break: "Break",
+    bridge: "Bridge",
+    chorus: "Chorus",
+    intro: "Intro",
+    outro: "Outro",
+    pre_chorus: "Pre-Chorus",
+    tag: "Tag",
+    verse: "Verse"
+}
+
 export function isDocKind(kind: unknown): kind is DocKind {
     return typeof kind === "string" && (DOC_KINDS as string[]).includes(kind)
 }
@@ -77,7 +94,14 @@ export function normalizeDoc(kind: DocKind, doc: unknown): Record<string, unknow
     if (kind === "show" && isPlainObject(copy.slides)) {
         // slide ids are runtime references, the map key is the real id
         Object.values(copy.slides).forEach((slide) => {
-            if (isPlainObject(slide)) delete slide.id
+            if (!isPlainObject(slide)) return
+            delete slide.id
+            // standard groups: the same name and no colour on every device
+            const globalGroup = slide.globalGroup
+            if (typeof globalGroup === "string" && Object.prototype.hasOwnProperty.call(DEFAULT_GROUP_NAMES, globalGroup) && slide.group !== null) {
+                slide.group = DEFAULT_GROUP_NAMES[globalGroup]
+                delete slide.color
+            }
         })
     }
     return copy
