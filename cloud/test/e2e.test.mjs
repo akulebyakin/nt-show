@@ -3,6 +3,7 @@
 
 import { spawn } from "node:child_process"
 import { createHash } from "node:crypto"
+import { createServer } from "node:http"
 import { after, before, test } from "node:test"
 import assert from "node:assert/strict"
 
@@ -11,9 +12,38 @@ let BASE = process.env.NT_CLOUD_URL || `http://127.0.0.1:${PORT}`
 const SECRET = process.env.ADMIN_SECRET || "test-secret"
 let server = null
 
+// a stand-in for the Telegram Bot API: records what the bot sends and serves files
+const TG_PORT = 8798
+const TG_SECRET = "hook-secret"
+const tgCalls = []
+const tgFiles = {}
+let tgMessageId = 1000
+const telegramApi = createServer((req, res) => {
+    let body = ""
+    req.on("data", (d) => (body += d))
+    req.on("end", () => {
+        const file = req.url.match(/^\/file\/bottest-token\/(.+)$/)
+        if (file) {
+            const data = tgFiles[decodeURIComponent(file[1])]
+            res.writeHead(data ? 200 : 404)
+            return res.end(data)
+        }
+        const method = req.url.match(/^\/bottest-token\/(\w+)$/)?.[1]
+        const params = body ? JSON.parse(body) : {}
+        tgCalls.push({ method, params })
+        let result = true
+        if (method === "sendMessage") result = { message_id: ++tgMessageId, chat: { id: params.chat_id }, text: params.text }
+        if (method === "getFile") result = { file_id: params.file_id, file_path: "documents/" + params.file_id }
+        res.writeHead(200, { "content-type": "application/json" })
+        res.end(JSON.stringify({ ok: true, result }))
+    })
+})
+
 before(async () => {
     if (process.env.NT_CLOUD_URL) return
-    server = spawn("npx", ["wrangler", "dev", "--local", "--port", String(PORT), "--ip", "127.0.0.1"], { detached: true, stdio: ["ignore", "pipe", "pipe"], env: { ...process.env, WRANGLER_SEND_METRICS: "false" } })
+    await new Promise((resolve) => telegramApi.listen(TG_PORT, "127.0.0.1", resolve))
+    const telegramVars = ["--var", "TELEGRAM_BOT_TOKEN:test-token", "--var", `TELEGRAM_WEBHOOK_SECRET:${TG_SECRET}`, "--var", `TELEGRAM_API:http://127.0.0.1:${TG_PORT}`]
+    server = spawn("npx", ["wrangler", "dev", "--local", "--port", String(PORT), "--ip", "127.0.0.1", ...telegramVars], { detached: true, stdio: ["ignore", "pipe", "pipe"], env: { ...process.env, WRANGLER_SEND_METRICS: "false" } })
     let log = ""
     server.stdout.on("data", (d) => (log += d))
     server.stderr.on("data", (d) => (log += d))
@@ -28,6 +58,7 @@ before(async () => {
 })
 
 after(() => {
+    telegramApi.close()
     // wrangler starts child processes: stop the whole group
     if (server?.pid) {
         try {
@@ -478,4 +509,84 @@ test("AI agent: sign in with an invite code (OAuth + PKCE) and manage a service 
     await api(`/api/members/${me.data.member.id}`, { token: owner, method: "DELETE" })
     assert.equal((await api("/mcp", { token: agent, method: "POST", body: { jsonrpc: "2.0", id: 1, method: "ping" } })).status, 401)
     mac.ws.close()
+})
+
+test("Telegram bot: link with an invite code, then send pictures and lyrics into NT Cloud", { skip: !!process.env.NT_CLOUD_URL }, async () => {
+    let updateId = 1
+    const me = { id: 4242, first_name: "Иван", last_name: "Петров" }
+    const chat = { id: 4242, type: "private" }
+    const hook = (update, secret = TG_SECRET) => fetch(BASE + "/telegram", { method: "POST", headers: { "content-type": "application/json", "x-telegram-bot-api-secret-token": secret }, body: JSON.stringify({ update_id: updateId++, ...update }) })
+    const say = async (message) => {
+        tgCalls.length = 0
+        const res = await hook({ message: { message_id: updateId, from: me, chat, date: 1766246400, ...message } })
+        assert.equal(res.status, 200)
+        return tgCalls
+    }
+    const press = async (data) => {
+        tgCalls.length = 0
+        const res = await hook({ callback_query: { id: "cb" + updateId, from: me, data, message: { message_id: 77, chat, date: 0 } } })
+        assert.equal(res.status, 200)
+        return tgCalls
+    }
+    const sent = (calls) => calls.filter((c) => c.method === "sendMessage").at(-1)?.params
+    const edited = (calls) => calls.filter((c) => c.method === "editMessageText").at(-1)?.params.text
+
+    assert.equal((await hook({ message: { text: "hi" } }, "wrong")).status, 401)
+
+    // not linked yet: the bot explains how to connect
+    assert.match(sent(await say({ text: "привет" })).text, /Пригласить редактора/)
+    assert.match(sent(await say({ text: "ZZZZ-ZZZZ" })).text, /не подошёл/)
+
+    const invite = await api("/api/invites", { token: owner, method: "POST", body: { role: "owner" } })
+    assert.match(sent(await say({ text: "/start " + invite.data.code.replace("-", "") })).text, /Готово/)
+    const members = await api("/api/members", { token: owner })
+    const bot = members.data.members.find((m) => m.name === "Telegram: Иван Петров")
+    assert.equal(bot.role, "editor")
+
+    // groups are ignored
+    tgCalls.length = 0
+    await hook({ message: { message_id: 1, from: me, chat: { id: -5, type: "group" }, date: 0, text: "Песня\nстрока" } })
+    assert.equal(tgCalls.length, 0)
+
+    // a picture as a file: choose a playlist, it is uploaded to R2 and added there
+    const png = Buffer.from("iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNkYPhfDwAChwGA60e6kgAAAABJRU5ErkJggg==", "base64")
+    const pngSha = createHash("sha256").update(png).digest("hex")
+    tgFiles["documents/f1"] = png
+    const asked = sent(await say({ document: { file_id: "f1", file_name: "Фон Пасха.png", mime_type: "image/png", file_size: png.length } }))
+    assert.match(asked.text, /Картинка «Фон Пасха.png»/)
+    const buttons = asked.reply_markup.inline_keyboard.flat()
+    const toPlaylist = buttons.find((b) => b.text.startsWith("В плейлист"))
+    assert.ok(toPlaylist, JSON.stringify(buttons))
+    assert.match(edited(await press(toPlaylist.callback_data)), /загружен в облако\.\nДобавлен в конец плейлиста/)
+    assert.equal((await api(`/api/media/${pngSha}`, { token: owner, method: "HEAD" })).status, 200)
+    const docs = await api("/api/docs", { token: owner })
+    const playlistId = docs.data.docs.filter((d) => d.kind === "project").sort((a, b) => b.updatedAt - a.updatedAt)[0].id
+    const playlist = await api(`/api/docs/project/${playlistId}`, { token: owner })
+    assert.equal(playlist.data.doc.shows.at(-1).id, `ntcloud://${pngSha}/${encodeURIComponent("Фон Пасха.png")}`)
+
+    // the same button twice does nothing
+    assert.match(edited(await press(toPlaylist.callback_data)), /устарел/)
+
+    // lyrics: the first line is the name
+    const lyrics = sent(await say({ text: "Тестовая песня из Telegram\n\n[Куплет 1]\nПервая строка\nВторая строка\n\n[Припев]\nАллилуйя" }))
+    assert.match(lyrics.text, /Песня «Тестовая песня из Telegram»/)
+    assert.match(edited(await press(lyrics.reply_markup.inline_keyboard[0][0].callback_data)), /создана: Куплет 1, Припев/)
+    const newest = (await api("/api/docs", { token: owner })).data.docs.filter((d) => d.kind === "show").sort((a, b) => b.updatedAt - a.updatedAt)[0]
+    const song = await api(`/api/docs/show/${newest.id}`, { token: owner })
+    assert.equal(song.data.doc.name, "Тестовая песня из Telegram")
+
+    // the same name again: the bot warns; cancel keeps the library as it was
+    const twice = sent(await say({ text: "Тестовая песня из Telegram\nДругой текст\nещё строка" }))
+    assert.match(twice.text, /уже есть песня/)
+    assert.equal(edited(await press(twice.reply_markup.inline_keyboard.flat().find((b) => b.text === "Отмена").callback_data)), "Отменено.")
+
+    // what the bot can't take yet
+    assert.match(sent(await say({ document: { file_id: "f2", file_name: "big.mp4", file_size: 25e6 } })).text, /20 МБ/)
+    assert.match(sent(await say({ document: { file_id: "f3", file_name: "Song.pro", file_size: 1000 } })).text, /пока не импортирую/)
+    assert.match(sent(await say({ voice: { file_id: "f4" } })).text, /Голосовые/)
+
+    // /stop disconnects: the member is revoked and the bot asks for a code again
+    assert.match(sent(await say({ text: "/stop" })).text, /отключён/)
+    assert.ok(!(await api("/api/members", { token: owner })).data.members.some((m) => m.id === bot.id))
+    assert.match(sent(await say({ text: "Песня\nстрока" })).text, /Пригласить редактора/)
 })
