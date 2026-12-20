@@ -137,10 +137,10 @@ export async function cloudApi<T = any>(path: string, init: RequestInit = {}): P
     return data as T
 }
 
-export async function createInvite(role: "owner" | "editor" | "viewer" = "editor") {
+export async function createInvite(role: "owner" | "editor" | "viewer" = "editor", limits: { days?: number; uses?: number } = {}) {
     return cloudApi<{ code: string; expiresAt: number }>("/api/invites", {
         method: "POST",
-        body: JSON.stringify({ role })
+        body: JSON.stringify({ role, ...limits })
     })
 }
 

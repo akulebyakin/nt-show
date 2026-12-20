@@ -414,7 +414,10 @@ test("AI agent: sign in with an invite code (OAuth + PKCE) and manage a service 
 
     const playlist = await ok("create_playlist", {
         name: "Воскресенье 20 декабря",
-        items: [{ type: "section", name: "Прославление", macro: "свет" }, { type: "song", song: "Велик наш Бог", arrangement: "Default" }]
+        items: [
+            { type: "section", name: "Прославление", macro: "свет" },
+            { type: "song", song: "Велик наш Бог", arrangement: "Default" }
+        ]
     })
     assert.equal(playlist.items[0].macro, "Свет: служение")
     assert.equal(playlist.items[1].arrangement, "Default")
@@ -447,6 +450,24 @@ test("AI agent: sign in with an invite code (OAuth + PKCE) and manage a service 
 
     const removed = await ok("remove_playlist_item", { playlist: playlist.id, index: 2 })
     assert.equal(removed.removed, "Проповедь")
+
+    // a picture sent by the agent goes to R2 and into the playlist; list_media sees it even when nothing uses it
+    const png = Buffer.from("iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNk+M9QDwADhgGAWjR9awAAAABJRU5ErkJggg==", "base64")
+    const pngSha = createHash("sha256").update(png).digest("hex")
+    const loose = await ok("upload_media", { data_base64: png.toString("base64"), name: "Фон: Рождество.png" })
+    assert.equal(loose.path, `ntcloud://${pngSha}/${encodeURIComponent("Фон_ Рождество.png")}`)
+    assert.equal(loose.type, "image")
+    assert.ok((await ok("list_media", { query: "рождество" })).some((f) => f.path === loose.path))
+    const again = await ok("upload_media", { data_base64: png.toString("base64"), name: "Фон: Рождество.png", playlist: playlist.id })
+    assert.equal(again.alreadyInCloud, true)
+    assert.equal(again.playlist.id, playlist.id)
+    const withMedia = await ok("get_playlist", { playlist: playlist.id })
+    assert.equal(withMedia.items.at(-1).name, "Фон_ Рождество.png")
+    assert.equal((await api(`/api/media/${pngSha}`, { token: owner, method: "HEAD" })).status, 200)
+    assert.ok((await call("upload_media", { url: "http://example.com/a.png" })).error)
+    assert.ok((await call("upload_media", { data_base64: png.toString("base64"), name: "notes.txt" })).error)
+    assert.ok((await call("upload_media", { data_base64: png.toString("base64"), name: "x.png" }, viewer)).error)
+    await ok("remove_playlist_item", { playlist: playlist.id, index: withMedia.items.length - 1 })
 
     // read-only devices can look but not change
     const denied = await call("create_playlist", { name: "x" }, viewer)

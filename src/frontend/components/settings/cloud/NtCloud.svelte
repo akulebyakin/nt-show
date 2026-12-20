@@ -15,6 +15,7 @@
     import MaterialButton from "../../inputs/MaterialButton.svelte"
     import MaterialTextInput from "../../inputs/MaterialTextInput.svelte"
     import MaterialToggleSwitch from "../../inputs/MaterialToggleSwitch.svelte"
+    import CloudAgents from "./CloudAgents.svelte"
     import CloudCard from "./CloudCard.svelte"
     import CloudDevices from "./CloudDevices.svelte"
     import CloudFeed from "./CloudFeed.svelte"
@@ -201,6 +202,8 @@
                 </div>
             </CloudCard>
         {/if}
+
+        <CloudAgents />
     </div>
 {:else}
     <div class="connect">
