@@ -408,7 +408,7 @@ function mediaName(path: string) {
     }
 }
 
-function mediaType(path: string): "video" | "image" | "audio" | null {
+export function mediaType(path: string): "video" | "image" | "audio" | null {
     const ext = path.split(".").pop()?.toLowerCase() || ""
     if (VIDEO.includes(ext)) return "video"
     if (IMAGE.includes(ext)) return "image"
@@ -423,12 +423,12 @@ async function loadMedia(ctx: Ctx, items?: any[]) {
     ctx.cloudFiles = await ctx.store.mediaFiles()
 }
 
-function cloudPath(sha: string, name: string) {
+export function cloudPath(sha: string, name: string) {
     return `ntcloud://${sha}/${encodeURIComponent(name)}`
 }
 
 /** a file name that is fine on every system (same rules as safeName() in ntCloud/mediaPaths.ts) */
-function safeFileName(name: string) {
+export function safeFileName(name: string) {
     const clean = [...name]
         .map((char) => (char < " " || '/\\:*?"<>|'.includes(char) ? "_" : char))
         .join("")
@@ -673,7 +673,7 @@ function nameFromResponse(res: Response, url: URL) {
     }
 }
 
-async function sha256Hex(data: ArrayBuffer) {
+export async function sha256Hex(data: ArrayBuffer) {
     const digest = await crypto.subtle.digest("SHA-256", data)
     return Array.from(new Uint8Array(digest), (b) => b.toString(16).padStart(2, "0")).join("")
 }

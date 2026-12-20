@@ -4,6 +4,7 @@
 import { ChurchRoom, json, type MemberInfo } from "./room"
 import { handleMcp } from "./mcp"
 import { authorize, oauthMetadata, register, resourceMetadata, token } from "./oauth"
+import { handleTelegram, setupTelegram } from "./telegram"
 import { DAY, inviteCode, normalizeCode, randomToken, sha256 } from "./util"
 
 export { ChurchRoom }
@@ -13,6 +14,11 @@ export interface Env {
     BUCKET: R2Bucket
     ROOM: DurableObjectNamespace<ChurchRoom>
     ADMIN_SECRET?: string
+    /** Telegram bot (see telegram.ts): token from @BotFather and a random secret for the webhook */
+    TELEGRAM_BOT_TOKEN?: string
+    TELEGRAM_WEBHOOK_SECRET?: string
+    /** only for tests: another address of the Bot API */
+    TELEGRAM_API?: string
 }
 
 type Role = MemberInfo["role"]
@@ -45,6 +51,11 @@ async function route(request: Request, env: Env): Promise<Response> {
 
     if (path === "/api/churches" && method === "POST") return createChurch(request, env)
     if (path === "/api/join" && method === "POST") return join(request, env)
+
+    // TELEGRAM BOT (checks its own secret)
+
+    if (path === "/telegram" && method === "POST") return handleTelegram(request, env)
+    if (path === "/api/telegram/setup" && method === "POST") return setupTelegram(request, env)
 
     // AI AGENTS: OAuth sign-in with an invite code, then MCP
 

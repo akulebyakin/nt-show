@@ -66,6 +66,30 @@
 `/oauth/register`, `/oauth/authorize`, `/oauth/token`. Клиенты, которые умеют только заголовок, могут передать
 токен устройства: `Authorization: Bearer ntc_…`.
 
+## Telegram-бот
+
+Бот (`src/telegram.ts`) принимает картинки, видео, аудио и тексты песен, спрашивает кнопками, куда их положить
+(плейлист, медиатека облака, новая песня), и добавляет в NT Cloud. Компьютеры получают всё при синхронизации.
+
+- Подключение: в NT Show «Пригласить редактора» → прислать код боту (или `/start КОД`). Бот становится участником
+  церкви «Telegram: Имя» с ролью `editor` (код `viewer` даёт только просмотр) и виден в списке устройств, там же
+  отключается. `/stop` в боте тоже отключает.
+- Работает только в личных сообщениях. Файлы до 20 МБ (ограничение Bot API). `.pro`, PowerPoint и PDF бот пока не
+  импортирует: просит открыть их в NT Show.
+- Состояние бота (кто к какой церкви подключён, файлы, ждущие ответа) хранится в D1 (`migrations/0003_telegram.sql`).
+  Объект церкви трогается только для чтения плейлистов и самой правки, которую выбрал человек.
+- Медиа кладётся в R2 по SHA-256, как с компьютера: тот же файл второй раз не загружается.
+
+Запуск:
+
+```sh
+npm run migrate                                     # таблицы бота в D1
+npx wrangler secret put TELEGRAM_BOT_TOKEN          # токен от @BotFather
+npx wrangler secret put TELEGRAM_WEBHOOK_SECRET     # любая случайная строка (A-Z, a-z, 0-9, _ и -)
+npm run deploy
+curl -X POST https://cloud.ntshow.app/api/telegram/setup -H "x-admin-secret: <секрет>"   # webhook и команды бота
+```
+
 ## Стоимость
 
 Всё укладывается в бесплатные лимиты Cloudflare: Workers (100 000 запросов в день), Durable Objects на SQLite,
@@ -86,6 +110,8 @@ $0,015 за ГБ в месяц.
 | GET | `/api/ws?token=…&device=…` | WebSocket: изменения и кто сейчас в сети |
 | GET/PUT | `/api/catalog` | список макросов, шаблонов и оверлеев (присылает NT Show) |
 | POST | `/mcp` | MCP для AI-агентов |
+| POST | `/telegram` | webhook Telegram-бота (заголовок `X-Telegram-Bot-Api-Secret-Token`) |
+| POST | `/api/telegram/setup` | подключить бота к этому серверу (заголовок `x-admin-secret`) |
 | GET/HEAD/PUT | `/api/media/:sha256` | медиафайл |
 | POST/PUT | `/api/media/:sha256/uploads[/:uploadId/:part\|complete]` | multipart-загрузка |
 
