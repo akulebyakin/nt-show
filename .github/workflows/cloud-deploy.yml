@@ -70,7 +70,7 @@ jobs:
         run: npx wrangler deploy --message "GitHub ${GITHUB_SHA::7} (${GITHUB_ACTOR})"
       - name: Health check
         run: |
-          for i in 1 2 3 4 5; do
+          for _ in 1 2 3 4 5; do
             code=$(curl -s -o /dev/null -w '%{http_code}' https://cloud.ntshow.app/api/me || true)
             # без токена сервер отвечает 401: значит, Worker жив
             if [ "$code" = "401" ] || [ "$code" = "200" ]; then echo "cloud.ntshow.app: $code"; exit 0; fi
