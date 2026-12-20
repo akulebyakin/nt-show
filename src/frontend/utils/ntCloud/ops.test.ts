@@ -34,6 +34,26 @@ describe("NT Cloud ops", () => {
         expect(diffDoc("show", show(), other)).toEqual([])
     })
 
+    it("stores standard groups in English and without colour", () => {
+        const ru = show() as any
+        ru.slides.s1 = { ...ru.slides.s1, group: "Куплет", color: "#3a67d6", globalGroup: "verse" }
+        ru.slides.s2 = { ...ru.slides.s2, group: "Свой блок", color: "#123456", globalGroup: "custom" }
+        const en = show() as any
+        en.slides.s1 = { ...en.slides.s1, group: "Verse", color: "#ff0000", globalGroup: "verse" }
+        en.slides.s2 = { ...ru.slides.s2 }
+
+        const normalized = normalizeDoc("show", ru) as any
+        expect(normalized.slides.s1.group).toBe("Verse")
+        expect(normalized.slides.s1.color).toBeUndefined()
+        // other groups keep their own name and colour
+        expect(normalized.slides.s2.group).toBe("Свой блок")
+        expect(normalized.slides.s2.color).toBe("#123456")
+
+        expect(diffDoc("show", ru, en)).toEqual([])
+        expect(docHash("show", ru)).toBe(docHash("show", en))
+        expect(stableStringify(normalizeDoc("show", normalized))).toBe(stableStringify(normalized))
+    })
+
     it("sends one slide when one slide changes", () => {
         const before = show()
         const after = show()

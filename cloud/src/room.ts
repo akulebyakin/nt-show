@@ -4,7 +4,7 @@
 // Changed documents are copied to R2 a minute later as a backup.
 
 import { DurableObject } from "cloudflare:workers"
-import { applyOps, diffDoc, docHash, isDocKind, normalizeDoc, pathId, type ClientMessage, type DocKind, type DocMeta, type Op, type PresenceUser, type ServerMessage } from "../../src/frontend/utils/ntCloud/ops"
+import { applyOps, diffDoc, docHash, isDocKind, normalizeDoc, pathId, stableStringify, type ClientMessage, type DocKind, type DocMeta, type Op, type PresenceUser, type ServerMessage } from "../../src/frontend/utils/ntCloud/ops"
 import type { Env } from "./index"
 import { runTool, type AgentStore, type Catalog, type ToolResult } from "./agent"
 
@@ -49,7 +49,14 @@ export interface ChangeResult {
     hash?: string
     conflicts?: string[]
     changed?: boolean
+    code?: string
 }
+
+// Two devices that keep turning a document back into the same states (A, B, A, B...)
+// are stopped after this many returns within LOOP_WINDOW. Nothing is saved for them.
+const LOOP_RETURNS = 3
+const LOOP_WINDOW = 2 * 60 * 1000
+type RecentChange = { hash: string; by: string; at: number }
 
 // a WebSocket message is limited to 1 MiB, bigger changes are fetched over HTTP
 const MAX_WS_MESSAGE = 900 * 1024
@@ -60,6 +67,8 @@ const HISTORY_INTERVAL = 60 * 60 * 1000
 
 export class ChurchRoom extends DurableObject<Env> {
     sql: SqlStorage
+    /** the last few states of recently changed documents (in memory only, for loop detection) */
+    recent = new Map<string, RecentChange[]>()
 
     constructor(ctx: DurableObjectState, env: Env) {
         super(ctx, env)
@@ -244,7 +253,7 @@ export class ChurchRoom extends DurableObject<Env> {
             const change: ChangeRequest = msg.type === "patch" ? { mode: "patch", ops: msg.ops, base: Number(msg.base) || 0 } : msg.type === "put" ? { mode: "put", doc: msg.doc, base: Number(msg.base) || 0 } : { mode: "delete" }
 
             const result = this.change(msg.kind, msg.id, change, member, session.sessionId)
-            if (!result.ok) return send(ws, { type: "error", reqId, message: result.error || "Error" })
+            if (!result.ok) return send(ws, { type: "error", reqId, message: result.error || "Error", code: result.code })
             return send(ws, { type: "ack", reqId, kind: msg.kind, id: msg.id, version: result.version!, hash: result.hash!, conflicts: result.conflicts?.length ? result.conflicts : undefined })
         }
 
@@ -367,11 +376,20 @@ export class ChurchRoom extends DurableObject<Env> {
 
         if (!ops.length && row && !row.deleted) return { ok: true, version, hash: row.hash, conflicts, changed: false }
 
+        const before = row && !row.deleted ? stableStringify(normalizeDoc(kind, current)) : null
         const next = normalizeDoc(kind, applyOps(current, ops))
         const text = JSON.stringify(next)
         if (text.length > MAX_DOC_SIZE) return { ok: false, status: 413, error: "Document is too large" }
 
+        // nothing really changed (e.g. only values that are normalized away): don't save, don't send
+        if (before !== null && before === stableStringify(next)) return { ok: true, version, hash: row!.hash, conflicts, changed: false }
+
         const hash = docHash(kind, next)
+        const device = sessionId || "member:" + member.memberId
+        if (row && !row.deleted && this.isLoop(row.key, row.hash, hash, device, now)) {
+            console.warn(`Sync loop stopped: ${row.key}`)
+            return { ok: false, status: 409, code: "loop", error: "The document keeps changing back and forth between devices" }
+        }
         ops.forEach((op) => {
             const key = pathId(op.p)
             keyVersions[key] = [newVersion, member.memberId]
@@ -398,14 +416,43 @@ export class ChurchRoom extends DurableObject<Env> {
             member.memberName
         )
 
-        // a revived (previously deleted) document is sent whole
-        const sendOps: Op[] = row?.deleted ? Object.entries(next).map(([k, v]) => ({ p: [k], v })) : ops
+        // a revived (previously deleted) document is sent whole; otherwise the changed paths as saved (normalized)
+        const sendOps: Op[] = row?.deleted ? Object.entries(next).map(([k, v]) => ({ p: [k], v })) : ops.map((op) => ({ p: op.p, v: valueAt(next, op.p) }))
         const message: ServerMessage = { type: "patch", kind, id, version: newVersion, hash, ops: sendOps, by: member.memberId, byName: member.memberName }
         if (JSON.stringify(message).length > MAX_WS_MESSAGE) this.broadcast({ type: "patch", kind, id, version: newVersion, hash, ops: [], fetch: true, by: member.memberId, byName: member.memberName }, sessionId)
         else this.broadcast(message, sessionId)
 
         this.scheduleBackup()
         return { ok: true, version: newVersion, hash, conflicts, changed: true }
+    }
+
+    /**
+     * True when this change returns the document to the state it had two changes ago,
+     * after another device changed it, and that already happened LOOP_RETURNS times recently.
+     */
+    isLoop(key: string, currentHash: string, nextHash: string, device: string, now: number): boolean {
+        const list = (this.recent.get(key) || []).filter((c) => now - c.at < LOOP_WINDOW)
+        if (!list.length || list[list.length - 1].hash !== currentHash) list.splice(0, list.length, { hash: currentHash, by: "", at: now })
+
+        const candidate = [...list, { hash: nextHash, by: device, at: now }]
+        let returns = 0
+        for (let i = 2; i < candidate.length; i++) {
+            const c = candidate[i]
+            const prev = candidate[i - 1]
+            if (c.hash === candidate[i - 2].hash && prev.by && prev.by !== c.by) returns++
+        }
+        if (returns >= LOOP_RETURNS) {
+            this.recent.set(key, list)
+            return true
+        }
+
+        this.recent.set(key, candidate.slice(-8))
+        if (this.recent.size > 500) {
+            // forget the oldest documents
+            const oldest = this.recent.keys().next().value
+            if (oldest !== undefined) this.recent.delete(oldest)
+        }
+        return false
     }
 
     // BACKUP TO R2
@@ -438,8 +485,9 @@ export class ChurchRoom extends DurableObject<Env> {
                 historyAt = now
             }
 
-            // only mark as backed up if nothing changed while uploading
-            this.sql.exec("UPDATE docs SET backed_up = 1, history_at = ? WHERE key = ? AND version = ?", historyAt, row.key, row.version)
+            // the history copy is saved even if the document changed while uploading;
+            // it is marked as backed up only if nothing changed
+            this.sql.exec("UPDATE docs SET history_at = ?, backed_up = CASE WHEN version = ? THEN 1 ELSE backed_up END WHERE key = ?", historyAt, row.version, row.key)
         }
 
         const left = this.sql.exec<{ n: number }>("SELECT COUNT(*) AS n FROM docs WHERE backed_up = 0").toArray()[0]?.n || 0
@@ -459,6 +507,10 @@ function readMember(request: Request): MemberInfo | null {
         memberName: decodeURIComponent(h.get("x-member-name") || ""),
         role: (h.get("x-role") as MemberInfo["role"]) || "viewer"
     }
+}
+
+function valueAt(doc: Record<string, any>, p: string[]): unknown {
+    return p.length === 1 ? doc[p[0]] : doc[p[0]]?.[p[1]]
 }
 
 function send(ws: WebSocket, message: ServerMessage) {
