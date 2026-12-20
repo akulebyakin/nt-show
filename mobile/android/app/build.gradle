@@ -13,8 +13,9 @@ android {
     defaultConfig {
         applicationId "app.ntshow.mobile"
         minSdkVersion rootProject.ext.minSdkVersion
-        versionCode 1
-        versionName "1.0"
+        // versionName follows mobile/package.json; CI passes -PversionCode=<run number> so every build installs over the last one
+        versionCode((project.findProperty("versionCode") ?: "1") as int)
+        versionName new groovy.json.JsonSlurper().parse(file("../../package.json")).version
         testInstrumentationRunner "androidx.test.runner.AndroidJUnitRunner"
         aaptOptions {
              // Files and dirs to omit from the packaged assets dir, modified to accommodate modern web apps.
@@ -22,8 +23,21 @@ android {
             ignoreAssetsPattern = '!.svn:!.git:!.ds_store:!*.scc:.*:!CVS:!thumbs.db:!picasa.ini:!*~'
         }
     }
+    // Release signing: the keystore never lives in the repository. CI writes it from secrets and passes its path here.
+    def keystorePath = System.getenv("NTSHOW_KEYSTORE")
+    signingConfigs {
+        if (keystorePath) {
+            release {
+                storeFile file(keystorePath)
+                storePassword System.getenv("NTSHOW_KEYSTORE_PASSWORD")
+                keyAlias System.getenv("NTSHOW_KEY_ALIAS")
+                keyPassword System.getenv("NTSHOW_KEY_PASSWORD") ?: System.getenv("NTSHOW_KEYSTORE_PASSWORD")
+            }
+        }
+    }
     buildTypes {
         release {
+            if (keystorePath) signingConfig signingConfigs.release
             minifyEnabled true
             proguardFiles getDefaultProguardFile('proguard-android-optimize.txt'), 'proguard-rules.pro'
         }

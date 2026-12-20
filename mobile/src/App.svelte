@@ -6,7 +6,7 @@
     import Remote from "./components/Remote.svelte"
     import Service from "./components/Service.svelte"
     import TabBar from "./components/TabBar.svelte"
-    import { setupKeyboard, setupStatusBar } from "./lib/native"
+    import { setupBackButton, setupKeyboard, setupStatusBar } from "./lib/native"
     import { connect, openShow, status } from "./lib/remote"
 
     let tab: "remote" | "service" = "remote"
@@ -18,6 +18,7 @@
     onMount(() => {
         setupStatusBar()
         setupKeyboard()
+        setupBackButton(back)
         // previews and tests: ?host=192.168.0.27[:5510]
         const param = new URLSearchParams(location.search).get("host")
         if (param) {
@@ -25,6 +26,15 @@
             connect(address, Number(port) || 5510, address)
         }
     })
+
+    /** Android "Back": closes the editor or the sheet, then returns from the service to the remote. */
+    function back() {
+        if (editing) editing = null
+        else if (adding) adding = false
+        else if (showApp && tab === "service") tab = "remote"
+        else return false
+        return true
+    }
 
     // keep the remote on screen while the connection comes back by itself
     $: showApp = $status === "connected" || ($status === "lost" && everConnected)
