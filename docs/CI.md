@@ -19,3 +19,22 @@
 Проверка на секреты локально: `brew install gitleaks && scripts/ci/secret-scan.sh`. Ложное срабатывание добавляется в `.gitleaksignore` с причиной.
 
 Релиз (`release.yml`) запускается только вручную из вкладки Actions.
+
+## Выкладка NT Cloud (`cloud-deploy.yml`)
+
+Облако (`cloud/`) выкладывается на Cloudflare из GitHub, поэтому любой разработчик с доступом к репозиторию может его обновить, без доступа к аккаунту Cloudflare и без `wrangler login`.
+
+- **Само**: после мержа в `main` PR, который меняет `cloud/` или `src/frontend/utils/ntCloud/ops.ts`.
+- **Вручную**: Actions → `cloud-deploy` → Run workflow. Откат: запустить на старом коммите (выбрать ветку или тег) или сделать revert-PR.
+- Шаги: типы и сквозные тесты (как в PR) → миграции D1 (`wrangler d1 migrations apply --remote`) → `wrangler deploy` → проверка, что https://cloud.ntshow.app отвечает. Секреты Worker (`ADMIN_SECRET`, `TELEGRAM_*`) и домен не меняются.
+- Миграции D1 выполняются до выкладки кода, поэтому новая миграция должна быть совместима со старым кодом (добавлять таблицы и столбцы, а не удалять).
+
+Настройка (один раз, владелец аккаунта Cloudflare):
+
+1. Cloudflare → My Profile → API Tokens → Create Token → шаблон **Edit Cloudflare Workers**, плюс право **Account → D1 → Edit**. Account Resources: только аккаунт NT Show.
+2. GitHub → Settings → Environments → New environment `nt-cloud` → Environment secrets:
+   - `CLOUDFLARE_API_TOKEN` — токен из шага 1;
+   - `CLOUDFLARE_ACCOUNT_ID` — ID аккаунта (Cloudflare → Workers & Pages, справа «Account ID»).
+3. По желанию, там же: **Required reviewers** (выкладка ждёт «Approve» от выбранных людей) и **Deployment branches → Selected branches: `main`** (чтобы выкладывать можно было только из `main`).
+
+Разработчику нужен только доступ на запись в репозиторий (Settings → Collaborators). PR из форков сами не мержатся и не выкладываются.

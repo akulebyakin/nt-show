@@ -129,6 +129,12 @@ npm run dev        # локальный сервер на http://localhost:8787
 
 ## Выкладка
 
+Обычно руками ничего делать не нужно: после мержа PR, который меняет `cloud/`, GitHub сам прогоняет тесты,
+миграции D1 и выкладывает Worker (`.github/workflows/cloud-deploy.yml`, настройка в `docs/CI.md`).
+Запустить вручную: Actions → `cloud-deploy` → Run workflow.
+
+С своего компьютера (нужен доступ к аккаунту Cloudflare):
+
 ```sh
 npx wrangler login
 npm run migrate    # миграции D1 (если появились новые в migrations/)

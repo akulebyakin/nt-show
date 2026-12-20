@@ -1,0 +1,80 @@
+name: cloud-deploy
+
+# Выкладка NT Cloud (cloud/) на Cloudflare из GitHub, без wrangler login на своём компьютере.
+#   - сама: после мержа в main PR, который меняет cloud/ или общий код ops.ts;
+#   - вручную: Actions → cloud-deploy → Run workflow (например, откатить: запустить на старом коммите).
+# Перед выкладкой те же проверки, что в PR (типы и сквозные тесты), затем миграции D1 и wrangler deploy.
+# Секреты Worker (ADMIN_SECRET, TELEGRAM_*) и домен cloud.ntshow.app wrangler deploy не трогает.
+# Токен Cloudflare лежит в окружении GitHub `nt-cloud` (Settings → Environments): там же можно включить
+# «Required reviewers», тогда каждая выкладка ждёт нажатия «Approve». Настройка: docs/CI.md.
+on:
+  push:
+    branches: [main]
+    paths:
+      - "cloud/**"
+      - "src/frontend/utils/ntCloud/ops.ts"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+# Две выкладки одновременно не идут; новая ждёт, пока закончится предыдущая.
+concurrency:
+  group: cloud-deploy
+  cancel-in-progress: false
+
+jobs:
+  deploy:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    environment:
+      name: nt-cloud
+      url: https://cloud.ntshow.app
+    defaults:
+      run:
+        working-directory: cloud
+    env:
+      WRANGLER_SEND_METRICS: "false"
+    steps:
+      - uses: actions/checkout@v5
+      - uses: actions/setup-node@v5
+        with:
+          node-version: 22
+          cache: npm
+          cache-dependency-path: cloud/package-lock.json
+      - run: npm ci
+      - run: npm run typecheck
+      - name: End-to-end tests
+        run: |
+          echo 'ADMIN_SECRET=test-secret' > .dev.vars
+          npm test
+          rm .dev.vars
+      - name: Check Cloudflare token
+        env:
+          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+          CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
+        run: |
+          if [ -z "$CLOUDFLARE_API_TOKEN" ] || [ -z "$CLOUDFLARE_ACCOUNT_ID" ]; then
+            echo "::error::В окружении nt-cloud нет секретов CLOUDFLARE_API_TOKEN и CLOUDFLARE_ACCOUNT_ID (см. docs/CI.md)"
+            exit 1
+          fi
+      - name: D1 migrations
+        env:
+          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+          CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
+        run: npx wrangler d1 migrations apply nt-cloud --remote
+      - name: Deploy
+        env:
+          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+          CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
+        run: npx wrangler deploy --message "GitHub ${GITHUB_SHA::7} (${GITHUB_ACTOR})"
+      - name: Health check
+        run: |
+          for i in 1 2 3 4 5; do
+            code=$(curl -s -o /dev/null -w '%{http_code}' https://cloud.ntshow.app/api/me || true)
+            # без токена сервер отвечает 401: значит, Worker жив
+            if [ "$code" = "401" ] || [ "$code" = "200" ]; then echo "cloud.ntshow.app: $code"; exit 0; fi
+            sleep 5
+          done
+          echo "::error::cloud.ntshow.app не отвечает после выкладки (последний код: $code)"
+          exit 1
