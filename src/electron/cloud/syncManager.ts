@@ -178,6 +178,13 @@ export async function syncData(data: { id: SyncProviderId; churchId: string; tea
     const downloadedBibleFiles = new Set<string>()
     const downloadedShowFiles = new Set<string>()
 
+    // case-only renames ("my song.show" -> "My Song.show") must match the existing local file on every file system
+    const cloudShowFileNames = extractedFiles
+        .map((file) => file.name.replace(/\\/g, "/"))
+        .filter((name) => name.startsWith("SHOWS/") && name.endsWith(".show"))
+        .map((name) => path.basename(name))
+    const getLocalShowName = createCaseInsensitiveNameResolver(await readFolderAsync(showsFolder), cloudShowFileNames)
+
     await asyncPool(50, extractedFiles, async (file) => {
         if (!file) return
         if (file.name === changes_name) return
@@ -224,6 +231,8 @@ export async function syncData(data: { id: SyncProviderId; churchId: string; tea
 
                 const fileName = path.basename(file.name)
                 const localShowPath = path.join(showsFolder, fileName)
+                // the local file may only differ in letter case (renamed on another device)
+                const existingShowPath = data.method === "replace" ? localShowPath : path.join(showsFolder, getLocalShowName(fileName))
                 cloudShowNames.push(fileName)
 
                 if (data.method === "replace") {
@@ -232,14 +241,14 @@ export async function syncData(data: { id: SyncProviderId; churchId: string; tea
                 }
 
                 const getLocalData = async () => {
-                    const localFile = await readFileAsync(localShowPath)
+                    const localFile = await readFileAsync(existingShowPath)
                     const localParsed = safeParseJSON(localFile)
                     return localParsed ? (localParsed[1] as Show) : null
                 }
 
                 const result = await checkCloudEntry("SHOWS_CONTENT", fileName, show, getLocalData)
 
-                if (result.action === "delete") deleteFile(localShowPath)
+                if (result.action === "delete") deleteFile(existingShowPath)
                 else if (result.action === "create") await download(true)
                 else if (result.action === "download") await download(false)
 
@@ -247,7 +256,9 @@ export async function syncData(data: { id: SyncProviderId; churchId: string; tea
                     if (!isNew) replacedShows.push(show.name)
                     if (_id) downloadedShowIds.push(_id)
                     downloadedShowFiles.add(fileName)
-                    await writeFileAsync(localShowPath, cloudFile)
+                    await writeFileAsync(existingShowPath, cloudFile)
+                    // case-only rename: take the cloud casing (works on case-sensitive and case-insensitive file systems)
+                    if (existingShowPath !== localShowPath) await fs.promises.rename(existingShowPath, localShowPath)
                 }
             } catch (err) {
                 console.error("Failed to write show:", file?.name, err)
@@ -612,6 +623,28 @@ async function clearLocalFileModified(id: string) {
     if (!syncCache.fileModified?.[id]) return
     delete syncCache.fileModified[id]
     if (_store.CACHE_SYNC) await safeStoreSet(_store.CACHE_SYNC, syncCache, "CACHE_SYNC")
+}
+
+// Returns the local file name to use for a cloud file name: the exact name if it exists,
+// otherwise a local file that only differs in letter case and has no exact cloud match of its own.
+function createCaseInsensitiveNameResolver(localNames: string[], cloudNames: string[]) {
+    const localSet = new Set(localNames)
+    const cloudSet = new Set(cloudNames)
+    const caseVariants = new Map<string, string>()
+    for (const name of localNames) {
+        if (cloudSet.has(name)) continue
+        const key = name.toLowerCase()
+        if (!caseVariants.has(key)) caseVariants.set(key, name)
+    }
+
+    return (cloudName: string) => {
+        if (localSet.has(cloudName)) return cloudName
+        const key = cloudName.toLowerCase()
+        const variant = caseVariants.get(key)
+        if (!variant) return cloudName
+        caseVariants.delete(key) // a local file can only match one cloud file
+        return variant
+    }
 }
 
 function getLocalOnlyKeys(cloudKeys: any, localKeys: any): string[] {
