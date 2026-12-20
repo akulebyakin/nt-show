@@ -6,7 +6,7 @@
 import { DurableObject } from "cloudflare:workers"
 import { applyOps, diffDoc, docHash, isDocKind, normalizeDoc, pathId, stableStringify, type ClientMessage, type DocKind, type DocMeta, type Op, type PresenceUser, type ServerMessage } from "../../src/frontend/utils/ntCloud/ops"
 import type { Env } from "./index"
-import { runTool, type AgentStore, type Catalog, type ToolResult } from "./agent"
+import { runTool, type AgentStore, type Catalog, type CloudMedia, type ToolResult } from "./agent"
 
 export interface MemberInfo {
     churchId: string
@@ -179,7 +179,28 @@ export class ChurchRoom extends DurableObject<Env> {
             },
             catalog: () => room.catalog(),
             online: () => room.presence().map((u) => ({ name: u.name, device: u.deviceName, live: u.live || undefined, activeShow: u.activeShow })),
-            mediaExists: async (sha) => !!(await room.env.BUCKET.head(`churches/${member.churchId}/media/${sha}`))
+            mediaExists: async (sha) => !!(await room.env.BUCKET.head(`churches/${member.churchId}/media/${sha}`)),
+            async mediaFiles() {
+                const prefix = `churches/${member.churchId}/media/`
+                const files: CloudMedia[] = []
+                let cursor: string | undefined
+                // up to 5 000 files is plenty for a church; R2 lists 1 000 at a time
+                for (let page = 0; page < 5; page++) {
+                    // `include` is supported by R2 but missing in older workers-types
+                    const options = { prefix, cursor, include: ["customMetadata"] }
+                    const list = await room.env.BUCKET.list(options as R2ListOptions)
+                    list.objects.forEach((o) => files.push({ sha: o.key.slice(prefix.length), name: o.customMetadata?.name || "", size: o.size, uploaded: o.uploaded.getTime() }))
+                    if (!list.truncated) break
+                    cursor = list.cursor
+                }
+                return files
+            },
+            async putMedia(sha, data, name, contentType) {
+                const key = `churches/${member.churchId}/media/${sha}`
+                if (await room.env.BUCKET.head(key)) return { existed: true }
+                await room.env.BUCKET.put(key, data, { sha256: sha, httpMetadata: { contentType }, customMetadata: { name: name.slice(0, 300), by: member.memberName.slice(0, 80) } })
+                return { existed: false }
+            }
         }
         return runTool(name, args, store, { memberId: member.memberId, memberName: member.memberName, role: member.role })
     }

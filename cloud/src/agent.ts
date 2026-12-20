@@ -32,6 +32,17 @@ export interface AgentStore {
     catalog(): Catalog | null
     online(): { name: string; device?: string; live?: boolean; activeShow?: string }[]
     mediaExists(sha: string): Promise<boolean>
+    /** media files in the church's R2 folder, also those no song or playlist uses yet */
+    mediaFiles(): Promise<CloudMedia[]>
+    /** stores a file in R2 by its SHA-256 (nothing is written when it is there already) */
+    putMedia(sha: string, data: ArrayBuffer, name: string, contentType: string): Promise<{ existed: boolean }>
+}
+
+export interface CloudMedia {
+    sha: string
+    name: string
+    size: number
+    uploaded: number
 }
 
 export interface ToolResult {
@@ -51,6 +62,8 @@ interface ToolDef {
 interface Ctx {
     store: AgentStore
     member: AgentMember
+    /** R2 files, after loadMedia() */
+    cloudFiles?: CloudMedia[]
 }
 
 class ToolError extends Error {}
@@ -97,7 +110,13 @@ function findDoc(ctx: Ctx, kind: DocKind, ref: unknown, label: string) {
     if (!matches.length) throw new ToolError(`No ${label} found for "${text}"`)
     if (matches.length > 1) {
         const exactNewest = matches.sort((a, b) => b.updatedAt - a.updatedAt)
-        throw new ToolError(`"${text}" matches ${matches.length} ${label}s, use an id: ` + exactNewest.slice(0, 10).map((d) => `${d.name} (${d.id})`).join("; "))
+        throw new ToolError(
+            `"${text}" matches ${matches.length} ${label}s, use an id: ` +
+                exactNewest
+                    .slice(0, 10)
+                    .map((d) => `${d.name} (${d.id})`)
+                    .join("; ")
+        )
     }
     const found = ctx.store.get(kind, matches[0].id)!
     return { id: matches[0].id, version: found.version, doc: found.doc }
@@ -210,7 +229,12 @@ function findLayout(show: any, ref: unknown): string | null {
     if (show.layouts?.[text]) return text
     const wanted = norm(text)
     const found = Object.entries<any>(show.layouts || {}).find(([, l]) => norm(l.name) === wanted)
-    if (!found) throw new ToolError(`No arrangement "${text}". Arrangements: ${Object.values<any>(show.layouts || {}).map((l) => l.name).join(", ")}`)
+    if (!found)
+        throw new ToolError(
+            `No arrangement "${text}". Arrangements: ${Object.values<any>(show.layouts || {})
+                .map((l) => l.name)
+                .join(", ")}`
+        )
     return found[0]
 }
 
@@ -373,7 +397,10 @@ const AUDIO = ["mp3", "wav", "m4a", "aac", "flac", "ogg", "opus", "wma", "aiff"]
 const IMAGE = ["jpg", "jpeg", "png", "gif", "webp", "bmp", "svg", "heic", "tif", "tiff", "avif"]
 
 function mediaName(path: string) {
-    const last = String(path || "").split(/[/\\]/).pop() || ""
+    const last =
+        String(path || "")
+            .split(/[/\\]/)
+            .pop() || ""
     try {
         return decodeURIComponent(last)
     } catch {
@@ -389,8 +416,32 @@ function mediaType(path: string): "video" | "image" | "audio" | null {
     return null
 }
 
+/** reads the list of files in R2 once, so allMedia() also finds files that nothing uses yet */
+async function loadMedia(ctx: Ctx, items?: any[]) {
+    if (ctx.cloudFiles) return
+    if (items && !items.some((i) => i?.type === "media" || (!i?.type && i?.media))) return
+    ctx.cloudFiles = await ctx.store.mediaFiles()
+}
+
+function cloudPath(sha: string, name: string) {
+    return `ntcloud://${sha}/${encodeURIComponent(name)}`
+}
+
+/** a file name that is fine on every system (same rules as safeName() in ntCloud/mediaPaths.ts) */
+function safeFileName(name: string) {
+    const clean = [...name]
+        .map((char) => (char < " " || '/\\:*?"<>|'.includes(char) ? "_" : char))
+        .join("")
+        .replace(/^\.+/, "_")
+        .trim()
+    if (clean.length <= 100) return clean
+    const dot = clean.lastIndexOf(".")
+    const extension = dot > clean.length - 10 ? clean.slice(dot) : ""
+    return clean.slice(0, 100 - extension.length) + extension
+}
+
 function allMedia(ctx: Ctx) {
-    const files = new Map<string, { path: string; name: string; type: string | null; usedIn: Set<string> }>()
+    const files = new Map<string, { path: string; name: string; type: string | null; usedIn: Set<string>; size?: number }>()
     ;(["show", "project"] as DocKind[]).forEach((kind) =>
         ctx.store.list(kind).forEach((entry) => {
             const text = JSON.stringify(entry.doc())
@@ -403,6 +454,11 @@ function allMedia(ctx: Ctx) {
             }
         })
     )
+    ;(ctx.cloudFiles || []).forEach((f) => {
+        const known = files.get(f.sha)
+        if (known) known.size = f.size
+        else if (f.name) files.set(f.sha, { path: cloudPath(f.sha, f.name), name: f.name, type: mediaType(f.name), usedIn: new Set(), size: f.size })
+    })
     return [...files.values()]
 }
 
@@ -416,7 +472,13 @@ function findMedia(ctx: Ctx, ref: unknown) {
     let matches = files.filter((f) => norm(f.name) === wanted)
     if (!matches.length) matches = files.filter((f) => norm(f.name).includes(wanted))
     if (!matches.length) throw new ToolError(`No media file "${text}" in NT Cloud. Use list_media to see the files.`)
-    if (matches.length > 1) throw new ToolError(`"${text}" matches several files: ${matches.slice(0, 10).map((f) => f.name).join(", ")}`)
+    if (matches.length > 1)
+        throw new ToolError(
+            `"${text}" matches several files: ${matches
+                .slice(0, 10)
+                .map((f) => f.name)
+                .join(", ")}`
+        )
     return matches[0]
 }
 
@@ -519,6 +581,103 @@ async function checkMediaPaths(ctx: Ctx, doc: any, where: string, issues: string
     new Set(local).forEach((path) => issues.push(`${where}: media ${mediaName(path.replace(/"/g, ""))} is only on one computer (not in NT Cloud)`))
 }
 
+// UPLOADS
+
+const MAX_UPLOAD_MB = 90
+const MAX_BASE64_MB = 8
+
+async function readUpload(args: any): Promise<{ data: ArrayBuffer; name: string; contentType: string }> {
+    let data: ArrayBuffer
+    let name = String(args.name || "").trim()
+    let contentType = ""
+
+    if (args.data_base64) {
+        const text = String(args.data_base64)
+            .replace(/^data:[^,]*,/, "")
+            .replace(/\s+/g, "")
+        if (text.length > (MAX_BASE64_MB * 1e6 * 4) / 3 + 4) throw new ToolError(`The file is bigger than ${MAX_BASE64_MB} MB: send a link instead`)
+        try {
+            const binary = atob(text)
+            const bytes = new Uint8Array(binary.length)
+            for (let i = 0; i < binary.length; i++) bytes[i] = binary.charCodeAt(i)
+            data = bytes.buffer
+        } catch {
+            throw new ToolError("data_base64 is not valid base64")
+        }
+        if (!name) throw new ToolError("Give a file name with an extension (name)")
+    } else if (args.url) {
+        let url: URL
+        try {
+            url = new URL(String(args.url))
+        } catch {
+            throw new ToolError("Not a valid link")
+        }
+        if (url.protocol !== "https:") throw new ToolError("Only https links are supported")
+        const res = await fetch(url.toString(), { redirect: "follow" })
+        if (!res.ok || !res.body) throw new ToolError(`Could not download the file (HTTP ${res.status})`)
+        contentType = (res.headers.get("content-type") || "").split(";")[0].trim()
+        if (contentType.startsWith("text/html")) throw new ToolError("The link opens a web page, not a file: use a direct link to the file")
+        const declared = Number(res.headers.get("content-length") || 0)
+        if (declared > MAX_UPLOAD_MB * 1e6) throw new ToolError(`The file is bigger than ${MAX_UPLOAD_MB} MB: add it in NT Show on a computer`)
+        data = await readLimited(res.body, MAX_UPLOAD_MB * 1e6)
+        if (!name) name = nameFromResponse(res, url)
+    } else {
+        throw new ToolError("Give url or data_base64")
+    }
+
+    name = safeFileName(name)
+    if (!name || !mediaType(name)) {
+        const ext = EXTENSION_BY_TYPE[contentType]
+        if (ext && name && !name.includes(".")) name += "." + ext
+        else if (ext && !name) name = "file." + ext
+    }
+    if (!mediaType(name)) throw new ToolError(`"${name}" is not a picture, video or audio file (by its extension). Give a name with the right extension.`)
+    if (!data.byteLength) throw new ToolError("The file is empty")
+    return { data, name, contentType: contentType || "application/octet-stream" }
+}
+
+const EXTENSION_BY_TYPE: Record<string, string> = { "image/jpeg": "jpg", "image/png": "png", "image/gif": "gif", "image/webp": "webp", "video/mp4": "mp4", "video/quicktime": "mov", "video/webm": "webm", "audio/mpeg": "mp3", "audio/mp4": "m4a", "audio/wav": "wav", "audio/x-wav": "wav" }
+
+async function readLimited(body: ReadableStream<Uint8Array>, max: number) {
+    const reader = body.getReader()
+    const chunks: Uint8Array[] = []
+    let size = 0
+    for (;;) {
+        const { done, value } = await reader.read()
+        if (done) break
+        size += value.byteLength
+        if (size > max) {
+            await reader.cancel()
+            throw new ToolError(`The file is bigger than ${Math.round(max / 1e6)} MB: add it in NT Show on a computer`)
+        }
+        chunks.push(value)
+    }
+    const all = new Uint8Array(size)
+    let at = 0
+    for (const chunk of chunks) {
+        all.set(chunk, at)
+        at += chunk.byteLength
+    }
+    return all.buffer
+}
+
+function nameFromResponse(res: Response, url: URL) {
+    const disposition = res.headers.get("content-disposition") || ""
+    const star = disposition.match(/filename\*=(?:UTF-8'')?([^;]+)/i)
+    const plain = disposition.match(/filename="?([^";]+)"?/i)
+    const raw = star?.[1] || plain?.[1] || url.pathname.split("/").pop() || ""
+    try {
+        return decodeURIComponent(raw.trim())
+    } catch {
+        return raw.trim()
+    }
+}
+
+async function sha256Hex(data: ArrayBuffer) {
+    const digest = await crypto.subtle.digest("SHA-256", data)
+    return Array.from(new Uint8Array(digest), (b) => b.toString(16).padStart(2, "0")).join("")
+}
+
 // TOOLS
 
 const SONG_ITEM = obj(
@@ -591,7 +750,8 @@ export const TOOLS: ToolDef[] = [
         description: "Creates a playlist (service plan), optionally in a folder and with items. Returns the new playlist.",
         write: true,
         inputSchema: obj({ name: str, folder: { type: "string", description: "folder name or id (optional)" }, items: { type: "array", items: SONG_ITEM } }, ["name"]),
-        run: (args, ctx) => {
+        run: async (args, ctx) => {
+            await loadMedia(ctx, args.items)
             const name = String(args.name || "").trim()
             if (!name) throw new ToolError("Missing name")
             const parent = args.folder ? findDoc(ctx, "folder", args.folder, "folder").id : "/"
@@ -633,7 +793,8 @@ export const TOOLS: ToolDef[] = [
         description: "Adds songs, sections or media to a playlist, at the end or at a position (index from 0).",
         write: true,
         inputSchema: obj({ playlist: str, items: { type: "array", items: SONG_ITEM, minItems: 1 }, position: { ...int, description: "insert before this index; default: at the end" } }, ["playlist", "items"]),
-        run: (args, ctx) => {
+        run: async (args, ctx) => {
+            await loadMedia(ctx, args.items)
             const p = findDoc(ctx, "project", args.playlist, "playlist")
             const items = (args.items || []).map((i: any) => buildItem(ctx, i))
             const list = [...(p.doc.shows || [])]
@@ -773,8 +934,7 @@ export const TOOLS: ToolDef[] = [
     {
         name: "create_song",
         title: "Create song",
-        description:
-            "Adds a song to the library from lyrics. Put each group under a header line like [Verse 1], [Chorus], [Bridge] (or Куплет 1:, Припев:). A blank line starts a new slide inside a group. A header repeated with no text (or the same text) reuses that group. The arrangement follows the order of the headers. New slides look like the church's other songs.",
+        description: "Adds a song to the library from lyrics. Put each group under a header line like [Verse 1], [Chorus], [Bridge] (or Куплет 1:, Припев:). A blank line starts a new slide inside a group. A header repeated with no text (or the same text) reuses that group. The arrangement follows the order of the headers. New slides look like the church's other songs.",
         write: true,
         inputSchema: obj({ name: str, lyrics: str, artist: str, author: str, key: str, ccli: str, copyright: str, arrangement_name: { type: "string", description: "default: Default" } }, ["name", "lyrics"]),
         run: (args, ctx) => {
@@ -991,8 +1151,7 @@ export const TOOLS: ToolDef[] = [
     {
         name: "check_slides",
         title: "Check slides",
-        description:
-            "Checks the slides of a playlist (every song in the arrangement chosen for it) or of one song: empty slides, too many lines, long lines, extra spaces, words that mix Latin and Cyrillic letters, repeated slides, groups left out, missing songs and media that is not in NT Cloud. Also returns the text of every slide, so you can proofread it yourself.",
+        description: "Checks the slides of a playlist (every song in the arrangement chosen for it) or of one song: empty slides, too many lines, long lines, extra spaces, words that mix Latin and Cyrillic letters, repeated slides, groups left out, missing songs and media that is not in NT Cloud. Also returns the text of every slide, so you can proofread it yourself.",
         inputSchema: obj({ playlist: str, song: str, arrangement: str, max_lines: { ...int, description: "default 4" }, max_chars: { ...int, description: "default 42" }, include_text: { ...bool, description: "default true" } }),
         run: async (args, ctx) => {
             const limits = { lines: Number(args.max_lines) || 4, chars: Number(args.max_chars) || 42 }
@@ -1033,14 +1192,54 @@ export const TOOLS: ToolDef[] = [
     {
         name: "list_media",
         title: "List media",
-        description: "Video, picture and audio files that are in NT Cloud (used by songs or playlists), with their ntcloud:// path for add_to_playlist.",
+        description: "Video, picture and audio files in NT Cloud (also those no song or playlist uses yet), with their ntcloud:// path for add_to_playlist.",
         inputSchema: obj({ query: str, type: { type: "string", enum: ["video", "image", "audio"] }, limit: { ...int, description: "default 50" } }),
-        run: (args, ctx) => {
+        run: async (args, ctx) => {
+            await loadMedia(ctx)
             const wanted = norm(args.query)
             return allMedia(ctx)
                 .filter((f) => (!wanted || norm(f.name).includes(wanted)) && (!args.type || f.type === args.type))
                 .slice(0, Math.min(Number(args.limit) || 50, 300))
-                .map((f) => ({ name: f.name, type: f.type, path: f.path, usedIn: [...f.usedIn].slice(0, 5) }))
+                .map((f) => ({ name: f.name, type: f.type, path: f.path, sizeMB: f.size ? Math.round(f.size / 1e5) / 10 : undefined, usedIn: [...f.usedIn].slice(0, 5) }))
+        }
+    },
+    {
+        name: "upload_media",
+        title: "Upload media",
+        description: `Puts a picture, video or audio file into NT Cloud, from an https link (a direct link to the file) or from base64 data (small files only). Optionally adds it to the end of a playlist. Computers running NT Show download it when they sync. Up to ${MAX_UPLOAD_MB} MB by link, ${MAX_BASE64_MB} MB as base64; bigger files: add them in NT Show on a computer.`,
+        write: true,
+        inputSchema: obj(
+            {
+                url: { type: "string", description: "https link to the file itself (not a web page)" },
+                data_base64: { type: "string", description: "the file as base64 (instead of url)" },
+                name: { type: "string", description: "file name with extension, like Фон Рождество.jpg. Default: from the link" },
+                playlist: { type: "string", description: "playlist name or id to add the file to (optional)" },
+                loop: bool,
+                muted: bool
+            },
+            []
+        ),
+        run: async (args, ctx) => {
+            const file = await readUpload(args)
+            const sha = await sha256Hex(file.data)
+            const { existed } = await ctx.store.putMedia(sha, file.data, file.name, file.contentType)
+            const path = cloudPath(sha, file.name)
+            const result: any = { name: file.name, type: mediaType(file.name), path, sizeMB: Math.round(file.data.byteLength / 1e5) / 10, alreadyInCloud: existed || undefined }
+
+            if (args.playlist) {
+                const p = findDoc(ctx, "project", args.playlist, "playlist")
+                const item: any = { id: path, type: mediaType(file.name), name: file.name }
+                if (args.loop) item.loop = true
+                if (args.muted) item.muted = true
+                save(ctx, "project", p.id, p.version, [
+                    { p: ["shows"], v: [...(p.doc.shows || []), item] },
+                    { p: ["modified"], v: Date.now() }
+                ])
+                result.playlist = { id: p.id, name: p.doc.name, index: (p.doc.shows || []).length }
+            } else {
+                result.note = "Not used anywhere yet: add it with add_to_playlist (type media) or it only stays in list_media."
+            }
+            return result
         }
     },
     {
