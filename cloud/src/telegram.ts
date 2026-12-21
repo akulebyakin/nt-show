@@ -10,7 +10,7 @@
 import type { Env } from "./index"
 import { json, type MemberInfo } from "./room"
 import { cloudPath, mediaType, safeFileName, sha256Hex } from "./agent"
-import { DAY, normalizeCode, randomToken, sha256 } from "./util"
+import { codeFailed, codeTryAllowed, DAY, normalizeCode, randomToken, sha256 } from "./util"
 
 // Telegram's Bot API lets a bot download files up to 20 MB
 const MAX_FILE = 20 * 1000 * 1000
@@ -315,9 +315,11 @@ async function importSong(env: Env, member: MemberInfo, pending: Extract<Pending
 // LINKING
 
 async function link(env: Env, chat: number, user: TgUser, rawCode: string) {
+    if (!(await codeTryAllowed(env, "tg:" + user.id))) return send(env, chat, "Слишком много неверных кодов. Попробуйте через 15 минут.")
     const code = normalizeCode(rawCode)
     const invite = code ? await env.DB.prepare("SELECT i.church_id, i.role, i.expires_at, i.uses_left, c.name AS church_name FROM invites i JOIN churches c ON c.id = i.church_id WHERE i.code = ?").bind(code).first<{ church_id: string; role: MemberInfo["role"]; expires_at: number | null; uses_left: number | null; church_name: string }>() : null
     const invalid = !invite || (invite.expires_at && invite.expires_at < Date.now()) || (invite.uses_left !== null && invite.uses_left <= 0)
+    if (invalid) await codeFailed(env, "tg:" + user.id)
     if (invalid) return send(env, chat, "Код не подошёл или уже истёк. Создайте новый в NT Show: Настройки → NT Cloud → «Пригласить редактора».")
 
     if (invite.uses_left !== null) {

@@ -301,6 +301,21 @@ test("standard groups in different languages don't loop between devices", async 
     b.ws.close()
 })
 
+test("a disconnected device loses its open connection at once", async () => {
+    const invite = await api("/api/invites", { token: owner, method: "POST", body: { role: "editor", uses: 1 } })
+    const joined = await api("/api/join", { method: "POST", body: { code: invite.data.code, name: "Lost laptop" } })
+    const device = socket(joined.data.token, "Lost laptop")
+    await device.opened
+    await device.next((m) => m.type === "hello")
+
+    const removed = await api("/api/members/" + joined.data.member.id, { token: owner, method: "DELETE" })
+    assert.equal(removed.status, 200)
+    // the server closes it (locally `wrangler dev` leaves the client in CLOSING, so check the state)
+    for (let i = 0; i < 50 && device.ws.readyState === WebSocket.OPEN; i++) await sleep(100)
+    assert.notEqual(device.ws.readyState, WebSocket.OPEN)
+    assert.equal((await api("/api/me", { token: joined.data.token })).status, 401)
+})
+
 test("media upload and ranged download", async () => {
     const bytes = new Uint8Array(300_000).map((_, i) => i % 251)
     const sha = createHash("sha256").update(bytes).digest("hex")
@@ -320,6 +335,11 @@ test("media upload and ranged download", async () => {
     const partBytes = new Uint8Array(await part.arrayBuffer())
     assert.equal(partBytes.length, 100)
     assert.equal(partBytes[0], 100 % 251)
+
+    // a file is never run as a page of the site, and a token in the link is not accepted
+    assert.equal(part.headers.get("x-content-type-options"), "nosniff")
+    assert.match(part.headers.get("content-security-policy") || "", /sandbox/)
+    assert.equal((await fetch(BASE + "/api/media/" + sha + "?token=" + encodeURIComponent(viewer))).status, 401)
 
     const viewerUpload = await api("/api/media/" + sha, { token: viewer, method: "PUT", body: bytes })
     assert.equal(viewerUpload.status, 403)
@@ -589,4 +609,10 @@ test("Telegram bot: link with an invite code, then send pictures and lyrics into
     assert.match(sent(await say({ text: "/stop" })).text, /отключён/)
     assert.ok(!(await api("/api/members", { token: owner })).data.members.some((m) => m.id === bot.id))
     assert.match(sent(await say({ text: "Песня\nстрока" })).text, /Пригласить редактора/)
+
+    // guessing codes: after 10 wrong ones even the right code is refused for a while
+    me.id = chat.id = 100000 + Math.floor(Math.random() * 1e6)
+    for (let i = 0; i < 10; i++) assert.match(sent(await say({ text: "ZZZZ-ZZZ" + ((i % 8) + 2) })).text, /не подошёл/)
+    const right = await api("/api/invites", { token: owner, method: "POST", body: { role: "editor" } })
+    assert.match(sent(await say({ text: right.data.code })).text, /Слишком много неверных кодов/)
 })

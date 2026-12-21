@@ -1,11 +1,12 @@
-const BLOCKED_HTML_TAGS = ["script", "iframe", "object", "embed", "link", "meta", "style", "base", "form", "svg", "math"]
+// NT Show: webview/frame/portal too: the main window allows <webview>, and slide text can come from other computers (NT Cloud)
+const BLOCKED_HTML_TAGS = ["script", "iframe", "object", "embed", "link", "meta", "style", "base", "form", "svg", "math", "webview", "frame", "frameset", "portal", "applet", "template"]
 const BLOCKED_SVG_TAGS = ["script", "iframe", "object", "embed", "foreignobject", "link", "meta"]
 
 function stripUnsafeAttributes(el: Element) {
     for (const attr of Array.from(el.attributes)) {
         const name = attr.name.toLowerCase()
         const val = attr.value.trim().toLowerCase()
-        if (name.startsWith("on") || ((name === "href" || name === "src" || name === "xlink:href" || name === "formaction") && (val.startsWith("javascript:") || val.startsWith("vbscript:") || val.startsWith("data:")))) {
+        if (name.startsWith("on") || name === "srcdoc" || ((name === "href" || name === "src" || name === "xlink:href" || name === "formaction") && (val.startsWith("javascript:") || val.startsWith("vbscript:") || val.startsWith("data:")))) {
             el.removeAttribute(attr.name)
         }
     }

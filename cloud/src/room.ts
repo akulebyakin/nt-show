@@ -153,6 +153,18 @@ export class ChurchRoom extends DurableObject<Env> {
         return json({ error: "Not found" }, 404)
     }
 
+    /** closes the connections of a member who was disconnected or got another role (called by the Worker over RPC) */
+    async disconnectMember(memberId: string) {
+        this.ctx.getWebSockets(memberId).forEach((ws) => {
+            try {
+                ws.close(4001, "access changed")
+            } catch {
+                // already closed
+            }
+        })
+        this.broadcastPresence()
+    }
+
     // AI AGENTS (MCP tools, see agent.ts and mcp.ts), called by the Worker over RPC
 
     async agentTool(member: MemberInfo, name: string, args: unknown): Promise<ToolResult> {
