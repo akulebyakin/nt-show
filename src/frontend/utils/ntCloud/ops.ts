@@ -217,3 +217,5 @@ export type ServerMessage =
     | { type: "presence"; users: PresenceUser[] }
     | { type: "error"; reqId?: string; message: string; code?: string }
     | { type: "pong" }
+    /** a file waits in the inbox to be imported by NT Show (see cloud/src/inbox.ts) */
+    | { type: "inbox" }

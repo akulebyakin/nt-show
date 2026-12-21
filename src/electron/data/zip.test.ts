@@ -80,12 +80,22 @@ describe("compressToZip", () => {
         const filePath = writeTempFile("vanishing.show", JSON.stringify(["id", { name: "Vanishing" }]))
         const entries = [{ name: "SHOWS/vanishing.show", filePath }]
 
-        const promise = compressToZip(entries, zipPath)
-        // the entry passed the existence check, but is gone before yazl streams it
-        fs.rmSync(filePath, { force: true })
+        // the entry passes the existence check, but is gone before it is read.
+        // Removing the file right after compressToZip() raced the async stat() and made
+        // this test flaky: if stat() lost, the file was simply skipped (correct behaviour).
+        const realStat = fs.promises.stat
+        const statSpy = vi.spyOn(fs.promises, "stat").mockImplementation(async (...args: Parameters<typeof fs.promises.stat>) => {
+            const stats = await realStat(...args)
+            if (args[0] === filePath) fs.rmSync(filePath, { force: true })
+            return stats
+        })
 
-        await expect(promise).rejects.toThrow()
-        expect(fs.existsSync(zipPath)).toBe(false)
+        try {
+            await expect(compressToZip(entries, zipPath)).rejects.toThrow()
+            expect(fs.existsSync(zipPath)).toBe(false)
+        } finally {
+            statSpy.mockRestore()
+        }
     })
 
     it("rejects if the zip itself can't be written", async () => {

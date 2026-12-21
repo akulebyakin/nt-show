@@ -622,8 +622,60 @@ test("Telegram bot: link with an invite code, then send pictures and lyrics into
 
     // what the bot can't take yet
     assert.match(sent(await say({ document: { file_id: "f2", file_name: "big.mp4", file_size: 25e6 } })).text, /20 МБ/)
-    assert.match(sent(await say({ document: { file_id: "f3", file_name: "Song.pro", file_size: 1000 } })).text, /пока не импортирую/)
+    assert.match(sent(await say({ document: { file_id: "f3", file_name: "Old.ppt", file_size: 1000 } })).text, /сохраните как \.pptx/)
+    assert.match(sent(await say({ document: { file_id: "f3", file_name: "Talk.key", file_size: 1000 } })).text, /не импортирует/)
     assert.match(sent(await say({ voice: { file_id: "f4" } })).text, /Голосовые/)
+
+    // .pro, PowerPoint, PDF: the file goes to the inbox, a computer imports it and the bot reports back
+    const device = socket(owner, "Mac для инбокса")
+    await device.opened
+    await device.next((m) => m.type === "hello")
+    const pro = Buffer.from("not really a ProPresenter file " + Math.random())
+    const proSha = createHash("sha256").update(pro).digest("hex")
+    tgFiles["documents/f5"] = pro
+    const proAsked = sent(await say({ document: { file_id: "f5", file_name: "Великий Бог.pro", file_size: pro.length } }))
+    assert.match(proAsked.text, /Презентация ProPresenter «Великий Бог.pro»/)
+    const proButton = proAsked.reply_markup.inline_keyboard.flat().find((b) => b.text.startsWith("В плейлист"))
+    const queued = edited(await press(proButton.callback_data))
+    assert.match(queued, /загружен в облако\.\nNT Show на компьютере импортирует его и добавит в конец плейлиста/)
+    assert.match(queued, /Напишу, когда будет готово/)
+    await device.next((m) => m.type === "inbox")
+    device.ws.close()
+
+    assert.equal((await api("/api/inbox", { token: viewer })).status, 403)
+    const inbox = await api("/api/inbox", { token: owner })
+    const item = inbox.data.items.find((i) => i.sha === proSha)
+    assert.ok(item, JSON.stringify(inbox.data))
+    assert.equal(item.format, "pro")
+    assert.equal(item.name, "Великий Бог.pro")
+    assert.equal(item.playlistId, playlistId)
+    assert.equal((await api(`/api/media/${proSha}`, { token: owner })).data, pro.toString())
+
+    // only one computer gets it, and only that one reports
+    assert.equal((await api(`/api/inbox/${item.id}/claim`, { token: owner, method: "POST" })).status, 200)
+    assert.equal((await api(`/api/inbox/${item.id}/claim`, { token: editor, method: "POST" })).status, 409)
+    assert.ok(!(await api("/api/inbox", { token: editor })).data.items.some((i) => i.id === item.id))
+    assert.equal((await api(`/api/inbox/${item.id}/done`, { token: editor, method: "POST", body: { ok: true } })).status, 409)
+    tgCalls.length = 0
+    assert.equal((await api(`/api/inbox/${item.id}/done`, { token: owner, method: "POST", body: { ok: true, shows: [{ name: "Великий Бог", slides: 12 }], playlist: "Воскресенье" } })).status, 200)
+    const report = tgCalls.find((c) => c.method === "sendMessage").params
+    assert.equal(report.chat_id, String(chat.id))
+    assert.equal(report.reply_parameters.message_id, 77)
+    assert.match(report.text, /^Готово: «Великий Бог.pro» импортирован/)
+    assert.match(report.text, /Презентация «Великий Бог»: 12 слайдов\.\nДобавлено в конец плейлиста «Воскресенье»/)
+    assert.equal((await api(`/api/inbox/${item.id}/done`, { token: owner, method: "POST", body: { ok: true } })).status, 409)
+
+    // a .proPlaylist becomes its own playlist; a failure is reported too
+    tgFiles["documents/f6"] = Buffer.from("playlist " + Math.random())
+    const listAsked = sent(await say({ document: { file_id: "f6", file_name: "Служение.proPlaylist", file_size: 20 } }))
+    assert.match(listAsked.text, /как новый плейлист/)
+    assert.ok(!listAsked.reply_markup.inline_keyboard.flat().some((b) => b.text.startsWith("В плейлист")))
+    assert.match(edited(await press(listAsked.reply_markup.inline_keyboard[0][0].callback_data)), /как новый плейлист/)
+    const listItem = (await api("/api/inbox", { token: owner })).data.items.find((i) => i.format === "proplaylist")
+    assert.equal((await api(`/api/inbox/${listItem.id}/claim`, { token: editor, method: "POST" })).status, 200)
+    tgCalls.length = 0
+    await api(`/api/inbox/${listItem.id}/done`, { token: editor, method: "POST", body: { ok: false, error: "nothing" } })
+    assert.match(tgCalls.find((c) => c.method === "sendMessage").params.text, /^Не получилось импортировать «Служение.proPlaylist»/)
 
     // /stop disconnects: the member is revoked and the bot asks for a code again
     assert.match(sent(await say({ text: "/stop" })).text, /отключён/)
