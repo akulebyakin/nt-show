@@ -22,7 +22,8 @@ import { save } from "../save"
 import { watchCatalog } from "./catalog"
 import { addEntry, addMissed, describeOps, type FeedEntry } from "./feed"
 import { checkInbox } from "./inbox"
-import { addForeignPaths, forgetMedia, fromCloud, isSearchNeeded, resetSearch, runTransfers, setMediaEnabled, setSearched, startMedia, stopMedia, toCloudDoc } from "./media"
+import { addForeignPaths, forgetMedia, fromCloud, isSearchNeeded, ntCloudMedia, resetSearch, runTransfers, setMediaEnabled, setSearched, startMedia, stopMedia, toCloudDoc } from "./media"
+import { countChange, filesSettled, loadSyncStats, startSync, stopSyncStats, syncReconciled } from "./syncStats"
 import { applyOps, diffDoc, docHash, docKey, normalizeDoc as normalizeLocal, stableStringify, type DocKind, type DocMeta, type Op, type PresenceUser, type ServerMessage } from "./ops"
 
 // CONFIG & STATUS
@@ -409,12 +410,22 @@ export async function startNtCloud() {
     running = true
     loadState()
     loadFeed()
+    loadSyncStats(config.churchId || "")
     baseline.clear()
     inflight.clear()
     await startMedia({ url: baseUrl(), token: config.token, churchId: config.churchId || "", canSend: config.role !== "viewer" }, config.media !== false, onFilesSent)
     // stopped meanwhile
     if (!running || getConfig().token !== config.token) return
+    mediaUnsubscriber = ntCloudMedia.subscribe(() => checkFilesSettled())
     connect()
+}
+
+let mediaUnsubscriber: Unsubscriber | null = null
+
+/** the first part of a sync ends when the files are sent and loaded too */
+function checkFilesSettled() {
+    const media = get(ntCloudMedia)
+    if (getConfig().media === false || media.error || (!media.toSend && !media.toLoad)) filesSettled()
 }
 
 export function stopNtCloud() {
@@ -428,7 +439,10 @@ export function stopNtCloud() {
     socket = null
     ws?.close()
     cloudUsers.set([])
+    mediaUnsubscriber?.()
+    mediaUnsubscriber = null
     stopMedia()
+    stopSyncStats()
     setStatus("off")
 }
 
@@ -531,6 +545,7 @@ async function handleMessage(msg: ServerMessage) {
             if (pingTimer) clearInterval(pingTimer)
             pingTimer = setInterval(ping, 25000)
             ping()
+            startSync()
             await reconcile()
             importInbox()
             return
@@ -646,6 +661,7 @@ async function reconcile() {
                             baseline.delete(key)
                             adapter.remove(meta.id)
                             setDocState(key, { v: meta.version, h: meta.hash })
+                            countChange("in", kind, meta.id)
                         } else await push(kind, meta.id, doc, meta.version)
                     })
                     return
@@ -699,7 +715,10 @@ async function reconcile() {
 
         watchStores()
         setStatus("online")
+        syncReconciled(true)
         runTransfers()
+        // the list of files to send and load is updated a moment later
+        setTimeout(checkFilesSettled, 2000)
         if (isSearchNeeded()) searchDocs().catch((err) => console.error("NT Cloud:", err))
     } catch (err) {
         console.error("NT Cloud: sync failed", err)
@@ -811,6 +830,7 @@ async function push(kind: DocKind, id: string, doc: any, base: number) {
         h: result.hash,
         m: adapters[kind].modified?.(id)
     })
+    countChange("out", kind, id)
     if (result.conflicts?.length) notifyConflict(kind, id, doc)
     // the server kept some changes from others: get its version
     if (result.hash !== hash) await download(kind, id)
@@ -873,6 +893,7 @@ async function scan() {
             request({ type: "delete", kind, id }).then((ack) => {
                 if (ack?.type !== "ack") return
                 setDocState(key, { v: ack.version, h: ack.hash })
+                countChange("out", kind, id)
                 addToFeed(getConfig().memberName, kind, id, { action: "deleted" }, name)
             })
         })
@@ -956,6 +977,7 @@ async function sendPatch(kind: DocKind, id: string, ops: Op[], base: number, doc
         lastSync: Date.now(),
         pending: inflight.size
     }))
+    countChange("out", kind, id)
     addToFeed(getConfig().memberName, kind, id, describeOps(kind, ops, slideIdsOf(doc)), String(doc.name || ""))
     if (ack.conflicts?.length) notifyConflict(kind, id, doc)
     // someone else changed the same document meanwhile
@@ -1066,6 +1088,7 @@ async function receivePatch(msg: Extract<ServerMessage, { type: "patch" }>) {
 
 function receiveDelete(kind: DocKind, id: string, version: number) {
     const key = docKey(kind, id)
+    if (adapters[kind].ids().includes(id)) countChange("in", kind, id)
     baseline.delete(key)
     applyingRemote++
     try {
@@ -1080,6 +1103,7 @@ function receiveDelete(kind: DocKind, id: string, version: number) {
 
 /** applies changes from the server to the app and to the baseline (so they are not sent back) */
 async function applyRemote(kind: DocKind, id: string, ops: Op[], full: boolean) {
+    countChange("in", kind, id)
     if (kind === "show" && getConfig().serviceMode !== false) {
         const held = holdLiveOps(id, ops)
         if (held.length) ops = ops.filter((op) => !held.includes(op))

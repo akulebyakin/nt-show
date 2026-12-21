@@ -4,6 +4,7 @@
     import { activePage, dictionary, settingsTab, special } from "../../stores"
     import { translateText } from "../../utils/language"
     import { ntCloudStatus } from "../../utils/ntCloud/client"
+    import { ntCloudSyncStats, totalCounts } from "../../utils/ntCloud/syncStats"
 
     $: connected = !!$special.ntCloud?.token && !!$special.ntCloud?.churchId
     $: state = connected ? $ntCloudStatus.state : "off"
@@ -12,7 +13,16 @@
     const labels = { online: "nt.cloud_synced", syncing: "nt.cloud_syncing", connecting: "nt.cloud_connecting", offline: "nt.cloud_offline", error: "nt.cloud_error", off: "nt.cloud_off" }
 
     $: label = translateText(labels[state], $dictionary)
-    $: title = $ntCloudStatus.error || ($special.ntCloud?.churchName && connected ? `${$special.ntCloud.churchName}: ${label}` : translateText("nt.cloud_open", $dictionary))
+    $: title = $ntCloudStatus.error || ($special.ntCloud?.churchName && connected ? `${$special.ntCloud.churchName}: ${label}${summary}` : translateText("nt.cloud_open", $dictionary))
+
+    // how much the last sync changed
+    $: summary = getSummary(connected ? $ntCloudSyncStats : null, $dictionary)
+    function getSummary(stats: typeof $ntCloudSyncStats, _updater: any) {
+        if (!stats) return ""
+        const total = totalCounts(stats)
+        const records = new Set([...total.recordsIn, ...total.recordsOut]).size
+        return "\n" + translateText("nt_cloud.sync_summary", $dictionary, [total.changesIn + total.changesOut, records, total.filesIn + total.filesOut].map(String))
+    }
 
     function openSettings() {
         settingsTab.set("nt_cloud")

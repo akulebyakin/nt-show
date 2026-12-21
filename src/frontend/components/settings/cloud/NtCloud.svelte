@@ -19,6 +19,7 @@
     import CloudCard from "./CloudCard.svelte"
     import CloudDevices from "./CloudDevices.svelte"
     import CloudFeed from "./CloudFeed.svelte"
+    import CloudSyncStats from "./CloudSyncStats.svelte"
     import DriveFolders from "./DriveFolders.svelte"
 
     $: config = $special.ntCloud || {}
@@ -153,6 +154,8 @@
 
         <div class="side">
             <CloudDevices {members} />
+
+            <CloudSyncStats />
 
             <CloudCard title="nt_cloud.synced">
                 <div class="rows">

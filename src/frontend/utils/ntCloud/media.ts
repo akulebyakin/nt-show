@@ -13,6 +13,7 @@ import type { NtMediaProgress } from "../../../types/NtCloud"
 import { destroyMain, receiveToMain, requestMain } from "../../IPC/main"
 import { rtmpStatus } from "../../stores"
 import { getFileName, mediaRefresh } from "../../components/helpers/media"
+import { countFile } from "./syncStats"
 import { isLocalMediaPath, parseCloudPath, parseDownloadedPath, replaceTexts, safeName, toCloudPath, type CloudFile } from "./mediaPaths"
 
 interface SentFile extends CloudFile {
@@ -303,6 +304,7 @@ async function sendFiles() {
             here.set(toCloudPath(state.files[path]), path)
             delete state.pending[path]
             storeState()
+            countFile("out")
             finishTransfer()
             onSent(isReplaced ? null : docKeys)
         }
@@ -341,6 +343,7 @@ async function loadFiles() {
                 continue
             }
             loaded.add(path)
+            countFile("in")
             ntCloudMedia.update((a) => ({ ...a, size: a.size + (result.size || 0) }))
             finishTransfer()
             // show it where it is open now
