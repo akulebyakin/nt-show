@@ -587,6 +587,26 @@ test("Telegram bot: link with an invite code, then send pictures and lyrics into
     // the same button twice does nothing
     assert.match(edited(await press(toPlaylist.callback_data)), /устарел/)
 
+    // a bigger video streams into R2 in parts (the server never holds the whole file) and keeps its SHA-256 name
+    const video = Buffer.alloc(19e6)
+    for (let i = 0; i < video.length; i += 997) video[i] = i % 251
+    const videoSha = createHash("sha256").update(video).digest("hex")
+    tgFiles["documents/v1"] = video
+    for (const expected of [/загружен в облако/, /уже был в облаке/]) {
+        const askedVideo = sent(await say({ document: { file_id: "v1", file_name: "Фон.mp4", mime_type: "video/mp4", file_size: video.length } }))
+        assert.match(edited(await press(askedVideo.reply_markup.inline_keyboard.flat().find((b) => b.text === "Только в медиатеку облака").callback_data)), expected)
+    }
+    const videoHead = await api(`/api/media/${videoSha}`, { token: owner, method: "HEAD" })
+    assert.equal(videoHead.status, 200)
+    assert.equal(videoHead.headers.get("content-length"), String(video.length))
+    const videoBack = await fetch(`${BASE}/api/media/${videoSha}`, { headers: { authorization: `Bearer ${owner}` } })
+    assert.equal(createHash("sha256").update(Buffer.from(await videoBack.arrayBuffer())).digest("hex"), videoSha)
+
+    // a file bigger than Telegram allows is stopped while it streams, even when its size was not given
+    tgFiles["documents/v2"] = Buffer.alloc(21e6, 1)
+    const askedHuge = sent(await say({ document: { file_id: "v2", file_name: "Огромное.mp4", mime_type: "video/mp4" } }))
+    assert.match(edited(await press(askedHuge.reply_markup.inline_keyboard.flat().find((b) => b.text === "Только в медиатеку облака").callback_data)), /больше 20 МБ/)
+
     // lyrics: the first line is the name
     const lyrics = sent(await say({ text: "Тестовая песня из Telegram\n\n[Куплет 1]\nПервая строка\nВторая строка\n\n[Припев]\nАллилуйя" }))
     assert.match(lyrics.text, /Песня «Тестовая песня из Telegram»/)

@@ -6,6 +6,7 @@
 import { DurableObject } from "cloudflare:workers"
 import { applyOps, diffDoc, docHash, isDocKind, normalizeDoc, pathId, stableStringify, type ClientMessage, type DocKind, type DocMeta, type Op, type PresenceUser, type ServerMessage } from "../../src/frontend/utils/ntCloud/ops"
 import type { Env } from "./index"
+import { storeMedia, type StoredMedia } from "./media"
 import { runTool, type AgentStore, type Catalog, type CloudMedia, type ToolResult } from "./agent"
 
 export interface MemberInfo {
@@ -207,14 +208,14 @@ export class ChurchRoom extends DurableObject<Env> {
                 }
                 return files
             },
-            async putMedia(sha, data, name, contentType) {
-                const key = `churches/${member.churchId}/media/${sha}`
-                if (await room.env.BUCKET.head(key)) return { existed: true }
-                await room.env.BUCKET.put(key, data, { sha256: sha, httpMetadata: { contentType }, customMetadata: { name: name.slice(0, 300), by: member.memberName.slice(0, 80) } })
-                return { existed: false }
-            }
+            putMedia: (source, name, contentType, max) => room.putMedia(member, source, name, contentType, max)
         }
         return runTool(name, args, store, { memberId: member.memberId, memberName: member.memberName, role: member.role })
+    }
+
+    /** stores a media file (also from the Telegram bot): hashed here, where a request gets 30 s of CPU, not in the Worker (10 ms on the free plan) */
+    async putMedia(member: MemberInfo, source: ReadableStream<Uint8Array> | ArrayBuffer, name: string, contentType: string, max: number): Promise<StoredMedia> {
+        return storeMedia(this.env.BUCKET, source, { churchId: member.churchId, name, contentType, by: member.memberName, max })
     }
 
     catalog(): Catalog | null {

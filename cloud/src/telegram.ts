@@ -9,7 +9,7 @@
 
 import type { Env } from "./index"
 import { json, type MemberInfo } from "./room"
-import { cloudPath, mediaType, safeFileName, sha256Hex } from "./agent"
+import { cloudPath, mediaType, safeFileName } from "./agent"
 import { codeFailed, codeTryAllowed, DAY, normalizeCode, randomToken, sha256 } from "./util"
 
 // Telegram's Bot API lets a bot download files up to 20 MB
@@ -285,11 +285,13 @@ async function onCallback(env: Env, callback: TgCallback) {
 }
 
 async function importMedia(env: Env, member: MemberInfo, pending: Extract<Pending, { kind: "media" }>, playlist?: { id: string; name: string }) {
-    const data = await download(env, pending.fileId)
-    const sha = await sha256Hex(data)
-    const key = `churches/${member.churchId}/media/${sha}`
-    const existed = !!(await env.BUCKET.head(key))
-    if (!existed) await env.BUCKET.put(key, data, { sha256: sha, httpMetadata: { contentType: contentType(pending.name) }, customMetadata: { name: pending.name.slice(0, 300), by: member.memberName.slice(0, 80) } })
+    // the file streams through the church's Durable Object into R2: hashing it here would take more CPU
+    // than the Worker gets on the free plan (10 ms, a 20 MB video needs about 20 ms)
+    const res = await fileResponse(env, pending.fileId)
+    const stub = env.ROOM.get(env.ROOM.idFromName(member.churchId))
+    const { sha, existed } = await stub.putMedia(member, res.body!, pending.name, contentType(pending.name), MAX_FILE).catch((err) => {
+        throw String(err).includes("MediaTooBig") ? new Error("файл больше 20 МБ") : err
+    })
 
     const path = cloudPath(sha, pending.name)
     const lines = [existed ? `«${pending.name}» уже был в облаке.` : `«${pending.name}» загружен в облако.`]
@@ -411,14 +413,18 @@ function edit(env: Env, chat: number, messageId: number, text: string) {
 }
 
 async function download(env: Env, fileId: string) {
+    const data = await (await fileResponse(env, fileId)).arrayBuffer()
+    if (data.byteLength > MAX_FILE) throw new Error("файл больше 20 МБ")
+    return data
+}
+
+async function fileResponse(env: Env, fileId: string) {
     const info = await tg(env, "getFile", { file_id: fileId })
     const path = info?.result?.file_path
     if (!path) throw new Error(info?.description?.includes("too big") ? "файл больше 20 МБ" : "Telegram не отдал файл")
     const res = await fetch(`${apiBase(env)}/file/bot${env.TELEGRAM_BOT_TOKEN}/${path}`)
-    if (!res.ok) throw new Error(`Telegram не отдал файл (${res.status})`)
-    const data = await res.arrayBuffer()
-    if (data.byteLength > MAX_FILE) throw new Error("файл больше 20 МБ")
-    return data
+    if (!res.ok || !res.body) throw new Error(`Telegram не отдал файл (${res.status})`)
+    return res
 }
 
 // HELPERS
