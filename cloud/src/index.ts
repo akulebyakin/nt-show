@@ -25,16 +25,16 @@ export interface Env {
 
 type Role = MemberInfo["role"]
 const ROLES: Role[] = ["owner", "editor", "viewer"]
-const VERSION = "0.3.0"
+const VERSION = "0.3.1"
 
 // single uploads up to 95 MB, bigger files use multipart uploads (parts of 5 MB to 95 MB)
 const MAX_SINGLE_UPLOAD = 95 * 1024 * 1024
 
 export default {
-    async fetch(request: Request, env: Env): Promise<Response> {
+    async fetch(request: Request, env: Env, ctx: ExecutionContext): Promise<Response> {
         if (request.method === "OPTIONS") return cors(new Response(null, { status: 204 }))
         try {
-            return cors(await route(request, env))
+            return cors(await route(request, env, ctx))
         } catch (err) {
             console.error(err)
             return cors(json({ error: "Server error" }, 500))
@@ -42,7 +42,7 @@ export default {
     }
 } satisfies ExportedHandler<Env>
 
-async function route(request: Request, env: Env): Promise<Response> {
+async function route(request: Request, env: Env, ctx: ExecutionContext): Promise<Response> {
     const url = new URL(request.url)
     const path = url.pathname.replace(/\/+$/, "") || "/"
     const method = request.method
@@ -59,7 +59,7 @@ async function route(request: Request, env: Env): Promise<Response> {
 
     // TELEGRAM BOT (checks its own secret)
 
-    if (path === "/telegram" && method === "POST") return handleTelegram(request, env)
+    if (path === "/telegram" && method === "POST") return handleTelegram(request, env, ctx)
     if (path === "/api/telegram/setup" && method === "POST") return setupTelegram(request, env)
 
     // AI AGENTS: OAuth sign-in with an invite code, then MCP
