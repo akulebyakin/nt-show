@@ -26,7 +26,7 @@ export const binTabs: BinTab[] = [
     { id: "overlays", drawerTab: "overlays", label: "nt.bin_overlays", icon: drawerTabs.overlays.icon },
     { id: "bin_timers", drawerTab: "functions", subTab: "timer", label: "nt.bin_timers", icon: "timer" },
     { id: "bin_inputs", drawerTab: "media", subTab: "inputs", label: "nt.bin_inputs", icon: "camera" },
-    { id: "templates", drawerTab: "templates", label: drawerTabs.templates.name, icon: drawerTabs.templates.icon, secondary: true },
+    { id: "templates", drawerTab: "templates", label: "nt.bin_themes", icon: drawerTabs.templates.icon, secondary: true },
     { id: "calendar", drawerTab: "calendar", label: drawerTabs.calendar.name, icon: drawerTabs.calendar.icon, secondary: true },
     { id: "functions", drawerTab: "functions", label: drawerTabs.functions.name, icon: drawerTabs.functions.icon, secondary: true }
 ]

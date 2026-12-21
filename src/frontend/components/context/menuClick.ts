@@ -107,6 +107,7 @@ import { playPauseGlobal } from "../drawer/timers/timers"
 import { addChords } from "../edit/scripts/chords"
 import { copyItemToSlides, deleteLinkedItemFromSlides, rearrangeItems, rearrangeStageItems } from "../edit/scripts/itemHelpers"
 import { getItemText, getSelectionRange } from "../edit/scripts/textStyle"
+import { createThemeFromSlide, openTheme } from "../edit/scripts/themes"
 import { clone, removeDuplicates, sortObjectNumbers } from "../helpers/array"
 import { copy, cut, deleteAction, duplicate, paste, selectAll } from "../helpers/clipboard"
 import { history, redo, undo } from "../helpers/history"
@@ -478,6 +479,16 @@ const clickActions = {
             duplicate({ id: "stage_item", data: get(activeStage) })
             return
         }
+    },
+    // NT Show: a theme that looks like this slide
+    save_as_theme: (obj: ObjData) => {
+        const slideIndex = obj.sel?.data?.[0]?.index ?? -1
+        const themeId = createThemeFromSlide(get(activeShow)?.id || "", slideIndex)
+        if (!themeId) return
+
+        activeEdit.set({ type: "show", slide: slideIndex, items: [] })
+        openTheme(themeId)
+        newToast("nt.theme_created")
     },
     make_unique: (obj: ObjData) => {
         const ref = getLayoutRef()
