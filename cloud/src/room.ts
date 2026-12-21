@@ -165,6 +165,12 @@ export class ChurchRoom extends DurableObject<Env> {
         this.broadcastPresence()
     }
 
+    /** a file waits in the inbox (inbox.ts): computers with NT Show import it. Returns how many of them can do it now. */
+    async inboxChanged(): Promise<number> {
+        this.broadcast({ type: "inbox" }, null)
+        return this.presence().filter((user) => user.role !== "viewer").length
+    }
+
     // AI AGENTS (MCP tools, see agent.ts and mcp.ts), called by the Worker over RPC
 
     async agentTool(member: MemberInfo, name: string, args: unknown): Promise<ToolResult> {
