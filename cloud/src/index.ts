@@ -2,6 +2,7 @@
 // documents and live updates in the church's Durable Object, media files in R2.
 
 import { ChurchRoom, json, type MemberInfo } from "./room"
+import { iconResponse, isIconPath } from "./icon"
 import { handleInbox } from "./inbox"
 import { handleMcp } from "./mcp"
 import { authorize, oauthMetadata, register, resourceMetadata, token } from "./oauth"
@@ -49,6 +50,9 @@ async function route(request: Request, env: Env): Promise<Response> {
     if (path === "/" || path === "/api") return json({ name: "NT Cloud", version: VERSION, ok: true })
 
     // PUBLIC
+
+    // app icon: for AI apps that list NT Cloud as a connector, and for browsers
+    if (isIconPath(path) && (method === "GET" || method === "HEAD")) return iconResponse(path)
 
     if (path === "/api/churches" && method === "POST") return createChurch(request, env)
     if (path === "/api/join" && method === "POST") return join(request, env)
