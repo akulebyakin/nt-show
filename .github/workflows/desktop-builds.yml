@@ -103,7 +103,7 @@ jobs:
                     --title "NT Show for Windows and Linux (test build)" \
                     --notes "Test builds from branch ${GITHUB_REF_NAME} (${GITHUB_SHA::7}).
 
-                  Windows 10/11 (64-bit): NTShow-x64.exe. Not digitally signed: Windows shows SmartScreen, click "More info" → "Run anyway".
+                  Windows 10/11 (64-bit): NTShow-x64.exe. Not digitally signed: Windows shows SmartScreen, click 'More info' → 'Run anyway'.
 
                   Ubuntu/Debian (64-bit): install the .deb with sudo apt install ./file-name.deb. The AppImage runs without installing: chmod +x the file, then double-click it."
             - name: Attach to release
