@@ -100,12 +100,12 @@ jobs:
               run: |
                   gh release delete preview --yes --cleanup-tag || true
                   gh release create preview out/*.exe out/*.deb out/*.AppImage --prerelease --target "$GITHUB_SHA" \
-                    --title "NT Show для Windows и Linux (тестовая сборка)" \
-                    --notes "Тестовые сборки из ветки ${GITHUB_REF_NAME} (${GITHUB_SHA::7}).
+                    --title "NT Show for Windows and Linux (test build)" \
+                    --notes "Test builds from branch ${GITHUB_REF_NAME} (${GITHUB_SHA::7}).
 
-                  Windows 10/11 (64-бит): NTShow-x64.exe. Без цифровой подписи: Windows покажет SmartScreen, нажмите «Подробнее» → «Выполнить в любом случае».
+                  Windows 10/11 (64-bit): NTShow-x64.exe. Not digitally signed: Windows shows SmartScreen, click 'More info' → 'Run anyway'.
 
-                  Ubuntu/Debian (64-бит): .deb ставится командой sudo apt install ./имя-файла.deb. AppImage запускается без установки: chmod +x файл, затем двойной щелчок."
+                  Ubuntu/Debian (64-bit): install the .deb with sudo apt install ./file-name.deb. The AppImage runs without installing: chmod +x the file, then double-click it."
             - name: Attach to release
               if: github.event_name == 'workflow_dispatch'
               env:
