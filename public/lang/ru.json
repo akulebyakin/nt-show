@@ -2044,6 +2044,10 @@
         "clear_title": "Очистить",
         "clear_everything": "очистить всё",
         "song_key": "Тон.",
-        "library_search": "Поиск песни"
+        "library_search": "Поиск песни",
+        "edit_all_slides": "Изменить все слайды сразу",
+        "edit_all_slides_tip": "Выделить все слайды [Ctrl+A]",
+        "edit_many_slides": "Изменения применятся к слайдам: {count}",
+        "edit_one_slide": "Менять только открытый слайд"
     }
 }

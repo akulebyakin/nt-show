@@ -102,7 +102,13 @@ export function getFilterStyle(): StyleClipboard {
 
 // PASTE //
 
+// pasting to many slides is one step when undoing
+function getPasteGroup(slides: any[]): string | undefined {
+    return slides.length > 1 ? `paste_${Date.now()}` : undefined
+}
+
 export async function setBoxStyle(styles: StyleClipboard[], slides: any, type: ItemType) {
+    const group = getPasteGroup(slides)
     const itemKeys = getItemKeys(true)
 
     for (const slide of slides) {
@@ -130,14 +136,16 @@ export async function setBoxStyle(styles: StyleClipboard[], slides: any, type: I
             history({
                 id: "setItems",
                 newData: { style: { key, values: [style.keys[key]] } },
-                location: { page: "edit", show: get(activeShow)!, slide: slide.id, items }
+                location: { page: "edit", show: get(activeShow)!, slide: slide.id, items },
+                group
             })
 
             if (key === "textFit") {
                 history({
                     id: "setItems",
                     newData: { style: { key: "auto", values: [value && value !== "none"] } },
-                    location: { page: "edit", show: get(activeShow)!, slide: slide.id, items }
+                    location: { page: "edit", show: get(activeShow)!, slide: slide.id, items },
+                    group
                 })
             }
         })
@@ -170,7 +178,8 @@ export async function setBoxStyle(styles: StyleClipboard[], slides: any, type: I
             history({
                 id: type === "text" ? "textStyle" : "setStyle",
                 newData: { style: { key: type === "text" ? "text" : "style", values } },
-                location: { page: "edit", show: get(activeShow)!, slide: slide.id, items }
+                location: { page: "edit", show: get(activeShow)!, slide: slide.id, items },
+                group
             })
         }
 
@@ -226,6 +235,7 @@ export async function setBoxStyle(styles: StyleClipboard[], slides: any, type: I
 }
 
 export async function setItemStyle(styles: StyleClipboard[], slides: any) {
+    const group = getPasteGroup(slides)
     // TODO: pasting to multiple items will move around the text lines content
 
     const itemKeys = getItemKeys()
@@ -248,7 +258,8 @@ export async function setItemStyle(styles: StyleClipboard[], slides: any) {
         history({
             id: "setStyle",
             newData: { style: { key: "style", values } },
-            location: { page: "edit", show: get(activeShow)!, slide: slide.id, items }
+            location: { page: "edit", show: get(activeShow)!, slide: slide.id, items },
+            group
         })
 
         function updateItemStyle(item, i) {
@@ -281,6 +292,7 @@ export async function setItemStyle(styles: StyleClipboard[], slides: any) {
 }
 
 export async function setSlideStyle(style: StyleClipboard, slides: any) {
+    const group = getPasteGroup(slides)
     for (const slide of slides) {
         if (isSlideLocked(get(activeShow)?.id || "", slide.id)) continue
 
@@ -297,7 +309,8 @@ export async function setSlideStyle(style: StyleClipboard, slides: any) {
             id: "slideStyle",
             oldData,
             newData: { style: style.keys?.settings || {} },
-            location: { page: "edit", show: get(activeShow)!, slide: slide.id }
+            location: { page: "edit", show: get(activeShow)!, slide: slide.id },
+            group
         })
     }
 }

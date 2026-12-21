@@ -11,6 +11,8 @@
     import MaterialColorInput from "../../inputs/MaterialColorInput.svelte"
     import MaterialFilePicker from "../../inputs/MaterialFilePicker.svelte"
     import MaterialPopupButton from "../../inputs/MaterialPopupButton.svelte"
+    import { getEditGroup } from "../scripts/matchItems"
+    import { getEditTargets } from "../scripts/multiSlide"
     import ItemsList from "./ItemsList.svelte"
 
     $: slideId = getLayoutRef()[$activeEdit.slide || 0]?.id
@@ -31,16 +33,33 @@
         }
     }
 
-    function update() {
+    function update(key: "template" | "color" | "backgroundImage") {
         if (!editSlide) return
 
         let newData = { style: clone(settings) }
+
+        const targets = getEditTargets([])
+        const group = getEditGroup(targets, `slide_${key}`)
 
         history({
             id: "slideStyle",
             oldData: { style: editSlide?.settings },
             newData,
-            location: { page: "edit", show: $activeShow!, slide: slideId }
+            location: { page: "edit", show: $activeShow!, slide: slideId },
+            group
+        })
+
+        // only change this value on the other selected slides
+        const showSlides = $showsCache[$activeShow?.id || ""]?.slides || {}
+        targets.slice(1).forEach(({ id }) => {
+            const style = clone(showSlides[id]?.settings || {})
+            history({
+                id: "slideStyle",
+                oldData: { style },
+                newData: { style: { ...style, [key]: newData.style[key] } },
+                location: { page: "edit", show: $activeShow!, slide: id },
+                group
+            })
         })
     }
 
@@ -66,7 +85,7 @@
             value={settings.color}
             on:input={(e) => {
                 settings.color = e.detail
-                update()
+                update("color")
             }}
             allowGradients
             allowEmpty
@@ -81,7 +100,7 @@
                 filter={{ name: "Media files", extensions: mediaExtensions }}
                 on:change={(e) => {
                     settings.backgroundImage = e.detail
-                    update()
+                    update("backgroundImage")
                 }}
                 allowEmpty
             />
@@ -102,7 +121,7 @@
                 icon="templates"
                 on:change={(e) => {
                     settings.template = e.detail
-                    update()
+                    update("template")
                 }}
                 allowEmpty
             />

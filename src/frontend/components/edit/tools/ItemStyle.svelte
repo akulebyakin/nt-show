@@ -1,6 +1,6 @@
 <script lang="ts">
     import type { Item } from "../../../../types/Show"
-    import { activeEdit, activeShow, selected, showsCache } from "../../../stores"
+    import { activeEdit, activeShow, showsCache } from "../../../stores"
     import { wait } from "../../../utils/common"
     import { clone } from "../../helpers/array"
     import { history } from "../../helpers/history"
@@ -8,6 +8,8 @@
     import { getLayoutRef } from "../../helpers/show"
     import { getStyles } from "../../helpers/style"
     import { addFilterString, addStyleString } from "../scripts/textStyle"
+    import { getEditGroup } from "../scripts/matchItems"
+    import { getEditTargets } from "../scripts/multiSlide"
     import { setBoxInputValue } from "../values/boxes"
     import { itemSections } from "../values/item"
     import EditValues from "./EditValues.svelte"
@@ -95,21 +97,11 @@
         let showSlides = $showsCache[$activeShow?.id || ""]?.slides || {}
 
         // get all selected slides
-        if ($selected.id === "slide" && Array.isArray($selected.data)) {
-            let selectedSlides = $selected.data.filter(({ index }) => index !== $activeEdit.slide!)
-            slides.push(...selectedSlides.map(({ index }) => ref[index]?.id))
-
-            slides.forEach((id, i) => {
-                if (i === 0) return
-                if (!showSlides[id]) {
-                    slideItems.push([])
-                    return
-                }
-
-                let currentItems = showSlides[id].items
-                let currentItemIndexes = currentItems.map((_item, i) => i)
-                slideItems.push(currentItemIndexes)
-            })
+        const targets = $activeEdit.id || input.id.includes("CSS") ? [] : getEditTargets(allItems)
+        const group = getEditGroup(targets, `item_${input.id}_${input.key || ""}`)
+        if (targets.length > 1) {
+            slides = targets.map((a) => a.id)
+            slideItems = targets.map((a) => a.items)
         }
 
         /////
@@ -167,7 +159,8 @@
             history({
                 id: "setItems",
                 newData: { style: { key: "style", values: values[slide] } },
-                location: { page: "edit", show: $activeShow!, slide, items: slideItems[i], override: "slideitem_" + slide + "_items_" + slideItems[i].join(",") }
+                location: { page: "edit", show: $activeShow!, slide, items: slideItems[i], override: "slideitem_" + slide + "_items_" + slideItems[i].join(",") },
+                group
             })
         })
     }
