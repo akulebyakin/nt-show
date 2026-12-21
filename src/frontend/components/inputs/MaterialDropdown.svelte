@@ -8,6 +8,7 @@
     import { newDropdown } from "../edit/scripts/edit"
     import Icon from "../helpers/Icon.svelte"
     import InputRow from "../input/InputRow.svelte"
+    import FavoriteStar from "./FavoriteStar.svelte"
     import MaterialButton from "./MaterialButton.svelte"
     import MaterialTextInput from "./MaterialTextInput.svelte"
 
@@ -25,9 +26,11 @@
 
     export let addNew: string | null = null
     export let allowDeleting = false
+    /** list of favorite option values, shows a star on each option when set */
+    export let favorites: string[] | null = null
 
     const dispatch = createEventDispatcher()
-    let open = false
+    export let open = false
     let dropdownEl: HTMLDivElement
     // let triggerEl: HTMLDivElement;
     let highlightedIndex = -1
@@ -41,6 +44,9 @@
 
         if (open && value) highlightedIndex = options.findIndex((o) => o.value === value)
         else highlightedIndex = -1
+
+        // open at the top, where the favorites are, instead of scrolling down to the current value
+        if (favorites?.length && !favorites.includes(value)) highlightedIndex = -1
     }
 
     // AUTO HEIGHT
@@ -90,7 +96,7 @@
     // SELECT
 
     function selectOption(e: any, optionValue: string) {
-        if (e?.target?.closest(".delete-button")) return
+        if (e?.target?.closest(".delete-button, .favorite-star")) return
 
         value = optionValue
         open = false
@@ -351,6 +357,10 @@
                             <div class="data" data-title={option.data}>{option.data}</div>
                         {/if}
 
+                        {#if favorites}
+                            <FavoriteStar active={favorites.includes(option.value)} on:click={() => dispatch("favorite", option.value)} />
+                        {/if}
+
                         {#if allowDeleting && option.value !== value}
                             <MaterialButton
                                 label="actions.delete"
@@ -392,6 +402,10 @@
 
                         {#if option.data}
                             <div class="data" data-title={option.data}>{option.data}</div>
+                        {/if}
+
+                        {#if favorites}
+                            <FavoriteStar active={favorites.includes(option.value)} on:click={() => dispatch("favorite", option.value)} />
                         {/if}
 
                         {#if allowDeleting && option.value !== value}
