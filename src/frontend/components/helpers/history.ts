@@ -4,6 +4,7 @@ import { activePage, activeProject, activeShow, contextActive, historyCacheCount
 import { redoHistory } from "./../../stores"
 import { areObjectsEqual, clone } from "./array"
 import { historyActions } from "./historyActions"
+import { getLastStep, isSameGroup, trimHistory } from "./historyGroup"
 import { createStore, createStoreHistory, deleteStore, deleteStoreHistory, updateStore, updateStoreHistory } from "./historyStores"
 import { deselect } from "./select"
 import { loadShows } from "./setShow"
@@ -220,12 +221,14 @@ export function history(obj: History, shouldUndo: null | boolean = null) {
         })
     } else {
         undoHistory.update((uh: any) => {
-            const lastEntry = uh[uh.length - 1]
+            const matchesEntry = (entry: any) => entry?.id === obj.id && entry?.newData?.style?.key === obj.newData?.style?.key && JSON.stringify(Object.values(entry?.location || {})) === JSON.stringify(Object.values(obj.location || {}))
+            // when changing many slides the previous change to the same slide is further back in the group
+            const lastEntry = (obj.group && getLastStep<any>(uh, obj.group).find((entry) => entry.group === obj.group && matchesEntry(entry))) || uh[uh.length - 1]
             // only coalesce entries changing the same key, otherwise the other key's change would be lost on undo
             const sameKeys = lastEntry?.newData?.style?.key === obj.newData?.style?.key && lastEntry?.newData?.key === obj.newData?.key && lastEntry?.newData?.subkey === obj.newData?.subkey
             // if id and location is equal push new data to previous stored
             // not: project | newProject | newFolder | addShowToProject | slide
-            if (shouldUndo === null && sameKeys && (override.includes(obj.id) || obj.location?.override) && lastEntry?.id === obj.id && JSON.stringify(Object.values(lastEntry?.location || {})) === JSON.stringify(Object.values(obj.location || {}))) {
+            if (shouldUndo === null && sameKeys && lastEntry?.group === obj.group && (override.includes(obj.id) || obj.location?.override) && lastEntry?.id === obj.id && JSON.stringify(Object.values(lastEntry?.location || {})) === JSON.stringify(Object.values(obj.location || {}))) {
                 // override, but keep previousData!!!
                 const newestData = obj.newData
                 if (newestData?.previousData) newestData.previousData = lastEntry.newData.previousData
@@ -239,7 +242,7 @@ export function history(obj: History, shouldUndo: null | boolean = null) {
             }
 
             // delete oldest if more than set value
-            uh = uh.slice(-get(historyCacheCount))
+            uh = trimHistory(uh, get(historyCacheCount))
 
             return uh
         })
@@ -323,6 +326,10 @@ export const undo = () => {
     if (get(isDev)) console.info("UNDO", [...get(undoHistory)], [...get(redoHistory)])
 
     history(lastUndo!, true)
+
+    // undo the rest of the group
+    const previousEntry: any = get(undoHistory)[get(undoHistory).length - 1]
+    if (isSameGroup(lastUndo, previousEntry)) undo()
 }
 
 export const redo = () => {
@@ -361,6 +368,10 @@ export const redo = () => {
     if (get(isDev)) console.info("REDO", [...get(undoHistory)], [...get(redoHistory)])
 
     history(lastRedo!, false)
+
+    // redo the rest of the group
+    const nextEntry: any = get(redoHistory)[get(redoHistory).length - 1]
+    if (isSameGroup(lastRedo, nextEntry)) redo()
 }
 
 // {

@@ -1,7 +1,7 @@
 <script lang="ts">
     import type { Item, ItemType, Line, Slide } from "../../../types/Show"
     import type { TabsObj } from "../../../types/Tabs"
-    import { activeEdit, activeShow, copyPasteEdit, overlays, selected, showsCache, storedEditMenuState, templates } from "../../stores"
+    import { activeEdit, activeShow, copyPasteEdit, overlays, showsCache, storedEditMenuState, templates } from "../../stores"
     import { getAccess } from "../../utils/profile"
     import Icon from "../helpers/Icon.svelte"
     import T from "../helpers/T.svelte"
@@ -16,10 +16,13 @@
     import Center from "../system/Center.svelte"
     import { getBoxStyle, getFilterStyle, getItemStyle, getSlideStyle, setBoxStyle, setFilterStyle, setItemStyle, setSlideStyle } from "./scripts/itemClipboard"
     import CloudSaved from "./CloudSaved.svelte"
+    import { getEditGroup } from "./scripts/matchItems"
+    import { getEditIndexes, getEditTargets } from "./scripts/multiSlide"
     import { DEFAULT_ITEM_STYLE } from "./scripts/itemHelpers"
     import { addStyleString } from "./scripts/textStyle"
     import BoxStyle from "./tools/BoxStyle.svelte"
     import ItemStyle from "./tools/ItemStyle.svelte"
+    import MultiSlideBar from "./tools/MultiSlideBar.svelte"
     import OverlayStyle from "./tools/OverlayStyle.svelte"
     import SlideFilters from "./tools/SlideFilters.svelte"
     import SlideStyle from "./tools/SlideStyle.svelte"
@@ -162,10 +165,8 @@
             let activeSlides: string[] = []
             // all slides
             if (applyToAll) activeSlides = []
-            // selected slides
-            else if ($selected.id === "slide" && $selected.data.length) activeSlides = $selected.data.map(({ index }) => ref[index]?.id)
-            // active slide
-            else activeSlides = [ref[activeSlide]?.id]
+            // active slide & any other selected slides
+            else activeSlides = getEditTargets([]).map(({ id }) => id)
 
             slides = _show().slides(activeSlides).get()
         }
@@ -181,7 +182,7 @@
                 let indexes: number[] = []
                 if (applyToFollowing) indexes = ref.map((_, i) => i).filter((a) => a >= activeSlide)
                 else if (applyToAll) indexes = ref.map((_, i) => i)
-                else indexes = [activeSlide]
+                else indexes = getEditIndexes()
 
                 return setFilterStyle(styles[0], indexes)
             }
@@ -243,73 +244,78 @@
 
         storedEditMenuState.set({})
 
+        // active slide & any other selected slides
+        const pickedItems = $activeEdit.items.length ? $activeEdit.items : allSlideItems.map((_, i) => i)
+        const resetItems = active === "text" ? pickedItems.filter((i) => (allSlideItems[i]?.type || "text") === (item?.type || "text")) : pickedItems
+        const targets = getEditTargets(resetItems)
+        const group = getEditGroup(targets, "reset_" + active)
+
         if (active === "item") {
-            history({
-                id: "setStyle",
-                newData: { style: { key: "style", values: [DEFAULT_ITEM_STYLE] } },
-                location: { page: "edit", show: $activeShow!, slide: slideId, items: $activeEdit.items }
+            targets.forEach(({ id: slide, items }) => {
+                if (!items.length) return
+                history({
+                    id: "setStyle",
+                    newData: { style: { key: "style", values: [DEFAULT_ITEM_STYLE] } },
+                    location: { page: "edit", show: $activeShow!, slide, items },
+                    group
+                })
             })
             return
         }
 
         if (active === "filters") {
-            let indexes = [activeSlide]
-            if (typeof indexes[0] !== "number") return
+            let indexes = getEditIndexes()
+            if (!indexes.length) return
 
-            history({ id: "SHOW_LAYOUT", newData: { key: "filterEnabled", data: undefined, indexes } }) // pre 1.4.4
-            history({ id: "SHOW_LAYOUT", newData: { key: "filter", data: undefined, indexes } }) // pre 1.5.0
-            history({ id: "SHOW_LAYOUT", newData: { key: "backdrop-filter", data: undefined, indexes } })
+            const filterGroup = `reset_filters_${Date.now()}`
+            history({ id: "SHOW_LAYOUT", newData: { key: "filterEnabled", data: undefined, indexes }, group: filterGroup }) // pre 1.4.4
+            history({ id: "SHOW_LAYOUT", newData: { key: "filter", data: undefined, indexes }, group: filterGroup }) // pre 1.5.0
+            history({ id: "SHOW_LAYOUT", newData: { key: "backdrop-filter", data: undefined, indexes }, group: filterGroup })
             return
         }
 
         if (active === "slide") {
-            history({
-                id: "slideStyle",
-                oldData: { style: _show().slides([slideId]).get("settings")[0] },
-                newData: { style: {} },
-                location: { page: "edit", show: $activeShow!, slide: slideId }
+            targets.forEach(({ id: slide }) => {
+                history({
+                    id: "slideStyle",
+                    oldData: { style: _show().slides([slide]).get("settings")[0] },
+                    newData: { style: {} },
+                    location: { page: "edit", show: $activeShow!, slide },
+                    group
+                })
             })
             return
         }
 
         if (active !== "text") return
 
-        let values: any = []
-        items.forEach((item) => {
-            if (item.lines) {
-                let text = item.lines.map((a) => {
-                    return (a.text || []).map((a) => {
-                        a.style = ""
-                        return a
-                    })
-                })
-                values.push(text)
-            }
-        })
-
-        // let selectedItems = $activeEdit.items.length ? $activeEdit.items : Object.keys(allSlideItems)
-        if (values.length) {
-            history({
-                id: "textStyle",
-                newData: { style: { key: "text", values } },
-                location: {
-                    page: "edit",
-                    show: $activeShow!,
-                    slide: slideId,
-                    items: $activeEdit.items
-                }
-            })
-        }
-
         let deleteKeys = ["textFit", "specialStyle", "scrolling"]
         // reset timer/icon/media/mirror etc. style
-        if (item && item[item.type || ""]) deleteKeys = [item.type!]
+        const itemKeyReset = !!(item && item[item.type || ""])
+        if (itemKeyReset) deleteKeys = [item!.type!]
 
-        deleteKeys.forEach((key) => {
-            history({
-                id: "setItems",
-                newData: { style: { key, values: [undefined] } },
-                location: { page: "edit", show: $activeShow!, slide: slideId, items: $activeEdit.items, id: key }
+        targets.forEach(({ id: slide, items }, i) => {
+            // the content of e.g. media or timers is only reset on the active slide
+            if (!items.length || (itemKeyReset && i > 0)) return
+
+            const slideItems: Item[] = clone(_show().slides([slide]).get("items")[0] || [])
+            const values = items.map((index) => (slideItems[index]?.lines || []).map((line) => (line.text || []).map((text) => ({ ...text, style: "" }))))
+            if (values.some((lines) => lines.length)) {
+                history({
+                    id: "textStyle",
+                    newData: { style: { key: "text", values } },
+                    location: { page: "edit", show: $activeShow!, slide, items },
+                    group
+                })
+            }
+
+            deleteKeys.forEach((key) => {
+                history({
+                    id: "setItems",
+                    newData: { style: { key, values: [undefined] } },
+                    location: { page: "edit", show: $activeShow!, slide, items, id: key },
+                    group
+                })
             })
         })
 
@@ -418,6 +424,11 @@
 <div class="main border editTools">
     {#if slideActive && !isLocked}
         <Tabs {tabs} bind:active {overflowHidden} plain />
+
+        <!-- a theme is always for the whole song -->
+        {#if isShow && active !== "theme"}
+            <MultiSlideBar />
+        {/if}
 
         {#if active === "text"}
             <div class="content">

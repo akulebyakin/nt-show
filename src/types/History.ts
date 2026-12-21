@@ -29,6 +29,7 @@ export interface History {
     newData?: any
     save?: boolean
     time?: number
+    group?: string // entries next to each other with the same group are one step
     location?: {
         page: HistoryPages
         id?: string
@@ -49,6 +50,7 @@ export interface History {
 
 export type HistoryTypes = "store_create" | "store_update" | "store_delete"
 export interface HistoryNew {
+    group?: undefined
     version: number
     time: number
     type: HistoryTypes

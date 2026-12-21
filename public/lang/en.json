@@ -2155,6 +2155,10 @@
         "clear_title": "Clear",
         "clear_everything": "clear all",
         "song_key": "Key",
-        "library_search": "Search songs"
+        "library_search": "Search songs",
+        "edit_all_slides": "Edit all slides at once",
+        "edit_all_slides_tip": "Select all slides [Ctrl+A]",
+        "edit_many_slides": "Changes apply to slides: {count}",
+        "edit_one_slide": "Edit only the open slide"
     }
 }

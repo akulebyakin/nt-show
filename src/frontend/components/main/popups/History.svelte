@@ -1,6 +1,7 @@
 <script lang="ts">
     import { redoHistory, undoHistory } from "../../../stores"
     import { redo, undo } from "../../helpers/history"
+    import { collapseGroups } from "../../helpers/historyGroup"
     import T from "../../helpers/T.svelte"
     import { getDateAndTimeString, timeAgo } from "../../helpers/time"
     import MaterialButton from "../../inputs/MaterialButton.svelte"
@@ -8,8 +9,8 @@
 
     const INITIAL: any = { id: "initial", time: 0 }
 
-    $: rHistory = [...$redoHistory]
-    $: uHistory = [INITIAL, ...$undoHistory].reverse()
+    $: rHistory = collapseGroups([...$redoHistory])
+    $: uHistory = [INITIAL, ...collapseGroups($undoHistory)].reverse()
 
     const historyIdToString = {
         // SAVE: "Saved",

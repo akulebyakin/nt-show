@@ -4,6 +4,7 @@ A short summary of what changes in each NT Show version. The same text goes into
 
 ## Next version
 
+- **Edit all slides at once.** A new button in the editor, "Edit all slides at once", selects every slide of the song (Ctrl+A or Cmd+A in the slide list does the same). A bar above the settings shows how many slides will change. Font, size, auto size, line spacing, position, background, filters and the Reset button now work on all the selected slides, and one Undo takes the whole change back. Locked slides are not changed.
 - **Favorite fonts.** Click the star next to a font in the font list to mark it as a favorite. Favorites are always at the top of the list, both when editing slides and in the theme settings.
 - **What the last sync changed.** NT Cloud settings have a new "Last sync" card: how many changes, records (songs, playlists, folders) and files came in from other computers and how many went out from this one, shown separately for the moment of connecting and for the time after. A short version of the same is in the tooltip of the NT Cloud button in the top bar. Works on Mac, Windows and Linux.
 - **One question for several files in the Telegram bot.** Send the bot several pictures, videos or audio files at once (for example, 10 photos) and it asks once instead of once per file: put them all into one playlist in the same order, all into the cloud media library, or choose a place for each file separately.

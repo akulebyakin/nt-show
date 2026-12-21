@@ -1,7 +1,7 @@
 <script lang="ts">
     import { onDestroy, onMount } from "svelte"
     import type { CustomFont, Item, ItemType, Slide } from "../../../../types/Show"
-    import { activeEdit, activePopup, activeShow, alertMessage, categories, media, styles as outputStyles, overlays, selected, shownTips, showsCache, special, templates, theme, themes, timers } from "../../../stores"
+    import { activeEdit, activePopup, activeShow, alertMessage, categories, media, styles as outputStyles, overlays, shownTips, showsCache, special, templates, theme, themes, timers } from "../../../stores"
     import { getNormalizedKey } from "../../../utils/shortcuts"
     import { newToast } from "../../../utils/common"
     import { clone } from "../../helpers/array"
@@ -13,6 +13,8 @@
     import { getStyles } from "../../helpers/style"
     import { MAX_FONT_SIZE } from "../scripts/autosize"
     import { addFilterString, addStyle, addStyleString, getItemStyleAtPos, getItemText, getLastLineAlign, getLineText, getSavedRange, getSelectionRange, isSelectionBackward, restoreSelection } from "../scripts/textStyle"
+    import { getEditGroup } from "../scripts/matchItems"
+    import { getEditTargets, getItemKeyValue, type SlideTarget } from "../scripts/multiSlide"
     import { itemBoxes, setBoxInputValue } from "../values/boxes"
     import { VideoPlayer } from "../../media/video/videoPlayer"
     import EditValues from "./EditValues.svelte"
@@ -294,6 +296,10 @@
         else if (input.key === "text-align") value = `text-align: ${value};`
         else if (input.key) value = { ...((item as any)?.[input.key] || {}), [input.key]: value }
 
+        // only text settings are changed on the other selected slides, not the content of e.g. media or timers
+        const targets = $activeEdit.id ? [] : getEditTargets(allItems).slice(0, id === "text" ? undefined : 1)
+        const group = getEditGroup(targets, input.id)
+
         let targetId = input.id
         // set nested value
         if (input.id.includes(".")) {
@@ -336,7 +342,7 @@
                     newFontSize = input.value !== "growToFit" ? 100 : MAX_FONT_SIZE
                 }
             }
-            if (newFontSize) updateValue({ detail: { name: "font_size", id: "style", key: "font-size", value: newFontSize + "px" } })
+            if (newFontSize) updateValue({ detail: { name: "font_size", id: "style", key: "font-size", value: newFontSize + "px", group } })
         }
 
         // UPDATE
@@ -348,10 +354,17 @@
             return
         }
 
-        history({
-            id: "setItems",
-            newData: { style: { key: targetId, values: [value] } },
-            location: { page: "edit", show: $activeShow!, slide: getLayoutRef()[$activeEdit.slide!]?.id, items: allItems }
+        const showSlides = $showsCache[$activeShow?.id || ""]?.slides || {}
+        targets.forEach(({ id: slide, items }, i) => {
+            if (!items.length) return
+            // keep the other values of each item on the other slides
+            const values = i === 0 ? [value] : items.map((index) => getItemKeyValue(showSlides[slide]?.items?.[index], input))
+            history({
+                id: "setItems",
+                newData: { style: { key: targetId, values } },
+                location: { page: "edit", show: $activeShow!, slide, items },
+                group
+            })
         })
 
         // update values
@@ -412,6 +425,18 @@
             a[$activeEdit.id!].modified = Date.now()
             return a
         }
+    }
+
+    // the same font size only looks the same when all the slides have the same auto size as the opened one
+    function matchAutoSize(targets: SlideTarget[], group: string | undefined) {
+        const textFit = item?.textFit || "none"
+        const showSlides = $showsCache[$activeShow?.id || ""]?.slides || {}
+
+        targets.slice(1).forEach(({ id: slide, items }) => {
+            const differentItems = items.filter((index) => (showSlides[slide]?.items?.[index]?.textFit || "none") !== textFit)
+            if (!differentItems.length) return
+            history({ id: "setItems", newData: { style: { key: "textFit", values: [textFit] } }, location: { page: "edit", show: $activeShow!, slide, items: differentItems, id: "textFit" }, group })
+        })
     }
 
     function updateValue(e: any) {
@@ -487,28 +512,20 @@
         let ref = getLayoutRef()
         let slides: string[] = [ref[$activeEdit.slide ?? ""]?.id || "other"]
         let slideItems: number[][] = [allItems]
+        let group: string | undefined
         let showSlides = $showsCache[$activeShow?.id || ""]?.slides || {}
 
-        // get all selected slides
-        if (slides[0] && $selected.id === "slide" && Array.isArray($selected.data)) {
-            let selectedSlides = $selected.data.filter(({ index }) => index !== $activeEdit.slide!)
-            slides.push(...selectedSlides.map(({ index }) => ref[index]?.id))
+        // get all selected slides (just the opened one if only a part of its text is selected)
+        const targets = $activeEdit.id || isPartialTextSelection() ? [] : getEditTargets(allItems)
+        if (targets.length > 1) {
+            slides = targets.map((a) => a.id)
+            slideItems = targets.map((a) => a.items)
+            group = input.group || getEditGroup(targets, `${input.id}_${input.key || ""}`)
 
-            slides.forEach((id, i) => {
-                if (!id || i === 0) return
-                if (!showSlides[id]) {
-                    slideItems.push([])
-                    return
-                }
-
-                let currentItems = showSlides[id].items
-                let currentItemIndexes = currentItems.map((_item, i) => i)
-
-                // only same type
-                currentItemIndexes = currentItemIndexes.filter((index) => (currentItems[index].type || "text") === currentType)
-                slideItems.push(currentItemIndexes)
-            })
+            if (id === "text" && input.key === "font-size" && input.name !== "font_size") matchAutoSize(targets, group)
         }
+        // a text cursor in the opened slide should not limit what is changed on all the slides
+        const textSelection = targets.length > 1 ? null : selection
 
         /////
 
@@ -525,7 +542,7 @@
         function getNewItemValues(currentSlideItem: Item, slideId: string) {
             if (!currentSlideItem) return
 
-            let selected = selection
+            let selected = textSelection
             if (!selected?.length || !selected?.filter((a) => a.start !== a.end).length) {
                 selected = []
                 currentSlideItem.lines?.forEach((line) => {
@@ -538,7 +555,7 @@
             if (input.key === "text-align") {
                 let newAligns: any[] = []
                 currentSlideItem.lines?.forEach((line, linePos) => {
-                    if (!selection?.length || selection[linePos]?.start !== undefined) newAligns.push(`${input.key}: ${val};`)
+                    if (!textSelection?.length || textSelection[linePos]?.start !== undefined) newAligns.push(`${input.key}: ${val};`)
                     else newAligns.push(line.align)
                 })
                 values[slideId].push(newAligns)
@@ -625,7 +642,8 @@
                     id: "setItems",
                     // oldData: { style: { key: "style", values: [oldData] } },
                     newData: { style: { key: "style", values: values[slide] } },
-                    location: { page: "edit", show: $activeShow!, slide, items: slideItems[i], override: "slide_" + slide + "_items_" + slideItems[i].join(",") }
+                    location: { page: "edit", show: $activeShow!, slide, items: slideItems[i], override: "slide_" + slide + "_items_" + slideItems[i].join(",") },
+                    group
                 })
             })
             scheduleRestore()
@@ -639,7 +657,8 @@
                 // WIP
                 id: input.key === "text-align" ? "textAlign" : aligns ? "setItems" : "textStyle",
                 newData: { style: { key, values: values[slide] } },
-                location: { page: "edit", show: $activeShow!, slide, items: slideItems[i], override: "slide_" + slide + "_items_" + slideItems[i].join(",") }
+                location: { page: "edit", show: $activeShow!, slide, items: slideItems[i], override: "slide_" + slide + "_items_" + slideItems[i].join(",") },
+                group
             })
         })
         scheduleRestore()

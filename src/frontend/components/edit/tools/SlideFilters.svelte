@@ -4,6 +4,7 @@
     import { history } from "../../helpers/history"
     import { getLayoutRef } from "../../helpers/show"
     import { addFilterString } from "../scripts/textStyle"
+    import { getEditIndexes } from "../scripts/multiSlide"
     import type { EditInput } from "../values/boxes"
     import { slideFilterSections } from "../values/filters"
     import EditValues from "./EditValues.svelte"
@@ -27,8 +28,9 @@
 
     export function valueChanged(input: EditInput) {
         if (!currentSlideData) return
-        let value = input.values.value
-        value = addFilterString(currentSlideData[input.id] || "", [input.key, value])
+        // all selected slides, each one keeps its other filters
+        let indexes = getEditIndexes()
+        let values = indexes.map((index) => addFilterString(ref[index]?.data?.[input.id] || "", [input.key, input.values.value]))
 
         // if  (isTemplate) {
         //     // history({
@@ -40,9 +42,8 @@
         //     return
         // }
 
-        let indexes = [currentSlideNumber]
-        let override = [currentId, currentSlideNumber, input.id, input.key].join("_")
-        history({ id: "SHOW_LAYOUT", newData: { key: input.id, data: value, indexes }, location: { page: "edit", override } })
+        let override = [currentId, indexes.join(","), input.id, input.key].join("_")
+        history({ id: "SHOW_LAYOUT", newData: { key: input.id, data: [values], indexes }, location: { page: "edit", override } })
     }
 </script>
 
