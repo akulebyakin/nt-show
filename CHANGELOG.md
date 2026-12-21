@@ -1,31 +1,31 @@
-# Что нового в NT Show
+# What's new in NT Show
 
-Здесь коротко описано, что меняется в каждой версии NT Show для Mac. Этот же текст идёт в описание релиза на GitHub.
+A short summary of what changes in each NT Show version. The same text goes into the GitHub release notes.
 
-## Следующая версия
+## Next version
 
-- **Сколько изменила последняя синхронизация.** В настройках NT Cloud появилась карточка «Последняя синхронизация»: сколько изменений, записей (песен, плейлистов, папок) и файлов пришло с других компьютеров и сколько ушло отсюда — отдельно при подключении и после него. Коротко то же видно в подсказке у кнопки NT Cloud вверху. Работает на Mac, Windows и Linux.
+- **What the last sync changed.** NT Cloud settings have a new "Last sync" card: how many changes, records (songs, playlists, folders) and files came in from other computers and how many went out from this one, shown separately for the moment of connecting and for the time after. A short version of the same is in the tooltip of the NT Cloud button in the top bar. Works on Mac, Windows and Linux.
 
-## 0.1.2 — 21 декабря 2026
+## 0.1.2 — December 21, 2026
 
-- **Приложение для Android.** Тот же пульт, что и на iPhone: слайды, служение, добавление песен и правка текста. Кнопка «Назад» на Android закрывает открытое окно. Устанавливается файлом APK со страницы релизов.
-- **Синхронизация при смене регистра в названии.** Если песню переименовали, поменяв только большие и маленькие буквы (например, «my song» → «My Song»), на других компьютерах она больше не теряет новое название и изменения. Раньше это ломалось на Linux и на дисках Mac с учётом регистра.
-- **Облако больше не «спорит» о названиях групп.** Два компьютера с разным языком интерфейса (например, русский и английский) больше не переименовывают по кругу «Куплет» ↔ «Verse» в одной и той же песне. Стандартные группы хранятся в облаке одинаково, а их название и цвет каждый компьютер показывает по-своему. Если два устройства всё же начинают менять песню туда-обратно, облако это останавливает. Обновите NT Show на всех компьютерах.
-- **Telegram-бот для NT Cloud.** Пришлите боту картинку, видео, аудио или текст песни: он спросит, куда добавить (в плейлист, в медиатеку облака или новой песней), и всё появится на компьютерах церкви. Бот подключается кодом «Пригласить редактора» и виден в списке устройств, там же его можно отключить. Файлы до 20 МБ.
-- **Telegram-бот принимает .pro, PowerPoint и PDF.** Пришлите боту песню из ProPresenter (.pro), плейлист (.proPlaylist), презентацию PowerPoint (.pptx) или PDF и выберите плейлист. Файл импортирует NT Show на любом компьютере церкви, подключённом к облаку (как через «Файл → Импорт»), песня встаёт в конец выбранного плейлиста, а бот пишет, что получилось. Если все компьютеры выключены, файл подождёт, пока NT Show откроют. Для PDF и PowerPoint на этом компьютере должна быть включена отправка картинок и видео в облако.
-- **Подключение AI-агента в два шага.** В настройках NT Cloud появилась карточка «AI-агенты»: адрес для Claude, ChatGPT и других программ с поддержкой MCP и кнопка «Код для AI-агента» (одноразовый, действует день). Агент теперь может сам добавлять картинки, видео и аудио по ссылке и видит все медиафайлы в облаке, даже те, что ещё не стоят в плейлистах.
-- **Большие видео в облако.** Видео до 90 МБ от AI-агента и до 20 МБ от Telegram-бота загружаются надёжно и на бесплатном тарифе Cloudflare: облако не держит файл целиком в памяти и не упирается в лимит процессора.
-- **Безопасность.** Текст песен, заметок и аккордов, пришедший из облака, из файлов или от AI-агента, больше не может выполнить код в программе: опасные части HTML вырезаются. Пароль пульта на телефоне больше нельзя подобрать перебором: после 5 неверных попыток вход закрывается на минуту.
-- **Безопасность NT Cloud.** Отключённое устройство теряет доступ сразу, а не после переподключения; смена роли тоже действует сразу. Коды приглашений нельзя подобрать перебором: после 10 неверных кодов с одного адреса вход закрывается на 15 минут. Окно входа AI-агента показывает, какой сайт получит доступ.
-- **Ложное «Доступна новая версия».** Программа на Mac больше не принимает выпуск приложения для Android за свою новую версию.
+- **Android app.** The same remote as on iPhone: slides, the service order, adding songs and editing lyrics. The Android Back button closes the open window. Install it from the APK file on the Releases page.
+- **Sync when only the letter case of a name changes.** If a song is renamed by changing only upper and lower case letters (for example, "my song" → "My Song"), other computers no longer lose the new name and the edits. This used to break on Linux and on case-sensitive Mac disks.
+- **The cloud no longer "argues" about group names.** Two computers with different interface languages (for example, Russian and English) no longer rename "Куплет" ↔ "Verse" back and forth in the same song. Standard groups are stored the same way in the cloud, and each computer shows their name and color in its own language. If two devices still start flipping a song back and forth, the cloud stops it. Update NT Show on all computers.
+- **Telegram bot for NT Cloud.** Send the bot a picture, video, audio or song lyrics: it asks where to add it (to a playlist, to the cloud media library or as a new song), and it shows up on the church's computers. The bot connects with an "Invite editor" code and appears in the device list, where you can also disconnect it. Files up to 20 MB.
+- **The Telegram bot accepts .pro, PowerPoint and PDF.** Send the bot a ProPresenter song (.pro), a playlist (.proPlaylist), a PowerPoint presentation (.pptx) or a PDF and pick a playlist. Any church computer connected to the cloud imports the file in NT Show (just like "File → Import"), the song goes to the end of the chosen playlist, and the bot reports the result. If all computers are off, the file waits until NT Show is opened. For PDF and PowerPoint, uploading pictures and videos to the cloud must be turned on on that computer.
+- **Connect an AI agent in two steps.** NT Cloud settings have a new "AI agents" card: the address for Claude, ChatGPT and other MCP-capable apps, and a "Code for an AI agent" button (single use, valid for one day). The agent can now add pictures, videos and audio from a link on its own and sees all media files in the cloud, even those not yet in any playlist.
+- **Large videos in the cloud.** Videos up to 90 MB from an AI agent and up to 20 MB from the Telegram bot upload reliably, even on the free Cloudflare plan: the cloud no longer holds the whole file in memory and no longer hits the CPU limit.
+- **Security.** Song lyrics, notes and chords coming from the cloud, from files or from an AI agent can no longer run code in the app: dangerous HTML is stripped. The phone remote password can no longer be brute-forced: after 5 wrong attempts, sign-in is locked for a minute.
+- **NT Cloud security.** A disconnected device loses access immediately, not after it reconnects; a role change also takes effect immediately. Invite codes can no longer be brute-forced: after 10 wrong codes from one address, sign-in is locked for 15 minutes. The AI agent sign-in window shows which site will get access.
+- **False "New version available".** The Mac app no longer mistakes an Android app release for its own new version.
 
-## 0.1.1 — 18 декабря 2026
+## 0.1.1 — December 18, 2026
 
-- **Приложение для iPhone.** NT Show теперь работает с пультом на телефоне: переключайте слайды, меняйте порядок песен в служении, добавляйте песни и правьте текст прямо с iPhone. Телефон находит Mac в той же сети Wi‑Fi сам. Приложение пока в тестировании через TestFlight.
-- **Правка текста сразу в эфире.** Если текст песни поправили с телефона, новый текст появляется на экране сразу, без смены слайда.
-- **Имя Mac в списке.** Телефон показывает Mac под его настоящим именем, например «Andrei’s Laptop».
-- **Новый логотип**: веер слайдов.
+- **iPhone app.** NT Show now works with a remote on your phone: switch slides, reorder songs in the service, add songs and edit lyrics right from your iPhone. The phone finds the Mac on the same Wi‑Fi network by itself. The app is in TestFlight testing for now.
+- **Live lyric edits.** If song lyrics are edited from the phone, the new text appears on screen right away, without changing the slide.
+- **Mac name in the list.** The phone shows the Mac under its real name, for example "Andrei's Laptop".
+- **New logo**: a fan of slides.
 
-## 0.1.0 — 18 декабря 2026
+## 0.1.0 — December 18, 2026
 
-Первая тестовая версия NT Show для macOS.
+The first test version of NT Show for macOS.
