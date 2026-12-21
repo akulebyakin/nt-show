@@ -19,6 +19,7 @@
     import SceneEditor from "./editors/SceneEditor.svelte"
     import SlideEditor from "./editors/SlideEditor.svelte"
     import TemplateEditor from "./editors/TemplateEditor.svelte"
+    import ThemeHeader from "./ThemeHeader.svelte"
     import AddItemBar from "./AddItemBar.svelte"
     import LyricsPanel from "./LyricsPanel.svelte"
     import { getSlideChords } from "./scripts/chords"
@@ -68,6 +69,7 @@
             <div class="content"><OverlayEditor /></div>
             {#if $ai?.enabled}<AiGenerate />{/if}
         {:else if $activeEdit.type === "template"}
+            <ThemeHeader />
             <AddItemBar />
             <div class="content"><TemplateEditor /></div>
             {#if $ai?.enabled}<AiGenerate />{/if}

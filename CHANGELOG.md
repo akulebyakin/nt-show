@@ -7,6 +7,8 @@ A short summary of what changes in each NT Show version. The same text goes into
 - **What the last sync changed.** NT Cloud settings have a new "Last sync" card: how many changes, records (songs, playlists, folders) and files came in from other computers and how many went out from this one, shown separately for the moment of connecting and for the time after. A short version of the same is in the tooltip of the NT Cloud button in the top bar. Works on Mac, Windows and Linux.
 - **One question for several files in the Telegram bot.** Send the bot several pictures, videos or audio files at once (for example, 10 photos) and it asks once instead of once per file: put them all into one playlist in the same order, all into the cloud media library, or choose a place for each file separately.
 - **NT Show icon for AI agents.** Claude, ChatGPT and other AI apps now show the NT Show icon next to the NT Cloud connector instead of a blank placeholder. The sign-in page for an AI agent has the icon too.
+- **Your own themes.** Set up a slide the way you like and press "Create a theme from this slide" in the editor's Theme tab (or right-click a slide): the font, text position, objects and background become a theme for any song. Your themes come first in the list.
+- **Themes are easy to edit.** Point at any theme and press the pencil to change its font, text position, number of objects and background. The editor now shows which theme is open, lets you rename it, make a copy or use it in the song, and takes you back to the song with the changes already applied. Right-click a theme to rename, duplicate or delete it.
 
 ## 0.1.2 — December 21, 2026
 

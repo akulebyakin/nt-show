@@ -1717,7 +1717,8 @@ export function updateSlideFromTemplate(slide: Slide, template: Template, isFirs
     // add overlay items to slide items
     if (removeOverflow && settings.overlayId) {
         const overlayItems = get(overlays)[settings.overlayId]?.items || []
-        slide.items.push(...overlayItems)
+        // NT Show: not again when the same template is applied once more
+        slide.items.push(...overlayItems.filter((item) => !slide.items.some((a) => areObjectsEqual(a, item))))
     }
 
     return slide

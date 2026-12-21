@@ -36,6 +36,7 @@
     }
     let active: string = Object.keys(tabs)[0]
     $: tabs.text.icon = item?.type && itemBoxes[item.type] ? itemBoxes[item.type]!.icon : "text"
+    $: tabs.slide.name = $activeEdit.type === "template" ? "nt.theme" : "tools.slide"
     $: tabs.text.name = (item?.type || "text") === "text" ? "nt.item_text" : "items." + item?.type
 
     $: activeId = $activeEdit.id || ""
