@@ -5,6 +5,7 @@ name: mobile-android
 #   - emulator: ставит debug-APK на эмулятор Android и проходит по приложению против «пробного Mac»
 #     (mobile/e2e/mock-mac.mjs), снимки экранов — в артефакте android-screens-<api>;
 #   - release (только вручную, «Run workflow» с галочкой «release»): выкладывает подписанный APK в релиз mobile-v<версия>.
+#     Релиз помечается как pre-release: иначе программа на Mac (до 0.1.2) приняла бы его за свою новую версию.
 # Подпись release-APK: секреты ANDROID_KEYSTORE_BASE64, ANDROID_KEYSTORE_PASSWORD, ANDROID_KEY_ALIAS
 # (и при отличии ANDROID_KEY_PASSWORD). Без них release-APK собирается неподписанным и в релиз не идёт.
 on:
@@ -212,5 +213,5 @@ jobs:
           if gh release view "$tag" --repo "$GITHUB_REPOSITORY" > /dev/null 2>&1; then
             gh release upload "$tag" "apk/nt-show-${VERSION}.apk" --clobber --repo "$GITHUB_REPOSITORY"
           else
-            gh release create "$tag" "apk/nt-show-${VERSION}.apk" --repo "$GITHUB_REPOSITORY" --target "$GITHUB_SHA" --title "NT Show для Android ${VERSION}" --notes "$notes" --latest=false
+            gh release create "$tag" "apk/nt-show-${VERSION}.apk" --repo "$GITHUB_REPOSITORY" --target "$GITHUB_SHA" --title "NT Show для Android ${VERSION}" --notes "$notes" --latest=false --prerelease
           fi

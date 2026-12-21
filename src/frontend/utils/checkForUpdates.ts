@@ -9,7 +9,8 @@ interface UpdateData {
 
 export async function getUpdateData(currentVersion: string, includeBeta: boolean): Promise<UpdateData> {
     const response = await fetch("https://api.github.com/repos/akulebyakin/nt-show/releases", { signal: AbortSignal.timeout(15_000) })
-    const data = await response.json()
+    // only NT Show for Mac/Windows releases (tags v1.2.3): the phone app (mobile-v…) and previews have their own tags
+    const data = ((await response.json()) as any[]).filter((a) => /^v\d/.test(a.tag_name || ""))
 
     const latestAll = data.filter((a: any) => a.draft === false)[0]
     const latestRelease = data.filter((a: any) => a.draft === false && a.prerelease === false)[0]
