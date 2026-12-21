@@ -8,6 +8,7 @@
 // - folder: folders of playlists
 
 import type { DocKind, Op } from "../../src/frontend/utils/ntCloud/ops"
+import { MediaEmpty, MediaTooBig, type StoredMedia } from "./media"
 
 export interface AgentMember {
     memberId: string
@@ -34,8 +35,8 @@ export interface AgentStore {
     mediaExists(sha: string): Promise<boolean>
     /** media files in the church's R2 folder, also those no song or playlist uses yet */
     mediaFiles(): Promise<CloudMedia[]>
-    /** stores a file in R2 by its SHA-256 (nothing is written when it is there already) */
-    putMedia(sha: string, data: ArrayBuffer, name: string, contentType: string): Promise<{ existed: boolean }>
+    /** stores a file in R2 by its SHA-256 (nothing is written when it is there already), streaming it (see media.ts) */
+    putMedia(source: ReadableStream<Uint8Array> | ArrayBuffer, name: string, contentType: string, max: number): Promise<StoredMedia>
 }
 
 export interface CloudMedia {
@@ -586,8 +587,9 @@ async function checkMediaPaths(ctx: Ctx, doc: any, where: string, issues: string
 const MAX_UPLOAD_MB = 90
 const MAX_BASE64_MB = 8
 
-async function readUpload(args: any): Promise<{ data: ArrayBuffer; name: string; contentType: string }> {
-    let data: ArrayBuffer
+async function readUpload(args: any): Promise<{ source: ReadableStream<Uint8Array> | ArrayBuffer; max: number; name: string; contentType: string }> {
+    let source: ReadableStream<Uint8Array> | ArrayBuffer
+    let max = MAX_BASE64_MB * 1e6
     let name = String(args.name || "").trim()
     let contentType = ""
 
@@ -600,7 +602,7 @@ async function readUpload(args: any): Promise<{ data: ArrayBuffer; name: string;
             const binary = atob(text)
             const bytes = new Uint8Array(binary.length)
             for (let i = 0; i < binary.length; i++) bytes[i] = binary.charCodeAt(i)
-            data = bytes.buffer
+            source = bytes.buffer
         } catch {
             throw new ToolError("data_base64 is not valid base64")
         }
@@ -619,7 +621,9 @@ async function readUpload(args: any): Promise<{ data: ArrayBuffer; name: string;
         if (contentType.startsWith("text/html")) throw new ToolError("The link opens a web page, not a file: use a direct link to the file")
         const declared = Number(res.headers.get("content-length") || 0)
         if (declared > MAX_UPLOAD_MB * 1e6) throw new ToolError(`The file is bigger than ${MAX_UPLOAD_MB} MB: add it in NT Show on a computer`)
-        data = await readLimited(res.body, MAX_UPLOAD_MB * 1e6)
+        // not read into memory here: the file streams into R2 (see media.ts)
+        source = res.body
+        max = MAX_UPLOAD_MB * 1e6
         if (!name) name = nameFromResponse(res, url)
     } else {
         throw new ToolError("Give url or data_base64")
@@ -631,35 +635,14 @@ async function readUpload(args: any): Promise<{ data: ArrayBuffer; name: string;
         if (ext && name && !name.includes(".")) name += "." + ext
         else if (ext && !name) name = "file." + ext
     }
-    if (!mediaType(name)) throw new ToolError(`"${name}" is not a picture, video or audio file (by its extension). Give a name with the right extension.`)
-    if (!data.byteLength) throw new ToolError("The file is empty")
-    return { data, name, contentType: contentType || "application/octet-stream" }
+    if (!mediaType(name)) {
+        if (source instanceof ReadableStream) await source.cancel()
+        throw new ToolError(`"${name}" is not a picture, video or audio file (by its extension). Give a name with the right extension.`)
+    }
+    return { source, max, name, contentType: contentType || "application/octet-stream" }
 }
 
 const EXTENSION_BY_TYPE: Record<string, string> = { "image/jpeg": "jpg", "image/png": "png", "image/gif": "gif", "image/webp": "webp", "video/mp4": "mp4", "video/quicktime": "mov", "video/webm": "webm", "audio/mpeg": "mp3", "audio/mp4": "m4a", "audio/wav": "wav", "audio/x-wav": "wav" }
-
-async function readLimited(body: ReadableStream<Uint8Array>, max: number) {
-    const reader = body.getReader()
-    const chunks: Uint8Array[] = []
-    let size = 0
-    for (;;) {
-        const { done, value } = await reader.read()
-        if (done) break
-        size += value.byteLength
-        if (size > max) {
-            await reader.cancel()
-            throw new ToolError(`The file is bigger than ${Math.round(max / 1e6)} MB: add it in NT Show on a computer`)
-        }
-        chunks.push(value)
-    }
-    const all = new Uint8Array(size)
-    let at = 0
-    for (const chunk of chunks) {
-        all.set(chunk, at)
-        at += chunk.byteLength
-    }
-    return all.buffer
-}
 
 function nameFromResponse(res: Response, url: URL) {
     const disposition = res.headers.get("content-disposition") || ""
@@ -671,11 +654,6 @@ function nameFromResponse(res: Response, url: URL) {
     } catch {
         return raw.trim()
     }
-}
-
-export async function sha256Hex(data: ArrayBuffer) {
-    const digest = await crypto.subtle.digest("SHA-256", data)
-    return Array.from(new Uint8Array(digest), (b) => b.toString(16).padStart(2, "0")).join("")
 }
 
 // TOOLS
@@ -1221,10 +1199,16 @@ export const TOOLS: ToolDef[] = [
         ),
         run: async (args, ctx) => {
             const file = await readUpload(args)
-            const sha = await sha256Hex(file.data)
-            const { existed } = await ctx.store.putMedia(sha, file.data, file.name, file.contentType)
-            const path = cloudPath(sha, file.name)
-            const result: any = { name: file.name, type: mediaType(file.name), path, sizeMB: Math.round(file.data.byteLength / 1e5) / 10, alreadyInCloud: existed || undefined }
+            let stored: StoredMedia
+            try {
+                stored = await ctx.store.putMedia(file.source, file.name, file.contentType, file.max)
+            } catch (err) {
+                if (err instanceof MediaTooBig) throw new ToolError(`The file is bigger than ${Math.round(file.max / 1e6)} MB: ${file.source instanceof ArrayBuffer ? "send a link instead" : "add it in NT Show on a computer"}`)
+                if (err instanceof MediaEmpty) throw new ToolError("The file is empty")
+                throw err
+            }
+            const path = cloudPath(stored.sha, file.name)
+            const result: any = { name: file.name, type: mediaType(file.name), path, sizeMB: Math.round(stored.size / 1e5) / 10, alreadyInCloud: stored.existed || undefined }
 
             if (args.playlist) {
                 const p = findDoc(ctx, "project", args.playlist, "playlist")
