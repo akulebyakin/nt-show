@@ -31,6 +31,22 @@ export function getFilteredAudioChannels() {
 
 // REMOTE
 
+// NT Show: after 5 wrong remote passwords in a minute nobody can sign in for a minute (even with the right one)
+const REMOTE_MAX_FAILS = 5
+let remoteFails: number[] = []
+let remoteLockedUntil = 0
+function remoteAccessLocked() {
+    return Date.now() < remoteLockedUntil
+}
+function remoteAccessFailed() {
+    const now = Date.now()
+    remoteFails = [...remoteFails.filter((time) => now - time < 60000), now]
+    if (remoteFails.length >= REMOTE_MAX_FAILS) {
+        remoteLockedUntil = now + 60000
+        remoteFails = []
+    }
+}
+
 let currentOut = ""
 let loadingShow = ""
 export const receiveREMOTE: any = {
@@ -54,7 +70,11 @@ export const receiveREMOTE: any = {
     },
     ACCESS: (msg: any) => {
         const pass = get(serverData)?.remote?.password || ""
-        if (pass.length && msg.data !== pass) return { id: msg.id, channel: "ERROR", data: { key: "wrongPass" } }
+        // NT Show: a 4-digit password is guessed in seconds without a limit
+        if (pass.length && (remoteAccessLocked() || msg.data !== pass)) {
+            if (msg.data !== pass) remoteAccessFailed()
+            return { id: msg.id, channel: "ERROR", data: { key: "wrongPass" } }
+        }
 
         sendThemeToRemote()
 

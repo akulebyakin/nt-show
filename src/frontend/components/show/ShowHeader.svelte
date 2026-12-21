@@ -1,4 +1,5 @@
 <script lang="ts">
+    import { sanitizeHtml } from "../../utils/sanitize"
     import { fade } from "svelte/transition"
     import { uid } from "uid"
     import { Main } from "../../../types/IPC/Main"
@@ -206,7 +207,7 @@
         {#if notes}
             <span class="notes" role="none" data-title={translateText(notes.title)} on:click={(e) => openTab(e, notes?.tab || "")}>
                 <Icon id={notes.icon} size={0.8} right white />
-                <p>{@html notes.text}</p>
+                <p>{@html sanitizeHtml(notes.text)}</p>
             </span>
         {/if}
     </div>

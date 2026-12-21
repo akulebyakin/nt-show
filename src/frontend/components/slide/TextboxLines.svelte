@@ -397,7 +397,7 @@
                             {#if !lineHidden || outputStyle?.showAsFaded}
                                 {#if chords && chordLines[i]}
                                     <div class:first={i === 0} class="break chords" class:chordOnly class:stageChords={!!stageItem} style="--font-size: {fontSize || baseFontSize || defaultResolvedFontSize || 100}px;--offsetY: {(stageItem?.chords ? stageItem.chords.offsetY : item?.chords?.offsetY) || 0}px;{style ? line.align : ''}">
-                                        {@html chordLines[i]}
+                                        {@html sanitizeHtml(chordLines[i])}
                                     </div>
                                 {/if}
 
@@ -454,7 +454,7 @@
                 {#if !lineHidden || outputStyle?.showAsFaded}
                     {#if chords && chordLines[i]}
                         <div class:first={i === 0} class="break chords" class:chordOnly class:stageChords={!!stageItem} style="--font-size: {fontSize || baseFontSize || defaultResolvedFontSize || 100}px;--offsetY: {(stageItem?.chords ? stageItem.chords.offsetY : item?.chords?.offsetY) || 0}px;{style ? line.align : ''}">
-                            {@html chordLines[i]}
+                            {@html sanitizeHtml(chordLines[i])}
                         </div>
                     {/if}
 

@@ -1,4 +1,5 @@
 <script lang="ts">
+    import { sanitizeHtml } from "../../../utils/sanitize"
     import { onDestroy, onMount, tick } from "svelte"
     import { uid } from "uid"
     import type { Item, Line } from "../../../../types/Show"
@@ -115,7 +116,7 @@
         if (!plain && $activeEdit.slide === null) return
 
         let result = EditboxHelper.getStyleHtml(item, plain, currentStyle, ref.origin === "powerpoint")
-        html = result.html
+        html = sanitizeHtml(result.html)
         currentStyle = result.currentStyle
         previousHTML = html
     }

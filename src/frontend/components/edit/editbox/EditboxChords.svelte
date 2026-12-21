@@ -1,4 +1,5 @@
 <script lang="ts">
+    import { sanitizeHtml } from "../../../utils/sanitize"
     import type { Item } from "../../../../types/Show"
     import { activeDropId, popupData, selected, storedChordsData } from "../../../stores"
     import { waitForPopupData } from "../../../utils/popup"
@@ -228,7 +229,7 @@
     <div class="edit chords" on:mousedown={chordClick} on:dragstart={handleDragStart} on:dragover={handleDragOver} on:dragleave={handleDragLeave} on:drop={handleDrop} on:dragend={handleDragEnd}>
         {#each item.lines as line, i}
             <div class="break chordsBreak" style="{lineStyle}{line.align || ''}">
-                {@html chordLines[i]}
+                {@html sanitizeHtml(chordLines[i])}
             </div>
         {/each}
     </div>

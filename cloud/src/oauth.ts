@@ -5,7 +5,7 @@
 
 import { json } from "./room"
 import type { Env } from "./index"
-import { DAY, normalizeCode, randomToken, sha256 } from "./util"
+import { clientAddress, codeFailed, codeTryAllowed, DAY, normalizeCode, randomToken, sha256 } from "./util"
 
 const CODE_TTL = 5 * 60 * 1000
 
@@ -86,6 +86,14 @@ function readParams(source: URLSearchParams): AuthParams & { responseType: strin
     }
 }
 
+function redirectHost(uri: string) {
+    try {
+        return new URL(uri).host
+    } catch {
+        return uri
+    }
+}
+
 function redirectWith(uri: string, values: Record<string, string>) {
     const url = new URL(uri)
     Object.entries(values).forEach(([k, v]) => v && url.searchParams.set(k, v))
@@ -107,7 +115,8 @@ export async function authorize(request: Request, env: Env) {
     if (request.method === "POST" && params.get("action") === "deny") return redirectWith(p.redirectUri, { error: "access_denied", state: p.state })
 
     let error = ""
-    if (request.method === "POST") {
+    if (request.method === "POST" && !(await codeTryAllowed(env, clientAddress(request)))) error = "Слишком много неверных кодов. Попробуйте через 15 минут."
+    else if (request.method === "POST") {
         const code = normalizeCode(params.get("invite"))
         const name =
             String(params.get("name") || "")
@@ -116,7 +125,10 @@ export async function authorize(request: Request, env: Env) {
         const invite = code
             ? await env.DB.prepare("SELECT code, church_id, role, expires_at, uses_left FROM invites WHERE code = ?").bind(code).first<{ code: string; church_id: string; role: string; expires_at: number | null; uses_left: number | null }>()
             : null
-        if (!invite || (invite.expires_at && invite.expires_at < Date.now()) || (invite.uses_left !== null && invite.uses_left <= 0)) error = "Код не подходит или устарел. Создайте новый код в NT Show: NT Cloud → Пригласить."
+        if (!invite || (invite.expires_at && invite.expires_at < Date.now()) || (invite.uses_left !== null && invite.uses_left <= 0)) {
+            error = "Код не подходит или устарел. Создайте новый код в NT Show: NT Cloud → Пригласить."
+            await codeFailed(env, clientAddress(request))
+        }
         else {
             if (invite.uses_left !== null) {
                 const res = await env.DB.prepare("UPDATE invites SET uses_left = uses_left - 1 WHERE code = ? AND uses_left > 0").bind(code).run()
@@ -138,6 +150,7 @@ export async function authorize(request: Request, env: Env) {
     return page(
         "Подключить к NT Cloud",
         `<p><b>${esc(client.name)}</b> просит доступ к песням и плейлистам вашей церкви в NT Cloud.</p>
+        <p class="muted">После входа доступ получит адрес <b>${esc(redirectHost(p.redirectUri))}</b>. Если вы не узнаёте его, нажмите «Отмена».</p>
         <p class="muted">Создайте код приглашения в NT Show (NT Cloud → Пригласить, роль «Редактор») и введите его здесь. Агент появится в списке устройств церкви, там же его можно отключить.</p>
         <form method="post">${hidden}
             <label>Код приглашения<input name="invite" placeholder="ABCD-EFGH" autocomplete="off" autofocus required></label>

@@ -1,4 +1,5 @@
 <script lang="ts">
+    import { sanitizeHtml } from "../../utils/sanitize"
     import { onMount } from "svelte"
     import type { MediaStyle } from "../../../types/Main"
     import type { Item, Media, Show, Slide, SlideData } from "../../../types/Show"
@@ -304,7 +305,7 @@
                     <!-- border-bottom: 1px dashed {color}; -->
                     <div class="label" data-title={removeTagsAndContent(name || "")} style="color: {color};margin-bottom: 5px;">
                         <span style="color: var(--text);opacity: 0.85;font-size: 0.9em;">{index + 1}</span>
-                        <span class="text">{@html name === null || name === "." ? "" : name || "—"}</span>
+                        <span class="text">{@html name === null || name === "." ? "" : sanitizeHtml(name) || "—"}</span>
                     </div>
                 {/if}
                 <Zoomed
@@ -448,7 +449,7 @@
                         <!-- <div class="label" title={name || ""} style="border-bottom: 2px solid {color};"> -->
                         <!-- font-size: 0.8em; -->
                         <span style="color: {$fullColors ? getContrast(color || '') : 'var(--text)'};opacity: 0.75;">{index + 1}</span>
-                        <span class="text" style={name === null || name === "." ? "opacity: 0;" : ""}>{@html name === null || name === "." ? "-" : name || "—"}</span>
+                        <span class="text" style={name === null || name === "." ? "opacity: 0;" : ""}>{@html name === null || name === "." ? "-" : sanitizeHtml(name) || "—"}</span>
 
                         {#if groupShortcut}
                             <span class="shortcut">{groupShortcut.toUpperCase()}</span>

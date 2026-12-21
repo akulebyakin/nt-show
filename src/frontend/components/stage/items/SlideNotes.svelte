@@ -1,4 +1,5 @@
 <script lang="ts">
+    import { sanitizeHtml } from "../../../utils/sanitize"
     import type { OutSlide } from "../../../../types/Show"
     import { showsCache } from "../../../stores"
     import { getLayoutRef } from "../../helpers/show"
@@ -20,7 +21,7 @@
 
 {#if slide}
     <div class="autoFontSize" style="font-size: {autoSize}px;">
-        {@html notes}
+        {@html sanitizeHtml(notes)}
     </div>
 {/if}
 

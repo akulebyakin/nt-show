@@ -1,4 +1,5 @@
 <script lang="ts">
+    import { sanitizeHtml } from "../../../utils/sanitize"
     import { onMount } from "svelte"
     import type { MediaStyle } from "../../../../types/Main"
     import { activeEdit, activePopup, activeShow, alertMessage, editMode, focusMode, media, outputs, overlays, playerVideos, resized, showsCache, slideNotesActive, special, styles } from "../../../stores"
@@ -395,7 +396,7 @@
     {:else if notesVisible}
         <div class="notes" role="none" data-title={translateText("tools.notes")} on:click={() => slideNotesActive.set(true)}>
             <Icon id="notes" right white />
-            <p>{@html notes}</p>
+            <p>{@html sanitizeHtml(notes)}</p>
         </div>
     {/if}
 

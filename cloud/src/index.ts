@@ -5,7 +5,7 @@ import { ChurchRoom, json, type MemberInfo } from "./room"
 import { handleMcp } from "./mcp"
 import { authorize, oauthMetadata, register, resourceMetadata, token } from "./oauth"
 import { handleTelegram, setupTelegram } from "./telegram"
-import { DAY, inviteCode, normalizeCode, randomToken, sha256 } from "./util"
+import { clientAddress, codeFailed, codeTryAllowed, DAY, inviteCode, normalizeCode, randomToken, sha256 } from "./util"
 
 export { ChurchRoom }
 
@@ -103,12 +103,18 @@ async function route(request: Request, env: Env): Promise<Response> {
         if (!self && member.role !== "owner") return json({ error: "Only the owner can manage members" }, 403)
         if (method === "DELETE") {
             await env.DB.prepare("UPDATE members SET revoked = 1 WHERE id = ? AND church_id = ?").bind(memberMatch[1], member.churchId).run()
+            // an open connection keeps its rights until it closes: close it now
+            await disconnectMember(env, member.churchId, memberMatch[1])
             return json({ ok: true })
         }
         if (method === "PATCH") {
             const body = (await request.json().catch(() => ({}))) as { role?: Role; name?: string }
             if (body.name) await env.DB.prepare("UPDATE members SET name = ? WHERE id = ? AND church_id = ?").bind(String(body.name).slice(0, 80), memberMatch[1], member.churchId).run()
-            if (body.role && ROLES.includes(body.role) && member.role === "owner" && !self) await env.DB.prepare("UPDATE members SET role = ? WHERE id = ? AND church_id = ?").bind(body.role, memberMatch[1], member.churchId).run()
+            if (body.role && ROLES.includes(body.role) && member.role === "owner" && !self) {
+                await env.DB.prepare("UPDATE members SET role = ? WHERE id = ? AND church_id = ?").bind(body.role, memberMatch[1], member.churchId).run()
+                // the device reconnects at once and gets the new rights
+                await disconnectMember(env, member.churchId, memberMatch[1])
+            }
             return json({ ok: true })
         }
     }
@@ -152,6 +158,8 @@ async function createChurch(request: Request, env: Env) {
 }
 
 async function join(request: Request, env: Env) {
+    const tries = clientAddress(request)
+    if (!(await codeTryAllowed(env, tries))) return json({ error: "Too many wrong codes. Try again in 15 minutes." }, 429)
     const body = (await request.json().catch(() => ({}))) as { code?: string; name?: string }
     const code = normalizeCode(body.code)
     const name =
@@ -161,7 +169,10 @@ async function join(request: Request, env: Env) {
     if (!code) return json({ error: "Invalid code" }, 400)
 
     const invite = await env.DB.prepare("SELECT i.code, i.church_id, i.role, i.expires_at, i.uses_left, c.name AS church_name FROM invites i JOIN churches c ON c.id = i.church_id WHERE i.code = ?").bind(code).first<{ code: string; church_id: string; role: Role; expires_at: number | null; uses_left: number | null; church_name: string }>()
-    if (!invite || (invite.expires_at && invite.expires_at < Date.now()) || (invite.uses_left !== null && invite.uses_left <= 0)) return json({ error: "The code is not valid or has expired" }, 404)
+    if (!invite || (invite.expires_at && invite.expires_at < Date.now()) || (invite.uses_left !== null && invite.uses_left <= 0)) {
+        await codeFailed(env, tries)
+        return json({ error: "The code is not valid or has expired" }, 404)
+    }
 
     if (invite.uses_left !== null) {
         const res = await env.DB.prepare("UPDATE invites SET uses_left = uses_left - 1 WHERE code = ? AND uses_left > 0").bind(code).run()
@@ -193,8 +204,11 @@ async function createInvite(request: Request, env: Env, member: MemberInfo) {
 
 async function authenticate(request: Request, env: Env): Promise<MemberInfo | null> {
     const header = request.headers.get("authorization") || ""
-    // browsers can't set headers on a WebSocket, so it may also come in the query
-    const token = header.startsWith("Bearer ") ? header.slice(7) : new URL(request.url).searchParams.get("token") || ""
+    // browsers can't set headers on a WebSocket, so there (and only there) it may come in the query:
+    // a link with a token would work for anyone it is passed to and stays in logs and browser history
+    const url = new URL(request.url)
+    const queryToken = url.pathname.replace(/\/+$/, "") === "/api/ws" ? url.searchParams.get("token") || "" : ""
+    const token = header.startsWith("Bearer ") ? header.slice(7) : queryToken
     if (!token || token.length > 200) return null
 
     const row = await env.DB.prepare("SELECT m.id, m.name, m.role, m.church_id, m.last_seen, c.name AS church_name FROM members m JOIN churches c ON c.id = m.church_id WHERE m.token_hash = ? AND m.revoked = 0")
@@ -208,6 +222,10 @@ async function authenticate(request: Request, env: Env): Promise<MemberInfo | nu
     }
 
     return { churchId: row.church_id, churchName: row.church_name, memberId: row.id, memberName: row.name, role: row.role }
+}
+
+function disconnectMember(env: Env, churchId: string, memberId: string) {
+    return env.ROOM.get(env.ROOM.idFromName(churchId)).disconnectMember(memberId)
 }
 
 function forwardToRoom(request: Request, env: Env, member: MemberInfo, path: string) {
@@ -244,6 +262,9 @@ async function media(request: Request, env: Env, member: MemberInfo, sha: string
             headers.set("etag", object.httpEtag)
             headers.set("accept-ranges", "bytes")
             headers.set("cache-control", "private, max-age=31536000, immutable")
+            // a file is never run as a page of this site (an uploaded .html could otherwise act on the sign-in page)
+            headers.set("x-content-type-options", "nosniff")
+            headers.set("content-security-policy", "sandbox; default-src 'none'")
             if (object.customMetadata?.name) headers.set("x-file-name", encodeURIComponent(object.customMetadata.name))
 
             if (method === "HEAD" || !("body" in object)) {

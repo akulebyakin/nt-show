@@ -1,4 +1,5 @@
 <script lang="ts">
+    import { sanitizeHtml } from "../../utils/sanitize"
     import { Main } from "../../../types/IPC/Main"
     import { sendMain } from "../../IPC/main"
     import { activeShow, focusMode, showNotesActive, showsCache } from "../../stores"
@@ -84,7 +85,7 @@
 {:else if note}
     <span class="notes" role="none" data-title={translateText("tools.notes")} on:click={(e) => notesClick(e)}>
         <Icon id="notes" size={0.8} right white />
-        <p>{@html formatLinks(note)}</p>
+        <p>{@html sanitizeHtml(formatLinks(note))}</p>
     </span>
 {/if}
 
