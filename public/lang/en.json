@@ -690,6 +690,8 @@
         "custom_action_tip": "Assign a custom action for this show to trigger when this button is clicked."
     },
     "actions": {
+        "add_favorite": "Add to favorites",
+        "remove_favorite": "Remove from favorites",
         "rename": "Rename",
         "recolor": "Change color",
         "remove": "Remove",
