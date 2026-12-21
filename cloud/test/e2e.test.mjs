@@ -594,6 +594,47 @@ test("Telegram bot: link with an invite code, then send pictures and lyrics into
     // the same button twice does nothing
     assert.match(edited(await press(toPlaylist.callback_data)), /устарел/)
 
+    // several files at once (an album): one question for all of them, not one per file
+    const album = async (group, files) => {
+        tgCalls.length = 0
+        for (const [i, f] of files.entries()) {
+            tgFiles["documents/" + f.id] = Buffer.concat([png, Buffer.from(group + i)])
+            const res = await hook({ message: { message_id: updateId, from: me, chat, date: 1766246400, media_group_id: group, document: { file_id: f.id, file_name: f.name, file_size: 80 } } })
+            assert.equal(res.status, 200)
+        }
+        for (let i = 0; i < 40 && !sent(tgCalls); i++) await sleep(250)
+        return sent(tgCalls)
+    }
+    const group = "g" + Math.random()
+    const albumFiles = [
+        { id: "a1", name: "Слайд 1.png" },
+        { id: "a2", name: "Слайд 2.png" },
+        { id: "a3", name: "Фон.mp4" }
+    ]
+    const albumAsked = await album(group, albumFiles)
+    assert.equal(tgCalls.filter((c) => c.method === "sendMessage").length, 1)
+    assert.match(albumAsked.text, /^3 файла: 2 картинки, видео: 1/)
+    const albumButtons = albumAsked.reply_markup.inline_keyboard.flat()
+    assert.ok(albumButtons.some((b) => b.text === "Выбрать для каждого отдельно"))
+    assert.match(edited(await press(albumButtons.find((b) => b.text.startsWith("Все в плейлист")).callback_data)), /В облако загружено: 3 файла\.\nДобавлены в конец плейлиста/)
+    const afterAlbum = await api(`/api/docs/project/${playlistId}`, { token: owner })
+    assert.deepEqual(
+        afterAlbum.data.doc.shows.slice(-3).map((s) => decodeURIComponent(s.id.split("/").pop())),
+        albumFiles.map((f) => f.name)
+    )
+
+    // or one question per file, when the person wants them in different places
+    const eachAsked = await album("g" + Math.random(), [
+        { id: "b1", name: "Первая.png" },
+        { id: "b2", name: "Вторая.png" }
+    ])
+    assert.match(eachAsked.text, /^2 файла: 2 картинки/)
+    const each = await press(eachAsked.reply_markup.inline_keyboard.flat().find((b) => b.text === "Выбрать для каждого отдельно").callback_data)
+    assert.deepEqual(
+        each.filter((c) => c.method === "sendMessage").map((c) => c.params.text.split(".")[0]),
+        ["Картинка «Первая", "Картинка «Вторая"]
+    )
+
     // a bigger video streams into R2 in parts (the server never holds the whole file) and keeps its SHA-256 name
     const video = Buffer.alloc(19e6)
     for (let i = 0; i < video.length; i += 997) video[i] = i % 251

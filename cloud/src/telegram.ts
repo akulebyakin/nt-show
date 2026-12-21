@@ -19,6 +19,8 @@ import { codeFailed, codeTryAllowed, DAY, normalizeCode, randomToken, sha256 } f
 const MAX_FILE = 20 * 1000 * 1000
 const MAX_LYRICS = 20000
 const PENDING_TTL = DAY
+/** files of an album arrive as separate messages within a second or so: the bot waits this long after the last one */
+const ALBUM_WAIT = 2000
 /** files that NT Show on a computer imports, by extension */
 const PRESENTATION: Record<string, InboxFormat> = { pro: "pro", proplaylist: "proplaylist", pptx: "powerpoint", pdf: "pdf" }
 const FORMAT_NAMES: Record<InboxFormat, string> = { pro: "Презентация ProPresenter", proplaylist: "Плейлист ProPresenter", powerpoint: "Презентация PowerPoint", pdf: "PDF" }
@@ -42,6 +44,7 @@ interface TgMessage {
     from?: TgUser
     chat: { id: number; type: string }
     date: number
+    media_group_id?: string
     text?: string
     caption?: string
     document?: TgFile
@@ -71,12 +74,20 @@ interface Button {
     callback_data: string
 }
 
+/** a picture, video or audio file that waits for the person's answer */
+interface MediaFile {
+    fileId: string
+    name: string
+    size: number
+    compressed?: boolean
+}
+
 /** what waits for the person's answer */
-type Pending = { kind: "media"; fileId: string; name: string; playlists: { id: string; name: string }[] } | { kind: "song"; name: string; lyrics: string; playlists: { id: string; name: string }[] } | { kind: "import"; fileId: string; name: string; format: InboxFormat; size: number; playlists: { id: string; name: string }[]; chat: number }
+type Pending = { kind: "media"; fileId: string; name: string; playlists: { id: string; name: string }[] } | { kind: "album"; files: MediaFile[]; playlists: { id: string; name: string }[]; chat: number } | { kind: "song"; name: string; lyrics: string; playlists: { id: string; name: string }[] } | { kind: "import"; fileId: string; name: string; format: InboxFormat; size: number; playlists: { id: string; name: string }[]; chat: number }
 
 // ENTRY POINTS
 
-export async function handleTelegram(request: Request, env: Env): Promise<Response> {
+export async function handleTelegram(request: Request, env: Env, ctx: ExecutionContext): Promise<Response> {
     if (!env.TELEGRAM_BOT_TOKEN || !env.TELEGRAM_WEBHOOK_SECRET) return json({ error: "Telegram bot is not set up" }, 404)
     if (request.headers.get("x-telegram-bot-api-secret-token") !== env.TELEGRAM_WEBHOOK_SECRET) return json({ error: "Unauthorized" }, 401)
 
@@ -85,7 +96,7 @@ export async function handleTelegram(request: Request, env: Env): Promise<Respon
 
     // always answer 200: Telegram sends an update again and again while it gets errors
     try {
-        if (update.message) await onMessage(env, update.message)
+        if (update.message) await onMessage(env, update.message, ctx)
         else if (update.callback_query) await onCallback(env, update.callback_query)
     } catch (err) {
         console.error("telegram", err)
@@ -118,6 +129,7 @@ const HELP = `Пришлите мне картинку, видео, аудио, 
 
 • Картинки и видео лучше отправлять как файл (скрепка → Файл): так Telegram их не сжимает.
 • Файлы до 20 МБ. Большие видео добавляйте в NT Show на компьютере.
+• Несколько картинок или видео сразу: я спрошу один раз — все в один плейлист или каждый отдельно.
 • Текст песни: первая строка — название, дальше куплеты. Части можно подписать: [Куплет 1], [Припев].
 • .pro, .proPlaylist, PowerPoint (.pptx) и PDF импортирует NT Show на компьютере, подключённом к облаку. Я напишу, когда будет готово.
 
@@ -128,7 +140,7 @@ const NOT_LINKED = `Это бот NT Show. Чтобы присылать фай�
 1. В NT Show откройте Настройки → NT Cloud → «Пригласить редактора».
 2. Пришлите сюда полученный код, например ABCD-EFGH.`
 
-async function onMessage(env: Env, message: TgMessage) {
+async function onMessage(env: Env, message: TgMessage, ctx: ExecutionContext) {
     // only private chats: in a group everyone would act with one person's rights
     if (message.chat.type !== "private" || !message.from) return
     const chat = message.chat.id
@@ -153,7 +165,7 @@ async function onMessage(env: Env, message: TgMessage) {
     if (member.role === "viewer") return send(env, chat, "Бот подключён с правами только на просмотр. Чтобы добавлять файлы, подключите его кодом «Пригласить редактора».")
 
     const file = fileOf(message)
-    if (file) return onFile(env, chat, user, member, file, message)
+    if (file) return onFile(env, chat, user, member, file, message, ctx)
     if (text) return onText(env, chat, user, member, text)
     return send(env, chat, HELP)
 }
@@ -175,7 +187,7 @@ function fileOf(message: TgMessage): (TgFile & { compressed?: boolean; unsupport
     return null
 }
 
-async function onFile(env: Env, chat: number, user: TgUser, member: MemberInfo, file: TgFile & { compressed?: boolean; unsupported?: boolean }, message: TgMessage) {
+async function onFile(env: Env, chat: number, user: TgUser, member: MemberInfo, file: TgFile & { compressed?: boolean; unsupported?: boolean }, message: TgMessage, ctx: ExecutionContext) {
     if (file.unsupported) return send(env, chat, "Голосовые и видеосообщения я не принимаю. Пришлите обычный файл.")
 
     const name = safeFileName(file.file_name || "")
@@ -197,8 +209,14 @@ async function onFile(env: Env, chat: number, user: TgUser, member: MemberInfo, 
 
     if (!mediaType(name)) return send(env, chat, `«${name}» — не похоже на картинку, видео, аудио или текст песни. Я такое пока не умею.`)
 
-    const playlists = await recentPlaylists(env, member, 3)
-    const pending: Pending = { kind: "media", fileId: file.file_id, name, playlists }
+    const media: MediaFile = { fileId: file.file_id, name, size, ...(file.compressed ? { compressed: true } : {}) }
+    if (message.media_group_id) return collectAlbum(env, chat, user, member, media, message.message_id, ctx)
+    return askMedia(env, chat, user, media, await recentPlaylists(env, member, 3))
+}
+
+async function askMedia(env: Env, chat: number, user: TgUser, file: MediaFile, playlists: { id: string; name: string }[]) {
+    const { name, size } = file
+    const pending: Pending = { kind: "media", fileId: file.fileId, name, playlists }
     const id = await savePending(env, user.id, pending)
 
     const kind = { image: "Картинка", video: "Видео", audio: "Аудио" }[mediaType(name)!]
@@ -209,6 +227,57 @@ async function onFile(env: Env, chat: number, user: TgUser, member: MemberInfo, 
     buttons.push([{ text: "Только в медиатеку облака", callback_data: `${id}:lib` }])
     buttons.push([{ text: "Отмена", callback_data: `${id}:no` }])
     return send(env, chat, lines.join("\n"), buttons)
+}
+
+// ALBUMS: several files sent together get one question
+
+// Telegram sends each file of an album as its own message (an album holds up to 10 files, more files come as
+// several albums). Each file is written down, and the bot waits a moment after it: the message that is still
+// the last one when the wait ends asks one question for all the files written down so far.
+async function collectAlbum(env: Env, chat: number, user: TgUser, member: MemberInfo, file: MediaFile, messageId: number, ctx: ExecutionContext) {
+    const now = Date.now()
+    const userId = String(user.id)
+    const [, added] = await env.DB.batch([env.DB.prepare("DELETE FROM telegram_album WHERE created_at < ?").bind(now - PENDING_TTL), env.DB.prepare("INSERT INTO telegram_album (user_id, message_id, data, created_at) VALUES (?, ?, ?, ?) RETURNING id").bind(userId, messageId, JSON.stringify(file), now)])
+    const ownId = (added.results[0] as { id: number }).id
+
+    // answer Telegram at once and ask after the wait, so it does not hold back the next files
+    ctx.waitUntil(
+        (async () => {
+            await new Promise((resolve) => setTimeout(resolve, ALBUM_WAIT))
+            const last = await env.DB.prepare("SELECT MAX(id) AS id FROM telegram_album WHERE user_id = ?").bind(userId).first<{ id: number | null }>()
+            if (last?.id !== ownId) return
+            // taking the rows deletes them, so a file that comes later starts a new question
+            const taken = await env.DB.prepare("DELETE FROM telegram_album WHERE user_id = ? RETURNING message_id, data").bind(userId).all<{ message_id: number; data: string }>()
+            const files = taken.results.sort((a, b) => a.message_id - b.message_id).map((r) => JSON.parse(r.data) as MediaFile)
+            if (!files.length) return
+            const playlists = await recentPlaylists(env, member, 3)
+            if (files.length === 1) return askMedia(env, chat, user, files[0], playlists)
+            await askAlbum(env, chat, user, files, playlists)
+        })().catch(async (err) => {
+            console.error("telegram album", err)
+            await send(env, chat, "Что-то пошло не так. Попробуйте ещё раз чуть позже.").catch(() => null)
+        })
+    )
+}
+
+async function askAlbum(env: Env, chat: number, user: TgUser, files: MediaFile[], playlists: { id: string; name: string }[]) {
+    const id = await savePending(env, user.id, { kind: "album", files, playlists, chat })
+
+    const size = files.reduce((sum, f) => sum + f.size, 0)
+    const lines = [`${count(files.length, "файл", "файла", "файлов")}: ${albumKinds(files)}${size ? ` (${mb(size)} МБ)` : ""}.`, "", "Куда их добавить?"]
+    if (files.some((f) => f.compressed)) lines.push("", "Telegram сжал фото и видео. Для экрана лучше отправлять их как файлы (скрепка → Файл).")
+
+    const buttons: Button[][] = playlists.map((p, i) => [{ text: `Все в плейлист «${short(p.name)}»`, callback_data: `${id}:p${i}` }])
+    buttons.push([{ text: "Все только в медиатеку облака", callback_data: `${id}:lib` }])
+    buttons.push([{ text: "Выбрать для каждого отдельно", callback_data: `${id}:each` }])
+    buttons.push([{ text: "Отмена", callback_data: `${id}:no` }])
+    return send(env, chat, lines.join("\n"), buttons)
+}
+
+function albumKinds(files: MediaFile[]) {
+    const by = { image: 0, video: 0, audio: 0 }
+    files.forEach((f) => by[mediaType(f.name) || "image"]++)
+    return [by.image && count(by.image, "картинка", "картинки", "картинок"), by.video && `видео: ${by.video}`, by.audio && `аудио: ${by.audio}`].filter(Boolean).join(", ")
 }
 
 async function onPresentation(env: Env, chat: number, user: TgUser, member: MemberInfo, file: TgFile, name: string, format: InboxFormat) {
@@ -297,10 +366,19 @@ async function onCallback(env: Env, callback: TgCallback) {
 
     const pending = JSON.parse(row.data) as Pending
     const playlist = choice.startsWith("p") ? pending.playlists[Number(choice.slice(1))] : undefined
+
+    if (pending.kind === "album" && choice === "each") {
+        await answer()
+        await edit(env, chat, messageId, "Спрашиваю про каждый файл отдельно.")
+        for (const file of pending.files) await askMedia(env, chat, callback.from, file, pending.playlists)
+        return
+    }
+
     await answer("Добавляю…")
     await edit(env, chat, messageId, "Добавляю…")
 
     try {
+        if (pending.kind === "album") return edit(env, chat, messageId, await importAlbum(env, member, pending, chat, messageId, playlist))
         const result = pending.kind === "media" ? await importMedia(env, member, pending, playlist) : pending.kind === "song" ? await importSong(env, member, pending, playlist) : await queueImport(env, member, pending, messageId, playlist)
         return edit(env, chat, messageId, result)
     } catch (err) {
@@ -319,6 +397,33 @@ async function importMedia(env: Env, member: MemberInfo, pending: Extract<Pendin
         lines.push("Он в медиатеке облака: его видно AI-агенту, а в плейлист его можно добавить позже.")
     }
     return lines.join("\n")
+}
+
+async function importAlbum(env: Env, member: MemberInfo, pending: Extract<Pending, { kind: "album" }>, chat: number, messageId: number, playlist?: { id: string; name: string }) {
+    const stored: string[] = []
+    const failed: string[] = []
+    let existed = 0
+    for (const [i, file] of pending.files.entries()) {
+        if (i) await edit(env, chat, messageId, `Загружаю ${i + 1} из ${pending.files.length}…`)
+        try {
+            const result = await storeFile(env, member, file.fileId, file.name)
+            stored.push(cloudPath(result.sha, file.name))
+            if (result.existed) existed++
+        } catch (err) {
+            failed.push(`«${file.name}»: ${err instanceof Error ? err.message : String(err)}`)
+        }
+    }
+
+    const lines: string[] = []
+    if (stored.length) lines.push(`В облако загружено: ${count(stored.length, "файл", "файла", "файлов")}${existed ? ` (уже были там: ${existed})` : ""}.`)
+    if (stored.length && playlist) {
+        await tool(env, member, "add_to_playlist", { playlist: playlist.id, items: stored.map((media) => ({ type: "media", media })) })
+        lines.push(`Добавлены в конец плейлиста «${playlist.name}» в том же порядке.`)
+    } else if (stored.length) {
+        lines.push("Они в медиатеке облака: их видно AI-агенту, а в плейлист их можно добавить позже.")
+    }
+    if (failed.length) lines.push("", "Не получилось:", ...failed)
+    return lines.join("\n").trim()
 }
 
 async function queueImport(env: Env, member: MemberInfo, pending: Extract<Pending, { kind: "import" }>, messageId: number, playlist?: { id: string; name: string }) {
@@ -469,6 +574,14 @@ async function fileResponse(env: Env, fileId: string) {
 
 function mb(size: number) {
     return (Math.round(size / 1e5) / 10).toLocaleString("ru-RU")
+}
+
+/** "3 файла", "10 файлов" */
+function count(n: number, one: string, few: string, many: string) {
+    const mod10 = n % 10
+    const mod100 = n % 100
+    const word = mod10 === 1 && mod100 !== 11 ? one : mod10 >= 2 && mod10 <= 4 && (mod100 < 12 || mod100 > 14) ? few : many
+    return `${n} ${word}`
 }
 
 function short(name: string) {
