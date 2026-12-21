@@ -209,9 +209,9 @@ jobs:
           VERSION: ${{ needs.build.outputs.version }}
         run: |
           tag="mobile-v${VERSION}"
-          notes="NT Show для Android ${VERSION}. Скачайте nt-show-${VERSION}.apk на телефон и откройте его (Android попросит разрешить установку из этого источника)."
+          notes="NT Show for Android ${VERSION}. Download nt-show-${VERSION}.apk to your phone and open it (Android will ask you to allow installs from this source)."
           if gh release view "$tag" --repo "$GITHUB_REPOSITORY" > /dev/null 2>&1; then
             gh release upload "$tag" "apk/nt-show-${VERSION}.apk" --clobber --repo "$GITHUB_REPOSITORY"
           else
-            gh release create "$tag" "apk/nt-show-${VERSION}.apk" --repo "$GITHUB_REPOSITORY" --target "$GITHUB_SHA" --title "NT Show для Android ${VERSION}" --notes "$notes" --latest=false --prerelease
+            gh release create "$tag" "apk/nt-show-${VERSION}.apk" --repo "$GITHUB_REPOSITORY" --target "$GITHUB_SHA" --title "NT Show for Android ${VERSION}" --notes "$notes" --latest=false --prerelease
           fi
