@@ -2,6 +2,7 @@
 // documents and live updates in the church's Durable Object, media files in R2.
 
 import { ChurchRoom, json, type MemberInfo } from "./room"
+import { handleInbox } from "./inbox"
 import { handleMcp } from "./mcp"
 import { authorize, oauthMetadata, register, resourceMetadata, token } from "./oauth"
 import { handleTelegram, setupTelegram } from "./telegram"
@@ -23,7 +24,7 @@ export interface Env {
 
 type Role = MemberInfo["role"]
 const ROLES: Role[] = ["owner", "editor", "viewer"]
-const VERSION = "0.2.0"
+const VERSION = "0.3.0"
 
 // single uploads up to 95 MB, bigger files use multipart uploads (parts of 5 MB to 95 MB)
 const MAX_SINGLE_UPLOAD = 95 * 1024 * 1024
@@ -125,6 +126,11 @@ async function route(request: Request, env: Env): Promise<Response> {
     if (path === "/api/docs" && method === "GET") return forwardToRoom(request, env, member, "/index")
     const docMatch = path.match(/^\/api\/docs\/([a-z]+)\/([^/]+)$/)
     if (docMatch) return forwardToRoom(request, env, member, `/docs/${docMatch[1]}/${docMatch[2]}`)
+
+    // INBOX: files from the Telegram bot that NT Show on a computer imports (inbox.ts)
+
+    const inboxMatch = path.match(/^\/api\/inbox(?:\/([a-f0-9-]{36})\/(claim|done))?$/)
+    if (inboxMatch) return handleInbox(request, env, member, inboxMatch[1], inboxMatch[2])
 
     // MEDIA (content addressed by SHA-256)
 

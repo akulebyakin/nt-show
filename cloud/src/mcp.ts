@@ -6,7 +6,7 @@ import { json, type MemberInfo } from "./room"
 import type { Env } from "./index"
 
 const PROTOCOL_VERSIONS = ["2025-06-18", "2025-03-26", "2024-11-05"]
-const SERVER_INFO = { name: "nt-cloud", title: "NT Show (NT Cloud)", version: "0.2.0" }
+const SERVER_INFO = { name: "nt-cloud", title: "NT Show (NT Cloud)", version: "0.3.0" }
 
 const INSTRUCTIONS = `NT Show is the church's presentation app (songs on screens). These tools work on the church's NT Cloud,
 so NT Show does not need to be running: computers get every change when they sync (at once if they are online).

@@ -21,6 +21,7 @@ import { newToast } from "../common"
 import { save } from "../save"
 import { watchCatalog } from "./catalog"
 import { addEntry, addMissed, describeOps, type FeedEntry } from "./feed"
+import { checkInbox } from "./inbox"
 import { addForeignPaths, forgetMedia, fromCloud, isSearchNeeded, resetSearch, runTransfers, setMediaEnabled, setSearched, startMedia, stopMedia, toCloudDoc } from "./media"
 import { applyOps, diffDoc, docHash, docKey, normalizeDoc as normalizeLocal, stableStringify, type DocKind, type DocMeta, type Op, type PresenceUser, type ServerMessage } from "./ops"
 
@@ -531,6 +532,7 @@ async function handleMessage(msg: ServerMessage) {
             pingTimer = setInterval(ping, 25000)
             ping()
             await reconcile()
+            importInbox()
             return
         case "presence":
             updateUsers(msg.users)
@@ -550,10 +552,20 @@ async function handleMessage(msg: ServerMessage) {
             addToFeed(msg.byName, msg.kind, msg.id, { action: "deleted" })
             receiveDelete(msg.kind, msg.id, msg.version)
             return
+        case "inbox":
+            importInbox()
+            return
         case "error":
             console.warn("NT Cloud:", msg.message)
             return
     }
+}
+
+/** .pro, PowerPoint and PDF files from the Telegram bot (see inbox.ts) */
+function importInbox() {
+    const config = getConfig()
+    if (!running || !config.token || config.role === "viewer") return
+    checkInbox(cloudApi, { url: baseUrl(), token: config.token, mediaSync: config.media !== false })
 }
 
 // PRESENCE

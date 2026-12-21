@@ -1,5 +1,7 @@
 // Telegram bot: people send pictures, videos, audio and song lyrics to the bot, it asks with buttons where
 // they go (media library, a playlist, a new song) and puts them into the church's NT Cloud.
+// .pro, .proPlaylist, PowerPoint and PDF go to the inbox (inbox.ts): NT Show on a computer imports them
+// with its own converters, and the bot tells the person when it is done.
 //
 // - POST /telegram is the webhook (Telegram sends the X-Telegram-Bot-Api-Secret-Token header we gave it)
 // - POST /api/telegram/setup (x-admin-secret) points the bot at this server and sets its commands
@@ -10,13 +12,16 @@
 import type { Env } from "./index"
 import { json, type MemberInfo } from "./room"
 import { cloudPath, mediaType, safeFileName, sha256Hex } from "./agent"
+import { addToInbox, type InboxFormat } from "./inbox"
 import { codeFailed, codeTryAllowed, DAY, normalizeCode, randomToken, sha256 } from "./util"
 
 // Telegram's Bot API lets a bot download files up to 20 MB
 const MAX_FILE = 20 * 1000 * 1000
 const MAX_LYRICS = 20000
 const PENDING_TTL = DAY
-const PRESENTATION = ["pro", "proplaylist", "pptx", "ppt", "key", "pdf", "odp"]
+/** files that NT Show on a computer imports, by extension */
+const PRESENTATION: Record<string, InboxFormat> = { pro: "pro", proplaylist: "proplaylist", pptx: "powerpoint", pdf: "pdf" }
+const FORMAT_NAMES: Record<InboxFormat, string> = { pro: "Презентация ProPresenter", proplaylist: "Плейлист ProPresenter", powerpoint: "Презентация PowerPoint", pdf: "PDF" }
 
 interface TgUser {
     id: number
@@ -67,7 +72,7 @@ interface Button {
 }
 
 /** what waits for the person's answer */
-type Pending = { kind: "media"; fileId: string; name: string; playlists: { id: string; name: string }[] } | { kind: "song"; name: string; lyrics: string; playlists: { id: string; name: string }[] }
+type Pending = { kind: "media"; fileId: string; name: string; playlists: { id: string; name: string }[] } | { kind: "song"; name: string; lyrics: string; playlists: { id: string; name: string }[] } | { kind: "import"; fileId: string; name: string; format: InboxFormat; size: number; playlists: { id: string; name: string }[]; chat: number }
 
 // ENTRY POINTS
 
@@ -109,12 +114,12 @@ export async function setupTelegram(request: Request, env: Env): Promise<Respons
 
 // MESSAGES
 
-const HELP = `Пришлите мне картинку, видео, аудио или текст песни — я спрошу, куда их положить, и добавлю в NT Cloud. Компьютеры с NT Show получат их при синхронизации.
+const HELP = `Пришлите мне картинку, видео, аудио, текст песни или презентацию (.pro, PowerPoint, PDF) — я спрошу, куда их положить, и добавлю в NT Cloud. Компьютеры с NT Show получат их при синхронизации.
 
 • Картинки и видео лучше отправлять как файл (скрепка → Файл): так Telegram их не сжимает.
 • Файлы до 20 МБ. Большие видео добавляйте в NT Show на компьютере.
 • Текст песни: первая строка — название, дальше куплеты. Части можно подписать: [Куплет 1], [Припев].
-• .pro, PowerPoint и PDF пока импортируйте в NT Show на компьютере.
+• .pro, .proPlaylist, PowerPoint (.pptx) и PDF импортирует NT Show на компьютере, подключённом к облаку. Я напишу, когда будет готово.
 
 /stop — отключить бота от церкви.`
 
@@ -179,7 +184,10 @@ async function onFile(env: Env, chat: number, user: TgUser, member: MemberInfo, 
 
     if (size > MAX_FILE) return send(env, chat, `Файл ${mb(size)} МБ, а Telegram даёт боту скачивать только до 20 МБ. Добавьте его в NT Show на компьютере.`)
 
-    if (PRESENTATION.includes(ext)) return send(env, chat, `«${name}»: такие файлы я пока не импортирую. Откройте его в NT Show на компьютере (Импорт). Скоро научусь.`)
+    const format = PRESENTATION[ext]
+    if (format) return onPresentation(env, chat, user, member, file, name, format)
+    if (ext === "ppt") return send(env, chat, `«${name}» — старый формат PowerPoint. Откройте его в PowerPoint или Keynote, сохраните как .pptx и пришлите ещё раз.`)
+    if (ext === "key" || ext === "odp") return send(env, chat, `«${name}»: такие презентации NT Show не импортирует. Сохраните её как .pptx или PDF и пришлите ещё раз.`)
 
     if (ext === "txt" || file.mime_type === "text/plain") {
         const data = await download(env, file.file_id)
@@ -199,6 +207,22 @@ async function onFile(env: Env, chat: number, user: TgUser, member: MemberInfo, 
 
     const buttons: Button[][] = playlists.map((p, i) => [{ text: `В плейлист «${short(p.name)}»`, callback_data: `${id}:p${i}` }])
     buttons.push([{ text: "Только в медиатеку облака", callback_data: `${id}:lib` }])
+    buttons.push([{ text: "Отмена", callback_data: `${id}:no` }])
+    return send(env, chat, lines.join("\n"), buttons)
+}
+
+async function onPresentation(env: Env, chat: number, user: TgUser, member: MemberInfo, file: TgFile, name: string, format: InboxFormat) {
+    const size = file.file_size || 0
+    // a .proPlaylist becomes a playlist of its own
+    const playlists = format === "proplaylist" ? [] : await recentPlaylists(env, member, 3)
+    const pending: Pending = { kind: "import", fileId: file.file_id, name, format, size, playlists, chat }
+    const id = await savePending(env, user.id, pending)
+
+    const lines = [`${FORMAT_NAMES[format]} «${name}»${size ? ` (${mb(size)} МБ)` : ""}.`, format === "proplaylist" ? "Импортировать как новый плейлист?" : "Куда добавить?"]
+    if (format === "pdf") lines.push("", "Каждая страница станет слайдом-картинкой.")
+
+    const buttons: Button[][] = playlists.map((p, i) => [{ text: `В плейлист «${short(p.name)}»`, callback_data: `${id}:p${i}` }])
+    buttons.push([{ text: format === "proplaylist" ? "Импортировать" : "Только в библиотеку", callback_data: `${id}:lib` }])
     buttons.push([{ text: "Отмена", callback_data: `${id}:no` }])
     return send(env, chat, lines.join("\n"), buttons)
 }
@@ -277,7 +301,7 @@ async function onCallback(env: Env, callback: TgCallback) {
     await edit(env, chat, messageId, "Добавляю…")
 
     try {
-        const result = pending.kind === "media" ? await importMedia(env, member, pending, playlist) : await importSong(env, member, pending, playlist)
+        const result = pending.kind === "media" ? await importMedia(env, member, pending, playlist) : pending.kind === "song" ? await importSong(env, member, pending, playlist) : await queueImport(env, member, pending, messageId, playlist)
         return edit(env, chat, messageId, result)
     } catch (err) {
         return edit(env, chat, messageId, "Не получилось: " + (err instanceof Error ? err.message : String(err)))
@@ -299,6 +323,20 @@ async function importMedia(env: Env, member: MemberInfo, pending: Extract<Pendin
     } else {
         lines.push("Он в медиатеке облака: его видно AI-агенту, а в плейлист его можно добавить позже.")
     }
+    return lines.join("\n")
+}
+
+async function queueImport(env: Env, member: MemberInfo, pending: Extract<Pending, { kind: "import" }>, messageId: number, playlist?: { id: string; name: string }) {
+    const data = await download(env, pending.fileId)
+    const sha = await sha256Hex(data)
+    const key = `churches/${member.churchId}/media/${sha}`
+    if (!(await env.BUCKET.head(key))) await env.BUCKET.put(key, data, { sha256: sha, httpMetadata: { contentType: contentType(pending.name) }, customMetadata: { name: pending.name.slice(0, 300), by: member.memberName.slice(0, 80) } })
+
+    const online = await addToInbox(env, member, { sha, name: pending.name, format: pending.format, size: data.byteLength, playlist, chatId: pending.chat, messageId })
+    const lines = [`«${pending.name}» загружен в облако.`]
+    if (playlist) lines.push(`NT Show на компьютере импортирует его и добавит в конец плейлиста «${playlist.name}».`)
+    else lines.push(pending.format === "proplaylist" ? "NT Show на компьютере импортирует его как новый плейлист." : "NT Show на компьютере импортирует его в библиотеку.")
+    lines.push(online ? "Напишу, когда будет готово." : "Сейчас ни один компьютер с NT Show не подключён к облаку: импорт начнётся, когда NT Show откроют. Я напишу, когда будет готово.")
     return lines.join("\n")
 }
 
@@ -431,7 +469,7 @@ function short(name: string) {
     return name.length > 28 ? name.slice(0, 27) + "…" : name
 }
 
-const TYPES: Record<string, string> = { jpg: "image/jpeg", jpeg: "image/jpeg", png: "image/png", gif: "image/gif", webp: "image/webp", heic: "image/heic", mp4: "video/mp4", m4v: "video/mp4", mov: "video/quicktime", webm: "video/webm", mp3: "audio/mpeg", m4a: "audio/mp4", wav: "audio/wav", aac: "audio/aac", ogg: "audio/ogg" }
+const TYPES: Record<string, string> = { pdf: "application/pdf", pptx: "application/vnd.openxmlformats-officedocument.presentationml.presentation", jpg: "image/jpeg", jpeg: "image/jpeg", png: "image/png", gif: "image/gif", webp: "image/webp", heic: "image/heic", mp4: "video/mp4", m4v: "video/mp4", mov: "video/quicktime", webm: "video/webm", mp3: "audio/mpeg", m4a: "audio/mp4", wav: "audio/wav", aac: "audio/aac", ogg: "audio/ogg" }
 
 function contentType(name: string) {
     return TYPES[name.split(".").pop()?.toLowerCase() || ""] || "application/octet-stream"
