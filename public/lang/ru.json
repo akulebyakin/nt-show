@@ -659,6 +659,8 @@
         "new_arrangement": "Новая аранжировка"
     },
     "actions": {
+        "add_favorite": "Добавить в избранное",
+        "remove_favorite": "Убрать из избранного",
         "rename": "Переименовать",
         "recolor": "Изменить цвет",
         "remove": "Удалить",
