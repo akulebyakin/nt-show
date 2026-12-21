@@ -2,11 +2,12 @@
 // The tools themselves live in agent.ts and run inside the church's Durable Object.
 
 import { toolList } from "./agent"
+import { mcpIcons } from "./icon"
 import { json, type MemberInfo } from "./room"
 import type { Env } from "./index"
 
-const PROTOCOL_VERSIONS = ["2025-06-18", "2025-03-26", "2024-11-05"]
-const SERVER_INFO = { name: "nt-cloud", title: "NT Show (NT Cloud)", version: "0.3.0" }
+const PROTOCOL_VERSIONS = ["2025-11-25", "2025-06-18", "2025-03-26", "2024-11-05"]
+const SERVER_INFO = { name: "nt-cloud", title: "NT Show (NT Cloud)", version: "0.3.0", websiteUrl: "https://ntshow.app" }
 
 const INSTRUCTIONS = `NT Show is the church's presentation app (songs on screens). These tools work on the church's NT Cloud,
 so NT Show does not need to be running: computers get every change when they sync (at once if they are online).
@@ -41,7 +42,7 @@ export async function handleMcp(request: Request, env: Env, member: MemberInfo):
     const messages = (batch ? body : [body]) as RpcRequest[]
     const responses: unknown[] = []
     for (const msg of messages) {
-        const response = await handleMessage(msg, env, member)
+        const response = await handleMessage(msg, env, member, new URL(request.url).origin)
         if (response) responses.push(response)
     }
 
@@ -50,7 +51,7 @@ export async function handleMcp(request: Request, env: Env, member: MemberInfo):
     return json(batch ? responses : responses[0])
 }
 
-async function handleMessage(msg: RpcRequest, env: Env, member: MemberInfo) {
+async function handleMessage(msg: RpcRequest, env: Env, member: MemberInfo, origin: string) {
     if (!msg || typeof msg !== "object" || msg.jsonrpc !== "2.0") return rpcError(null, -32600, "Invalid request")
     const isRequest = msg.id !== undefined && msg.id !== null && typeof msg.method === "string"
     if (!isRequest) return null
@@ -60,7 +61,7 @@ async function handleMessage(msg: RpcRequest, env: Env, member: MemberInfo) {
         case "initialize": {
             const requested = msg.params?.protocolVersion
             const protocolVersion = PROTOCOL_VERSIONS.includes(requested) ? requested : PROTOCOL_VERSIONS[0]
-            return rpcResult(id, { protocolVersion, capabilities: { tools: { listChanged: false } }, serverInfo: SERVER_INFO, instructions: INSTRUCTIONS })
+            return rpcResult(id, { protocolVersion, capabilities: { tools: { listChanged: false } }, serverInfo: { ...SERVER_INFO, icons: mcpIcons(origin) }, instructions: INSTRUCTIONS })
         }
         case "ping":
             return rpcResult(id, {})

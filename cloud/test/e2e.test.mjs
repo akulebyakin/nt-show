@@ -436,6 +436,13 @@ test("AI agent: sign in with an invite code (OAuth + PKCE) and manage a service 
 
     const init = await rpc("initialize", { protocolVersion: "2025-06-18", capabilities: {}, clientInfo: { name: "test", version: "1" } })
     assert.equal(init.result.protocolVersion, "2025-06-18")
+    // the connector shows the NT Show icon
+    const icon = init.result.serverInfo.icons[0]
+    assert.equal(icon.mimeType, "image/png")
+    const iconRes = await fetch(icon.src)
+    assert.equal(iconRes.status, 200)
+    assert.equal(iconRes.headers.get("content-type"), "image/png")
+    assert.equal((await fetch(BASE + "/favicon.ico")).status, 200)
     assert.equal((await api("/mcp", { token: agent, method: "POST", body: { jsonrpc: "2.0", method: "notifications/initialized" } })).status, 202)
     const tools = (await rpc("tools/list", {})).result.tools.map((t) => t.name)
     for (const name of ["create_playlist", "add_to_playlist", "create_song", "set_arrangement", "check_slides", "list_macros"]) assert.ok(tools.includes(name), name)

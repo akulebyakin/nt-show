@@ -204,7 +204,7 @@ function esc(text: string) {
 }
 
 function page(title: string, body: string, status = 200) {
-    const html = `<!doctype html><html lang="ru"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>${esc(title)} · NT Cloud</title>
+    const html = `<!doctype html><html lang="ru"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>${esc(title)} · NT Cloud</title><link rel="icon" href="/icon-64.png"><link rel="apple-touch-icon" href="/apple-touch-icon.png">
 <style>
 :root{color-scheme:dark}*{box-sizing:border-box}body{margin:0;min-height:100vh;display:grid;place-items:center;background:#141416;color:#e8e8ec;font:15px/1.5 -apple-system,BlinkMacSystemFont,"Segoe UI",sans-serif}
 main{width:min(420px,92vw);background:#1a1a1d;border:1px solid #2c2c33;border-radius:14px;padding:28px}
