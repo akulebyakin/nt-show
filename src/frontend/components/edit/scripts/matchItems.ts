@@ -28,6 +28,24 @@ export function getMatchingItems(sourceItems: Item[], picked: number[], targetIt
     return matching.sort((a, b) => a - b)
 }
 
+// the same item on the opened slide, e.g. the second text box for the second text box
+export function getCounterpart(sourceItems: Item[], targetItems: Item[], targetIndex: number): number | undefined {
+    const getType = (item: Item) => item?.type || "text"
+    const type = getType(targetItems[targetIndex])
+    const position = targetItems.slice(0, targetIndex).filter((item) => getType(item) === type).length
+    return sourceItems.map((_, i) => i).filter((i) => getType(sourceItems[i]) === type)[position]
+}
+
+// new positions (or sizes) of the items on another slide: the same as on the opened slide, wherever they were before
+// any extra items, that don't exist on the opened slide, are moved along with the first one
+export function getMatchingPositions(sourceItems: Item[], targetItems: Item[], items: number[], getOld: (item: Item) => number, getNew: (sourceIndex: number) => number): number[] {
+    const counterparts = items.map((index) => getCounterpart(sourceItems, targetItems, index))
+    const first = counterparts.findIndex((a) => a !== undefined)
+    const shift = first < 0 ? 0 : getNew(counterparts[first]!) - getOld(targetItems[items[first]])
+
+    return items.map((index, i) => (counterparts[i] !== undefined ? getNew(counterparts[i]!) : getOld(targetItems[index]) + shift))
+}
+
 // changes to many slides with the same group are one step when undoing
 export function getEditGroup(targets: { id: string }[], change: string): string | undefined {
     if (targets.length < 2) return undefined
