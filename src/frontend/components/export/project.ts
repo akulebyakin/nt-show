@@ -57,6 +57,7 @@ export async function exportProject(project: Project, projectId: string, savePat
                     // actions
                     const actionIds = data.actions?.slideActions || []
                     actionIds.forEach((a) => {
+                        getFile(a.actionValues?.start_music?.path)
                         const actualId = a.actionValues?.run_action?.id || a.id
                         getAction(actualId)
                     })
@@ -231,6 +232,7 @@ export async function exportProject(project: Project, projectId: string, savePat
         if (!get(actionsStores)[id] || actions[id]) return
 
         actions[id] = clone(get(actionsStores)[id])
+        getFile(actions[id].actionValues?.start_music?.path)
     }
 
     // store as base64 ?

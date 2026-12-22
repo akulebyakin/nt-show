@@ -59,7 +59,7 @@
                   [
                       {
                           id: "actions",
-                          label: "tabs.actions",
+                          label: "nt.macros",
                           icon: "actions",
                           openTrigger: () => activeActionTagFilter.set([]),
                           submenu: { options: sortedActions }
