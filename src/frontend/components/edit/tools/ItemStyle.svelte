@@ -8,7 +8,7 @@
     import { getLayoutRef } from "../../helpers/show"
     import { getStyles } from "../../helpers/style"
     import { addFilterString, addStyleString } from "../scripts/textStyle"
-    import { getEditGroup } from "../scripts/matchItems"
+    import { getEditGroup, getMatchingPositions } from "../scripts/matchItems"
     import { getEditTargets } from "../scripts/multiSlide"
     import { setBoxInputValue } from "../values/boxes"
     import { itemSections } from "../values/item"
@@ -110,27 +110,27 @@
 
         // get relative value
         let relativeValue = 0
+        const openedItems = ($activeEdit.id ? null : showSlides[slides[0]]?.items) || allSlideItems
+        const getNumber = (item: Item | undefined) => Number(getStyles(item?.style, true)?.[input.key] || "0")
         if (input.relative) {
-            let items = showSlides[slides[0]]?.items || allSlideItems
-            let firstItemStyle = items?.[allItems[0]]?.style || ""
-            let previousValue = Number(getStyles(firstItemStyle, true)?.[input.key] || "0")
-            relativeValue = Number(input.value.replace("px", "")) - previousValue
+            // the value in the input is from the last item
+            relativeValue = Number(input.value.replace("px", "")) - getNumber(openedItems[Math.max(...allItems)])
         }
 
         slides.forEach((slide, i) => {
             if (!slideItems[i].length) return
             values[slide] = []
 
+            // the other slides get the same position as the opened one, no matter where their items were
+            const positions = input.relative && i > 0 ? getMatchingPositions(openedItems, showSlides[slide].items, slideItems[i], getNumber, (index) => getNumber(openedItems[index]) + relativeValue) : null
+
             // loop through all items
-            slideItems[i].forEach((itemIndex) => {
+            slideItems[i].forEach((itemIndex, j) => {
                 let currentSlideItem = showSlides[slide]?.items?.[itemIndex] || allSlideItems[itemIndex]
                 if (!currentSlideItem) return
 
                 let newValue = input.value
-                if (input.relative) {
-                    let previousItemValue = Number(getStyles(currentSlideItem.style, true)?.[input.key] || "0")
-                    newValue = previousItemValue + relativeValue + "px"
-                }
+                if (input.relative) newValue = (positions ? positions[j] : getNumber(currentSlideItem) + relativeValue) + "px"
 
                 values[slide].push(addStyleString(currentSlideItem.style, [input.key, newValue]))
             })
