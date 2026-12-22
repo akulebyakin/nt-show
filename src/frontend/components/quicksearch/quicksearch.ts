@@ -82,7 +82,7 @@ export const quickSearchCategoryNames: Record<SearchCategory, string> = {
     stage: "menu.stage",
     overlays: "tabs.overlays",
     projects: "guide_title.projects",
-    actions: "tabs.actions",
+    actions: "nt.macros",
     navigation: "settings.general",
     faq: "FAQ",
     shows: "tabs.shows",
@@ -613,7 +613,7 @@ const drawerSubmenus = [
     // calendar
     { id: "action", name: "calendar.schedule_action", icon: "actions" },
     // functions
-    { id: "actions", name: "tabs.actions", icon: "actions", aliases: ["-Macros"] },
+    { id: "actions", name: "nt.macros", icon: "actions", aliases: ["-Macros"] },
     { id: "timer", name: "tabs.timers", icon: "timer" },
     { id: "variables", name: "tabs.variables", icon: "variable" },
     { id: "scenes", name: "tabs.scenes", icon: "scene" }

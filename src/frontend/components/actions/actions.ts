@@ -16,6 +16,7 @@ import type { API_toggle } from "./api"
 import { API_ACTIONS } from "./api"
 import { sortByClosestMatch } from "./apiHelper"
 import { convertOldMidiToNewAction } from "./midi"
+import { getMusicName } from "./music"
 
 export const actionTimeouts = writable(0)
 const activeActionWaiters = new Set<() => void>()
@@ -312,6 +313,8 @@ export function getActionName(actionId: string, actionValue: any): string {
         const state = typeof actionValue.value === "boolean" ? (actionValue.value ? translateText("actions.mute") : translateText("actions.unmute")) : "Toggle"
         return `${chName}: ${state}`
     }
+
+    if (actionId === "start_music") return getMusicName(actionValue.path)
 
     if (!namedObjects[actionId]) return ""
 

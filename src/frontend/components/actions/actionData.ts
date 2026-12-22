@@ -78,6 +78,7 @@ export const actionData = {
     // AUDIO
     change_volume: { SECTION: "tabs.audio", canAddMultiple: true, name: "actions.change_volume", icon: "volume", input: "volume" },
     mute: { canAddMultiple: true, name: "actions.mute", icon: "muted", input: "mute" },
+    start_music: { common: true, name: "actions.start_music", icon: "music", input: "audio_file" },
     start_audio_stream: { slideId: "audioStream", common: true, name: "actions.start_audio_stream", icon: "audio_stream", input: "id" },
     toggle_audio_recording: { canAddMultiple: true, name: "actions.toggle_audio_recording", icon: "record", input: "toggle_channel_recording" },
     toggle_icecast: { name: "actions.toggle_specific", replace: ["Icecast"], icon: "cloud", input: "toggle" },

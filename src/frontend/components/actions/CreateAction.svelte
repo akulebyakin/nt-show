@@ -54,6 +54,7 @@
         "clear_overlays",
         "clear_audio",
         // "change_volume",
+        "start_music",
         "start_audio_stream",
         "start_playlist",
         "start_metronome",
@@ -232,7 +233,7 @@
         if (id === "start_camera") return actionValue.label || ""
         if (id === "start_microphone" || id === "stop_microphone") return actionValue.name || ""
         if (id === "start_screen") return actionValue.name || ""
-        if (id === "change_volume" || id === "mute") return getActionName(id, actionValue)
+        if (id === "change_volume" || id === "mute" || id === "start_music") return getActionName(id, actionValue)
         if (id.includes("index")) return actionValue.index || "0"
         if (id.includes("name")) return actionValue.value || ""
         if (id === "change_stage_output_layout") return `${actionValue.outputId ? ($outputs[actionValue.outputId]?.name || "—") + ": " : ""}${$stageShows[actionValue.stageLayoutId]?.name || ""}`
