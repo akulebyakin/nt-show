@@ -23,6 +23,7 @@
     import Show from "../tools/Show.svelte"
     import TimerControls from "../tools/TimerControls.svelte"
     import ClearButtons from "./ClearButtons.svelte"
+    import Macros from "./Macros.svelte"
     import IcecastStatus from "./IcecastStatus.svelte"
     import MultiOutputs from "./MultiOutputs.svelte"
     import StageMonitor from "./StageMonitor.svelte"
@@ -308,6 +309,7 @@
         </div>
 
         {#if $activePage === "show"}
+            <Macros />
             <StageMonitor />
             <TimersMessages />
 

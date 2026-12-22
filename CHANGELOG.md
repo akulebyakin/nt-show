@@ -4,6 +4,8 @@ A short summary of what changes in each NT Show version. The same text goes into
 
 ## Next version
 
+- **Macros are on the right side of the main screen.** A new "Macros" section above the stage monitor runs a macro with one click, and "+" creates a new one. Drag a macro onto a slide and it runs every time that slide is shown. (They used to be called "Actions" and were hidden in the "Functions" tab.)
+- **Music in macros.** Add "Start music" to a macro or straight to a slide and choose an audio file. If the slide is shown again, the music keeps playing instead of pausing. You can still drag an audio file directly onto a slide.
 - **Edit all slides at once.** A new button in the editor, "Edit all slides at once", selects every slide of the song (Ctrl+A or Cmd+A in the slide list does the same). A bar above the settings shows how many slides will change. Font, size, auto size, line spacing, position, background, filters and the Reset button now work on all the selected slides, and one Undo takes the whole change back. Locked slides are not changed.
 - **Favorite fonts.** Click the star next to a font in the font list to mark it as a favorite. Favorites are always at the top of the list, both when editing slides and in the theme settings.
 - **What the last sync changed.** NT Cloud settings have a new "Last sync" card: how many changes, records (songs, playlists, folders) and files came in from other computers and how many went out from this one, shown separately for the moment of connecting and for the time after. A short version of the same is in the tooltip of the NT Cloud button in the top bar. Works on Mac, Windows and Linux.

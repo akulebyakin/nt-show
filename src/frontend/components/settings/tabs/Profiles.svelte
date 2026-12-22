@@ -168,7 +168,7 @@
         { id: "templates", label: "tabs.templates", icon: "templates", access: templateCategoryAccess, options: accessInputs, list: templateCategoryList },
         // WIP SCRIPTURE?
         // WIP CALENDAR?
-        { id: "actions", label: "tabs.actions", icon: "actions", access: actionsAccess, options: accessInputsRW, list: actionsList },
+        { id: "actions", label: "nt.macros", icon: "actions", access: actionsAccess, options: accessInputsRW, list: actionsList },
         { id: "timers", label: "tabs.timers", icon: "timer", access: timersAccess, options: accessInputsRW, list: timersList },
         { id: "variables", label: "tabs.variables", icon: "variable", access: variablesAccess, options: accessInputsRW, list: variablesList },
         { id: "scenes", label: "tabs.scenes", icon: "scene", access: scenesAccess, options: accessInputsRW, list: scenesList },

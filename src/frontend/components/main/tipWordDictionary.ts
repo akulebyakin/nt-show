@@ -7,7 +7,7 @@ const dictionary = [
     { fallback: "metadata", key: "tools.metadata", tip: "Information about the current show.<br>Often song attribution/source." },
     { fallback: "category", key: "info.category", tip: "Used in the drawer to organize content." },
     { fallback: "show", key: "guide_title.show", tip: "tabs.shows_info" },
-    { fallback: "action", key: "popup.action", tip: "An action is used to automate tasks in the program. Mainly created in Functions>Actions." }
+    { fallback: "action", key: "popup.action", tip: "A macro runs one or more actions with one click. Create one in the Macros section on the right." }
 ]
 
 type TipData = { tip: string }
