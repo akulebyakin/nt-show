@@ -152,6 +152,15 @@ async function waitFor(selector, timeout = 15000) {
     }
     return false
 }
+/** closing animations take longer on a slow emulator than any fixed pause */
+async function waitGone(css, timeout = 5000) {
+    const end = Date.now() + timeout
+    while (Date.now() < end) {
+        if ((await count(css)) === 0) return true
+        await wait(200)
+    }
+    return false
+}
 async function mustSee(selector, timeout = 15000, why = "not on screen") {
     if (!(await waitFor(selector, timeout))) throw new Error(`${why}: ${selector}`)
 }
@@ -283,8 +292,7 @@ try {
     await shot("06-add")
     if (android) {
         await back()
-        await wait(800)
-        check("Back closes the add sheet", (await count(".dim")) === 0)
+        check("Back closes the add sheet", await waitGone(".dim"))
     } else {
         await tap("button.close")
         await wait(400)
@@ -352,8 +360,7 @@ try {
     await shot("14-three-slides-menu")
     if (android) {
         await back()
-        await wait(600)
-        check("Back closes the menu, not the three slides", (await count(".menu")) === 0 && (await count(".slides")) === 1)
+        check("Back closes the menu, not the three slides", (await waitGone(".menu")) && (await count(".slides")) === 1)
         await back()
         check("Back returns to the usual remote", await waitFor(".tools", 5000))
     } else {
