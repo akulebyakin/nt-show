@@ -2,8 +2,11 @@
 
 import { get } from "svelte/store"
 import { activeEdit, activeShow, selected, showsCache } from "../../../stores"
+import { clone } from "../../helpers/array"
+import { history } from "../../helpers/history"
 import { getLayoutRef, isSlideLocked } from "../../helpers/show"
-import { getMatchingItems } from "./matchItems"
+import { getStyles } from "../../helpers/style"
+import { getCounterpart, getMatchingItems, getMatchingPositions } from "./matchItems"
 import { addFilterString, addStyleString } from "./textStyle"
 
 export type SlideTarget = { id: string; items: number[] }
@@ -46,4 +49,37 @@ export function getItemKeyValue(item: any, input: { id: string; key?: string; va
     }
     if (input.key) return { ...(item?.[input.key] || {}), [input.key]: input.value }
     return input.value
+}
+
+// copy style values (position, size, rotation etc.) from the items on the opened slide to the same items on the other slides
+const positionKeys = ["left", "top", "width", "height"]
+export function copyItemStyleToTargets(targets: SlideTarget[], keys: string[], group: string | undefined) {
+    const show = get(activeShow)
+    const slides = get(showsCache)[show?.id || ""]?.slides || {}
+    const openedItems = slides[targets[0]?.id]?.items
+    if (!show || !openedItems) return
+
+    targets.slice(1).forEach(({ id, items }) => {
+        const targetItems = slides[id]?.items
+        if (!targetItems || !items.length) return
+
+        const newItems = clone(targetItems)
+        keys.forEach((key) => {
+            const getNumber = (item: any) => Number(getStyles(item?.style, true)[key] || "0")
+            const positions = positionKeys.includes(key) ? getMatchingPositions(openedItems, targetItems, items, getNumber, (index) => getNumber(openedItems[index])) : null
+
+            items.forEach((index, i) => {
+                const source = openedItems[getCounterpart(openedItems, targetItems, index) ?? targets[0].items[0]]
+                const value = positions ? positions[i] + "px" : getStyles(source?.style)[key]
+                if (value !== undefined) newItems[index].style = addStyleString(newItems[index].style, [key, value])
+            })
+        })
+
+        history({
+            id: "setStyle",
+            newData: { style: { key: "style", values: items.map((index) => newItems[index].style) } },
+            location: { page: "edit", show, slide: id, items },
+            group
+        })
+    })
 }
