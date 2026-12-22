@@ -34,6 +34,7 @@
     import EditHeader from "../EditHeader.svelte"
     import Editbox from "../editbox/Editbox.svelte"
     import { getShowChords, getUsedChords } from "../scripts/chords"
+    import { copyItemStyleToTargets, getEditTargets, type SlideTarget } from "../scripts/multiSlide"
     import { addItem } from "../scripts/itemHelpers"
     import { setCaretAtEnd } from "../scripts/textStyle"
     import { centerZoom } from "../scripts/zoom"
@@ -155,11 +156,44 @@
         if (!historyShow && currentShowId) historyShow = { type: "show", id: currentShowId, index: slideIndex }
         else if (!historyShow) return
 
+        // the other selected slides are updated when the mouse is released
+        if (!drag) {
+            const targets = getEditTargets(activeItems)
+            drag = { targets, before: activeItems.map((id) => getStyles(items[id]?.style)), keys: new Set(), group: targets.length > 1 ? `drag_${Date.now()}` : undefined }
+        }
+        const changedStyles = (newStyles as any).__multiPositions ? Object.values((newStyles as any).__multiPositions) : [newStyles]
+        changedStyles.forEach((a: any) => Object.keys(a).forEach((key) => drag!.keys.add(key)))
+
         history({
             id: "setStyle",
             newData: { style: { key: "style", values } },
-            location: { page: "edit", show: historyShow, slide: slideId, items: activeItems }
+            location: { page: "edit", show: historyShow, slide: slideId, items: activeItems },
+            group: drag.group
         })
+    }
+
+    let drag: { targets: SlideTarget[]; before: { [key: string]: any }[]; keys: Set<string>; group: string | undefined } | null = null
+    function dragEnd() {
+        if (!drag) return
+
+        // wait for the last (throttled) mouse movement
+        setTimeout(() => {
+            if (!drag) return
+            const { targets, before, keys, group } = drag
+            drag = null
+            if (targets.length < 2) return
+
+            // a click without moving anything should not change the other slides
+            const items = $showsCache[currentShowId]?.slides?.[targets[0].id]?.items || []
+            const hasMoved = targets[0].items.some((id, i) => {
+                const after = getStyles(items[id]?.style)
+                return [...keys].some((key) => {
+                    const [oldNumber, newNumber] = [parseFloat(before[i][key]), parseFloat(after[key])]
+                    return isNaN(oldNumber) || isNaN(newNumber) ? before[i][key] !== after[key] : Math.abs(oldNumber - newNumber) > 0.5
+                })
+            })
+            if (hasMoved) copyItemStyleToTargets(targets, [...keys], group)
+        }, 100)
     }
 
     let altTimeout: NodeJS.Timeout | null = null
@@ -331,7 +365,7 @@
     }
 </script>
 
-<svelte:window on:keydown={keydown} on:keyup={keyup} on:blur={blurred} on:paste={paste} />
+<svelte:window on:mouseup={dragEnd} on:keydown={keydown} on:keyup={keyup} on:blur={blurred} on:paste={paste} />
 
 {#if currentShow}
     <EditHeader showId={currentShowId} />

@@ -17,7 +17,7 @@
     import { getBoxStyle, getFilterStyle, getItemStyle, getSlideStyle, setBoxStyle, setFilterStyle, setItemStyle, setSlideStyle } from "./scripts/itemClipboard"
     import CloudSaved from "./CloudSaved.svelte"
     import { getEditGroup } from "./scripts/matchItems"
-    import { getEditIndexes, getEditTargets } from "./scripts/multiSlide"
+    import { copyItemStyleToTargets, getEditIndexes, getEditTargets } from "./scripts/multiSlide"
     import { DEFAULT_ITEM_STYLE } from "./scripts/itemHelpers"
     import { addStyleString } from "./scripts/textStyle"
     import BoxStyle from "./tools/BoxStyle.svelte"
@@ -361,11 +361,15 @@
             let ref = getLayoutRef()
             let slideId = ref[activeSlide ?? ""]?.id
 
+            const targets = getEditTargets(selectedItems)
+            const group = getEditGroup(targets, "arrow_" + key)
             history({
                 id: "setItems",
                 newData: { style: { key: "style", values } },
-                location: { page: "edit", show: $activeShow!, slide: slideId, items: selectedItems, override: "slideitem_" + slideId + "_items_" + selectedItems.join(",") }
+                location: { page: "edit", show: $activeShow!, slide: slideId, items: selectedItems, override: "slideitem_" + slideId + "_items_" + selectedItems.join(",") },
+                group
             })
+            copyItemStyleToTargets(targets, [key], group)
         }
     }
 
