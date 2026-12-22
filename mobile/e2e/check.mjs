@@ -316,6 +316,16 @@ try {
     await tap("button.close")
     await wait(600)
 
+    // the clear button: the words first, then the background
+    await tap("button.clear")
+    await wait(600)
+    const cleared = async () => (await calls()).filter((c) => /^API:clear_/.test(c.channel)).map((c) => c.channel)
+    check("the clear button hides the words first", (await cleared()).join() === "API:clear_slide", (await cleared()).join())
+    await tap("button.clear")
+    await wait(600)
+    check("and the background with the second tap", (await cleared()).join() === "API:clear_slide,API:clear_background", (await cleared()).join())
+    await tap(".grid .slide@2", ".grid .slide.current")
+
     // 7. choose what the remote shows
     await tap(".tools button@1", ".row")
     await shot("11-settings")

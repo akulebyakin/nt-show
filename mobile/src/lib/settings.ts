@@ -13,7 +13,7 @@ export const BLOCKS: { id: BlockId; name: string }[] = [
 export const BUTTONS: { id: ButtonId; name: string }[] = [
     { id: "previous", name: "Назад" },
     { id: "next", name: "Далее" },
-    { id: "clear", name: "Убрать текст" },
+    { id: "clear", name: "Убрать с экрана (текст, затем фон)" },
     { id: "item_previous", name: "Предыдущая песня" },
     { id: "item_next", name: "Следующая песня" },
     { id: "clear_background", name: "Убрать фон" },
@@ -47,6 +47,10 @@ export const remoteSettings = remember("remoteSettings", writable<RemoteSettings
 
 /** the remote is only three big slides over the whole window */
 export const threeSlides = remember("threeSlides", writable<boolean>(read("threeSlides") === true))
+
+/** how the three slides stand in a wide window and in a tall one */
+export type Arrangement = "row" | "column"
+export const threeSlidesLayout = remember("threeSlidesLayout", writable<{ wide: Arrangement; tall: Arrangement }>({ wide: "row", tall: "column", ...read("threeSlidesLayout") }))
 
 /** tapping a picture or a video in the "+" window: put it on the screen now, or add it to the service */
 export const mediaAction = remember("mediaAction", writable<"screen" | "service">(read("mediaAction") === "service" ? "service" : "screen"))

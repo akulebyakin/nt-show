@@ -7,6 +7,7 @@
     import { haptic } from "../lib/native"
     import { around, goTo } from "../lib/neighbours"
     import { cleared, clearLayer, clearScreen, openShow, outBackground, outShow, showSlideOf } from "../lib/remote"
+    import { threeSlidesLayout } from "../lib/settings"
     import NeighbourSlide from "./NeighbourSlide.svelte"
     import SlideRender from "./SlideRender.svelte"
 
@@ -14,20 +15,13 @@
 
     export let menu = false
 
-    // --- the arrangement with the biggest slides for this window ---
-    const PLATE = 20
+    // --- side by side in a split-screen window, one under another in a tall one; the menu can swap it ---
     let width = 0
     let height = 0
-    $: arrangement = arrange(width, height)
-    function arrange(w: number, h: number) {
-        if (!w || !h) return "pyramid"
-        const slide = (cw: number, ch: number) => Math.max(0, Math.min(cw, ((ch - PLATE) * 16) / 9)) ** 2
-        const sizes = {
-            row: 3 * slide(w / 3, h),
-            column: 3 * slide(w, h / 3),
-            pyramid: slide(w, h * 0.6) + 2 * slide(w / 2, h * 0.4)
-        }
-        return (Object.keys(sizes) as (keyof typeof sizes)[]).reduce((best, id) => (sizes[id] > sizes[best] ? id : best))
+    $: shape = height > width * 1.2 ? ("tall" as const) : ("wide" as const)
+    $: arrangement = $threeSlidesLayout[shape]
+    function swap() {
+        threeSlidesLayout.update((l) => ({ ...l, [shape]: l[shape] === "row" ? "column" : "row" }))
     }
 
     // --- menu ---
@@ -74,6 +68,7 @@
                     <button on:click={() => run(() => current?.ref && dispatch("edit", { slideId: current.ref.id }))}>Править текст</button>
                 {/if}
                 <button on:click={() => run(() => dispatch("service"))}>Служение</button>
+                <button on:click={() => run(swap)}>{arrangement === "row" ? "Друг под другом" : "Слайды рядом"}</button>
                 <button on:click={() => run(() => dispatch("remote"))}>Обычный пульт</button>
             </div>
             {#if song?.id && refs.length}
@@ -112,9 +107,6 @@
     }
     .column {
         grid-template: "previous" minmax(0, 1fr) "current" minmax(0, 1fr) "next" minmax(0, 1fr) / minmax(0, 1fr);
-    }
-    .pyramid {
-        grid-template: "current current" minmax(0, 3fr) "previous next" minmax(0, 2fr) / minmax(0, 1fr) minmax(0, 1fr);
     }
     .previous {
         grid-area: previous;

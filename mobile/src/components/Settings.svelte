@@ -4,6 +4,7 @@
     import { fade, fly } from "svelte/transition"
     import { haptic } from "../lib/native"
     import { BLOCKS, BUTTONS, DEFAULTS, remoteSettings, threeSlides, type BlockId, type ButtonId } from "../lib/settings"
+    import { version } from "../../package.json"
 
     const dispatch = createEventDispatcher<{ close: void }>()
 
@@ -62,6 +63,7 @@
             {/each}
         </ul>
         <button class="reset" on:click={reset}>Вернуть как было</button>
+        <p class="version">NT Show {version}</p>
     </div>
 </section>
 
@@ -130,20 +132,15 @@
         flex-shrink: 0;
         width: 64px;
         display: flex;
-        flex-wrap: wrap;
-        gap: 4px;
+        gap: 3px;
     }
     .picture i {
-        width: 30px;
-        height: 17px;
-        border-radius: 3px;
+        flex: 1;
+        height: 44px;
+        border-radius: 4px;
         background: #4a4a50;
     }
     .picture .now {
-        order: -1;
-        width: 64px;
-        height: 36px;
-        border-radius: 5px;
         background: var(--live);
     }
     .words {
@@ -222,6 +219,11 @@
         color: var(--accent);
         font-size: 16px;
         font-weight: 600;
+    }
+    .version {
+        margin: 12px 0 0;
+        font-size: 13px;
+        color: var(--muted);
     }
     @media (max-height: 560px) {
         section {

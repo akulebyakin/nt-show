@@ -47,7 +47,10 @@
         haptic()
         previous()
     }
+    // the first tap takes the words away, the second one the picture or video behind them
+    $: onlyBackground = (!!$cleared.slide || $outSlide === null) && !!$outBackground && !$cleared.background
     function clear() {
+        if (onlyBackground) return clearOne("background")
         haptic()
         clearScreen()
     }
@@ -75,7 +78,7 @@
         {#if $openShow?.meta?.key}<span class="key">{$openShow.meta.key}</span>{/if}
         <span class="tools">
             <button aria-label="Только три слайда" on:click={openThreeSlides}>
-                <svg aria-hidden="true" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="4" width="18" height="9" rx="2" /><rect x="3" y="16" width="7.5" height="4.5" rx="1.2" /><rect x="13.5" y="16" width="7.5" height="4.5" rx="1.2" /></svg>
+                <svg aria-hidden="true" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><rect x="2.5" y="5" width="5" height="14" rx="1.3" /><rect x="9.5" y="5" width="5" height="14" rx="1.3" /><rect x="16.5" y="5" width="5" height="14" rx="1.3" /></svg>
             </button>
             <button aria-label="Настройка пульта" on:click={() => dispatch("settings")}>
                 <svg aria-hidden="true" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M4 7h9M19 7h1M4 17h1M11 17h9" /><circle cx="16" cy="7" r="2.6" /><circle cx="8" cy="17" r="2.6" /></svg>
@@ -139,8 +142,9 @@
                     </button>
                 {/if}
                 {#if buttons.clear}
-                    <button class="small" aria-label="Убрать с экрана" on:click={clear}>
+                    <button class="small clear" aria-label={onlyBackground ? "Убрать фон" : "Убрать текст"} on:click={clear}>
                         <svg aria-hidden="true" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="#ededee" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="5" width="18" height="12" rx="2" /><path d="M8 21h8M4 4l16 14" /></svg>
+                        <span>{onlyBackground ? "Фон" : "Текст"}</span>
                     </button>
                 {/if}
             </div>
@@ -409,6 +413,13 @@
     .small {
         flex: 0 1 76px;
         background: var(--surface);
+    }
+    .clear {
+        flex-direction: column;
+        gap: 2px;
+        color: var(--muted);
+        font-size: 12px;
+        font-weight: 600;
     }
     .next {
         flex: 1;

@@ -98,6 +98,15 @@ export function slidePlainText(show: Show, slideId: string): string {
     return (item.lines || []).map((line) => (line.text || []).map((t) => (t.value || "").replace(/<br\s*\/?>/gi, "\n")).join("")).join("\n")
 }
 
+/** All the words of a slide, also from several text boxes. */
+export function slideWords(show: Show | null, slideId: string): string {
+    return (show?.slides?.[slideId]?.items || [])
+        .filter((item) => (item.type || "text") === "text" && Array.isArray(item.lines))
+        .map((item) => (item.lines || []).map((line) => (line.text || []).map((t) => (t.value || "").replace(/<br\s*\/?>/gi, "\n")).join("")).join("\n"))
+        .join("\n")
+        .trim()
+}
+
 export function textItem(show: Show, slideId: string) {
     const items = show.slides?.[slideId]?.items || []
     return items.find((i) => (i.type || "text") === "text" && Array.isArray(i.lines)) || null
