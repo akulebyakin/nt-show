@@ -31,7 +31,9 @@
         padding: 5px;
         border-radius: 30px;
         background: var(--surface);
-        box-shadow: 0 10px 30px rgba(0, 0, 0, 0.6), 0 0 0 1px #2a2a2d;
+        box-shadow:
+            0 10px 30px rgba(0, 0, 0, 0.6),
+            0 0 0 1px #2a2a2d;
     }
     .pill button {
         display: flex;
@@ -45,7 +47,9 @@
         font-weight: 500;
         color: var(--text);
         background: transparent;
-        transition: background 0.18s, color 0.18s;
+        transition:
+            background 0.18s,
+            color 0.18s;
     }
     .pill button.active {
         font-weight: 700;
@@ -62,5 +66,18 @@
         align-items: center;
         justify-content: center;
         box-shadow: 0 10px 30px rgba(0, 0, 0, 0.6);
+    }
+    /* split screen: the bar takes less of a short window */
+    @media (max-height: 560px) {
+        nav {
+            bottom: max(8px, calc(var(--sab) - 6px));
+        }
+        nav .pill button {
+            height: 38px;
+        }
+        nav .add {
+            width: 48px;
+            height: 48px;
+        }
     }
 </style>

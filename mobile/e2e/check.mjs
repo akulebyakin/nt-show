@@ -305,7 +305,52 @@ try {
     check("edited text is saved to the Mac", !!saved && saved.data.value.includes("ok"))
     await shot("08-after-edit")
 
-    // 6. Back with nothing open puts the app in the background, it does not quit
+    // 6. a background goes on the screen at once, the service stays as it was
+    await tap("nav button.add", ".chips")
+    await tap(".chips button@1", ".media .tile")
+    await tap("text=Рассвет", ".tile.live")
+    const played = (await calls()).filter((c) => c.channel === "API:play_media").pop()
+    check("a tapped background goes on the screen at once", played?.data?.path === "/media/sunrise.jpg", JSON.stringify(played?.data))
+    check("and is not added to the service", !(await calls()).some((c) => c.channel === "API:add_to_project"))
+    await shot("10-background")
+    await tap("button.close")
+    await wait(600)
+
+    // 7. choose what the remote shows
+    await tap(".tools button@1", ".row")
+    await shot("11-settings")
+    await tap(".row@2")
+    await tap(".row@1")
+    await tap("button.close", ".neighbours")
+    await wait(600)
+    check("the slide list can be switched off", (await count(".grid")) === 0)
+    await shot("12-custom-remote")
+
+    // 8. only three slides: the pictures are the buttons
+    const lastSelect = async () => (await calls()).filter((c) => c.channel === "API:index_select_slide").pop()?.data
+    await tap(".tools button@0", ".slides .cell.next")
+    const before = (await lastSelect())?.index
+    await shot("13-three-slides")
+    await tap(".cell.next")
+    await wait(600)
+    const after = await lastSelect()
+    check("tapping the next slide puts it on the screen", after?.showId === "psalm23" && after?.index > before, `${before} -> ${after?.index}`)
+    await tap(".cell.previous")
+    await wait(600)
+    check("tapping the previous slide goes back", (await lastSelect())?.index === after?.index - 1)
+    await tap(".cell.current", ".menu")
+    await shot("14-three-slides-menu")
+    if (android) {
+        await back()
+        await wait(600)
+        check("Back closes the menu, not the three slides", (await count(".menu")) === 0 && (await count(".slides")) === 1)
+        await back()
+        check("Back returns to the usual remote", await waitFor(".tools", 5000))
+    } else {
+        await tap("text=Обычный пульт", ".tools")
+    }
+
+    // 9. Back with nothing open puts the app in the background, it does not quit
     if (android) {
         await back()
         await wait(1500)
@@ -315,7 +360,7 @@ try {
         adb("shell", "am", "start", "-n", `${PACKAGE}/.MainActivity`)
         await wait(2000)
         await shot("09-reopened")
-        check("reopened app is still connected", (await count(".grid .slide")) > 0)
+        check("reopened app is still connected", (await count(".neighbours .cell")) > 0)
     }
 } catch (e) {
     check("walkthrough finished", false, String(e?.message || e).split("\n")[0])

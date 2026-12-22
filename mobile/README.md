@@ -11,6 +11,10 @@ the app asks for it once.
 Built with Svelte + Vite and wrapped with Capacitor 9 (Swift Package Manager on iOS, no CocoaPods).
 The design follows the approved mockups («Вариант 2 · просто»).
 
+The remote can be reduced to what is needed (`src/lib/settings.ts`, remembered on the phone), or to three big slides
+(`src/components/ThreeSlides.svelte`). What comes before and after the slide on screen is worked out in `src/lib/neighbours.ts`.
+Phones stay upright; tablets turn freely and support split screen.
+
 ## Develop
 
 ```sh

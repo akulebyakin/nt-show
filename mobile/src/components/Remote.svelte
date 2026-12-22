@@ -2,10 +2,18 @@
     import { createEventDispatcher } from "svelte"
     import { layoutRefs, nextIndex } from "../lib/groups"
     import { haptic } from "../lib/native"
-    import { cleared, clearScreen, isLive, mediaCache, next, openShow, outBackground, outShow, outShowId, outSlide, previous, showSlide } from "../lib/remote"
+    import { cleared, clearLayer, clearScreen, isLive, mediaCache, next, openShow, outBackground, outShow, outShowId, outSlide, previous, showSlide } from "../lib/remote"
+    import { around, goTo, goToItem } from "../lib/neighbours"
+    import { remoteSettings, threeSlides } from "../lib/settings"
+    import NeighbourSlide from "./NeighbourSlide.svelte"
     import SlideRender from "./SlideRender.svelte"
 
-    const dispatch = createEventDispatcher<{ service: void; edit: { slideId: string } }>()
+    const dispatch = createEventDispatcher<{ service: void; edit: { slideId: string }; settings: void }>()
+
+    $: blocks = $remoteSettings.blocks
+    $: buttons = $remoteSettings.buttons
+    $: mainButtons = buttons.previous || buttons.next || buttons.clear
+    $: moreButtons = buttons.item_previous || buttons.item_next || buttons.clear_background || buttons.clear_overlays || buttons.clear_all
 
     $: refs = layoutRefs($openShow)
     $: outRefs = layoutRefs($outShow)
@@ -23,7 +31,7 @@
     $: screenBg = getScreenBg($outShow, screenRef?.background, $outBackground, $mediaCache)
     function getScreenBg(show: any, bgId: string | undefined, outBg: string, cache: any) {
         const media = bgId ? show?.media?.[bgId] : null
-        const path = media?.path || media?.id || outBg
+        const path = outBg || media?.path || media?.id
         return path ? cache[path] || "" : ""
     }
 
@@ -43,6 +51,14 @@
         haptic()
         clearScreen()
     }
+    function clearOne(layer: "background" | "overlays" | "all") {
+        haptic()
+        clearLayer(layer)
+    }
+    function openThreeSlides() {
+        haptic()
+        $threeSlides = true
+    }
     function edit() {
         const ref = screenRef && $outShowId === $openShow?.id ? screenRef : refs[liveIndex ?? 0]
         if (ref) dispatch("edit", { slideId: ref.id })
@@ -57,40 +73,78 @@
             <svg aria-hidden="true" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="#8d8d93" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="M6 9l6 6 6-6" /></svg>
         </button>
         {#if $openShow?.meta?.key}<span class="key">{$openShow.meta.key}</span>{/if}
+        <span class="tools">
+            <button aria-label="Только три слайда" on:click={openThreeSlides}>
+                <svg aria-hidden="true" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="4" width="18" height="9" rx="2" /><rect x="3" y="16" width="7.5" height="4.5" rx="1.2" /><rect x="13.5" y="16" width="7.5" height="4.5" rx="1.2" /></svg>
+            </button>
+            <button aria-label="Настройка пульта" on:click={() => dispatch("settings")}>
+                <svg aria-hidden="true" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M4 7h9M19 7h1M4 17h1M11 17h9" /><circle cx="16" cy="7" r="2.6" /><circle cx="8" cy="17" r="2.6" /></svg>
+            </button>
+        </span>
     </header>
 
-    <main>
-        <div class="live" class:on={!!screenRef}>
-            <SlideRender show={$outShow} slideId={screenRef?.id || ""} background={screenRef?.background || ""} hideText={!screenRef} />
-            {#if screenRef}<span class="badge">ЭФИР</span>{/if}
-            {#if refs.length}
-                <button class="pencil" aria-label="Править текст" on:click={edit}>
-                    <svg aria-hidden="true" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M4 20h4L19 9l-4-4L4 16z" /></svg>
-                </button>
-            {/if}
-        </div>
-
-        <div class="grid">
-            {#each refs as ref (ref.index)}
-                <button class="slide" class:current={ref.index === liveIndex} class:disabled={ref.disabled} on:click={() => tap(ref.index)}>
-                    <span class="art"><SlideRender show={$openShow} slideId={ref.id} background={ref.background || ""} textSize={9.5} /></span>
-                    <span class="plate" style="background:{ref.color}">{ref.group}</span>
-                </button>
-            {/each}
-        </div>
+    <main class:nolist={!blocks.list}>
+        {#if blocks.live}
+            <div class="stage">
+                <div class="live" class:on={!!screenRef}>
+                    <SlideRender show={$outShow} slideId={screenRef?.id || ""} background={screenRef?.background || ""} hideText={!screenRef} onScreen />
+                    {#if screenRef}<span class="badge">ЭФИР</span>{/if}
+                    {#if refs.length}
+                        <button class="pencil" aria-label="Править текст" on:click={edit}>
+                            <svg aria-hidden="true" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M4 20h4L19 9l-4-4L4 16z" /></svg>
+                        </button>
+                    {/if}
+                </div>
+            </div>
+        {/if}
+        {#if blocks.neighbours}
+            <div class="neighbours">
+                <NeighbourSlide role="previous" slide={$around.previous} on:click={() => goTo($around.previous, $around, "previous")} />
+                <NeighbourSlide role="next" slide={$around.next} on:click={() => goTo($around.next, $around, "next")} />
+            </div>
+        {/if}
+        {#if blocks.list}
+            <div class="grid">
+                {#each refs as ref (ref.index)}
+                    <button class="slide" class:current={ref.index === liveIndex} class:disabled={ref.disabled} on:click={() => tap(ref.index)}>
+                        <span class="art"><SlideRender show={$openShow} slideId={ref.id} background={ref.background || ""} textSize={9.5} /></span>
+                        <span class="plate" style="background:{ref.color}">{ref.group}</span>
+                    </button>
+                {/each}
+            </div>
+        {/if}
     </main>
 
     <div class="controls">
-        <button class="small" aria-label="Назад" on:click={goBack}>
-            <svg aria-hidden="true" width="26" height="26" viewBox="0 0 24 24" fill="none" stroke="#ededee" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M15 5l-7 7 7 7" /></svg>
-        </button>
-        <button class="next" class:end={!upcoming} style={upcoming ? `background:${upcoming.color}` : ""} on:click={goNext}>
-            <span class="label">Далее</span>
-            <span class="what">{upcoming ? upcoming.group : "Конец"}</span>
-        </button>
-        <button class="small" aria-label="Убрать с экрана" on:click={clear}>
-            <svg aria-hidden="true" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="#ededee" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="5" width="18" height="12" rx="2" /><path d="M8 21h8M4 4l16 14" /></svg>
-        </button>
+        {#if moreButtons}
+            <div class="more">
+                {#if buttons.item_previous}<button disabled={!$around.previousItem} on:click={() => goToItem($around.previousItem)}>‹ Песня</button>{/if}
+                {#if buttons.item_next}<button disabled={!$around.nextItem} on:click={() => goToItem($around.nextItem)}>Песня ›</button>{/if}
+                {#if buttons.clear_background}<button disabled={$cleared.background} on:click={() => clearOne("background")}>Убрать фон</button>{/if}
+                {#if buttons.clear_overlays}<button disabled={$cleared.overlays} on:click={() => clearOne("overlays")}>Убрать оверлеи</button>{/if}
+                {#if buttons.clear_all}<button disabled={$cleared.all} on:click={() => clearOne("all")}>Убрать всё</button>{/if}
+            </div>
+        {/if}
+        {#if mainButtons}
+            <div class="main">
+                {#if buttons.previous}
+                    <button class="small" aria-label="Назад" on:click={goBack}>
+                        <svg aria-hidden="true" width="26" height="26" viewBox="0 0 24 24" fill="none" stroke="#ededee" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M15 5l-7 7 7 7" /></svg>
+                    </button>
+                {/if}
+                {#if buttons.next}
+                    <button class="next" class:end={!upcoming} style={upcoming ? `background:${upcoming.color}` : ""} on:click={goNext}>
+                        <span class="label">Далее</span>
+                        <span class="what">{upcoming ? upcoming.group : "Конец"}</span>
+                    </button>
+                {/if}
+                {#if buttons.clear}
+                    <button class="small" aria-label="Убрать с экрана" on:click={clear}>
+                        <svg aria-hidden="true" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="#ededee" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="5" width="18" height="12" rx="2" /><path d="M8 21h8M4 4l16 14" /></svg>
+                    </button>
+                {/if}
+            </div>
+        {/if}
     </div>
 </div>
 
@@ -146,6 +200,21 @@
     .title svg {
         flex-shrink: 0;
     }
+    .tools {
+        display: flex;
+        flex-shrink: 0;
+        margin: 0 -8px 0 auto;
+    }
+    .tools button {
+        width: 44px;
+        height: 44px;
+        display: flex;
+        align-items: center;
+        justify-content: center;
+        border: none;
+        background: none;
+        color: var(--text);
+    }
     .key {
         font-size: 15px;
         font-weight: 700;
@@ -160,17 +229,26 @@
         gap: 12px;
         padding: 0 16px;
     }
+    /* the slide list always keeps some room, also in a wide or a short window */
+    .stage {
+        flex-shrink: 0;
+        width: min(100%, 45vh * 16 / 9);
+        margin: 0 auto;
+    }
     .live {
         position: relative;
-        flex-shrink: 0;
         aspect-ratio: 16 / 9;
         border-radius: 16px;
         overflow: hidden;
         background: #000;
-        box-shadow: 0 0 0 1px var(--line), 0 20px 50px rgba(0, 0, 0, 0.6);
+        box-shadow:
+            0 0 0 1px var(--line),
+            0 20px 50px rgba(0, 0, 0, 0.6);
     }
     .live.on {
-        box-shadow: 0 0 0 2.5px var(--live), 0 20px 50px rgba(0, 0, 0, 0.6);
+        box-shadow:
+            0 0 0 2.5px var(--live),
+            0 20px 50px rgba(0, 0, 0, 0.6);
     }
     .badge {
         position: absolute;
@@ -196,6 +274,44 @@
         border: none;
         background: none;
         color: rgba(255, 255, 255, 0.85);
+    }
+    .neighbours {
+        flex-shrink: 0;
+        display: grid;
+        grid-template-columns: repeat(2, minmax(0, 1fr));
+        gap: 8px;
+        width: min(100%, 50vh * 16 / 9);
+        margin: 0 auto;
+    }
+    .neighbours > :global(.cell) {
+        height: auto;
+        aspect-ratio: 16 / 10.8;
+    }
+    /* without the list the slides take all the room there is */
+    .nolist {
+        justify-content: center;
+    }
+    .nolist .stage {
+        flex: 3 1 0;
+        min-height: 0;
+        width: 100%;
+        display: flex;
+        align-items: center;
+        justify-content: center;
+        container-type: size;
+    }
+    .nolist .live {
+        width: min(100cqw, 100cqh * 16 / 9);
+    }
+    .nolist .neighbours {
+        flex: 2 1 0;
+        min-height: 0;
+        width: 100%;
+    }
+    .nolist .neighbours > :global(.cell) {
+        height: 100%;
+        max-height: calc(50vw * 9 / 16 + 14px);
+        aspect-ratio: auto;
     }
     .grid {
         flex: 1;
@@ -252,11 +368,37 @@
         text-overflow: ellipsis;
     }
     .controls {
+        position: relative;
         display: flex;
+        flex-direction: column;
         gap: 8px;
         padding: 12px 16px calc(max(28px, calc(var(--sab) - 6px)) + 84px);
     }
-    .controls button {
+    .more {
+        display: flex;
+        flex-wrap: wrap;
+        gap: 8px;
+    }
+    .more button {
+        flex: 1 1 28%;
+        min-height: 46px;
+        padding: 0 8px;
+        border: none;
+        border-radius: 14px;
+        background: var(--surface);
+        color: var(--text);
+        font-size: 14px;
+        font-weight: 600;
+        white-space: nowrap;
+    }
+    .more button:disabled {
+        opacity: 0.4;
+    }
+    .main {
+        display: flex;
+        gap: 8px;
+    }
+    .main button {
         display: flex;
         align-items: center;
         justify-content: center;
@@ -265,7 +407,7 @@
         border: none;
     }
     .small {
-        width: 76px;
+        flex: 0 1 76px;
         background: var(--surface);
     }
     .next {
@@ -280,6 +422,10 @@
         background: var(--surface);
         color: var(--muted);
     }
+    /* "Далее" is switched off: the others share its place */
+    .main:not(:has(.next)) .small {
+        flex: 1;
+    }
     .label {
         font-size: 19px;
         font-weight: 800;
@@ -288,5 +434,27 @@
         font-size: 12px;
         font-weight: 600;
         opacity: 0.75;
+    }
+    /* split screen */
+    @media (max-height: 560px) {
+        header {
+            padding: calc(var(--sat) + 2px) 16px 4px;
+        }
+        .title {
+            font-size: 18px;
+        }
+        .controls {
+            padding: 8px 16px calc(max(8px, calc(var(--sab) - 6px)) + 58px);
+        }
+        .main button {
+            height: 50px;
+            border-radius: 16px;
+        }
+        main:not(.nolist) .stage {
+            width: min(100%, 26vh * 16 / 9);
+        }
+        main:not(.nolist) .neighbours {
+            width: min(100%, 40vh * 16 / 9);
+        }
     }
 </style>
