@@ -14,6 +14,7 @@
 
     let code = ""
     let copied = false
+    let showHelp = false
 
     function copyAddress() {
         navigator.clipboard
@@ -37,8 +38,18 @@
 </script>
 
 <CloudCard title="nt_cloud.agents_title">
+    <div class="help" slot="action">
+        <MaterialButton icon="help" title="nt_cloud.agents_help" isActive={showHelp} white={!showHelp} on:click={() => (showHelp = !showHelp)} />
+    </div>
+
     <div class="content">
-        <p class="info"><T id="nt_cloud.agents_info" /></p>
+        {#if showHelp}
+            <div class="info">
+                <p><T id="nt_cloud.agents_info" /></p>
+                <p><T id="nt_cloud.agents_steps" /></p>
+                <p><T id="nt_cloud.agents_viewer" /></p>
+            </div>
+        {/if}
 
         <p class="label"><T id="nt_cloud.agents_address" /></p>
         <p class="address">{address}</p>
@@ -56,8 +67,6 @@
         {:else}
             <p class="info"><T id="nt_cloud.agents_ask_owner" /></p>
         {/if}
-
-        <p class="info steps"><T id="nt_cloud.agents_steps" /></p>
     </div>
 </CloudCard>
 
@@ -68,13 +77,24 @@
         gap: 8px;
         padding: 14px 16px;
     }
+    .help {
+        position: absolute;
+        top: 0;
+        bottom: 0;
+        inset-inline-end: 6px;
+        display: flex;
+        align-items: center;
+    }
     .info {
+        display: flex;
+        flex-direction: column;
+        gap: 8px;
         line-height: 1.5;
         white-space: normal;
         color: var(--text-muted);
     }
-    .steps {
-        font-size: 12px;
+    .info p {
+        white-space: normal;
     }
     .label {
         font-size: 12px;
