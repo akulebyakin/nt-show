@@ -56,7 +56,8 @@ async function openAndroid() {
     let socket = ""
     for (let i = 0; i < 60 && !socket; i++) {
         await wait(1000)
-        const pid = adb("shell", "pidof", PACKAGE).toString().trim()
+        // pidof fails while the app is still starting
+        const pid = adb("shell", `pidof ${PACKAGE} || true`).toString().trim()
         if (pid && adb("shell", "cat", "/proc/net/unix").toString().includes(`webview_devtools_remote_${pid}`)) socket = `webview_devtools_remote_${pid}`
     }
     if (!socket) throw new Error("the app's WebView DevTools socket did not appear: is this a debug build?")
