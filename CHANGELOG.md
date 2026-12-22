@@ -11,6 +11,7 @@ A short summary of what changes in each NT Show version. The same text goes into
 - **NT Show icon for AI agents.** Claude, ChatGPT and other AI apps now show the NT Show icon next to the NT Cloud connector instead of a blank placeholder. The sign-in page for an AI agent has the icon too.
 - **Your own themes.** Set up a slide the way you like and press "Create a theme from this slide" in the editor's Theme tab (or right-click a slide): the font, text position, objects and background become a theme for any song. Your themes come first in the list.
 - **Themes are easy to edit.** Point at any theme and press the pencil to change its font, text position, number of objects and background. The editor now shows which theme is open, lets you rename it, make a copy or use it in the song, and takes you back to the song with the changes already applied. Right-click a theme to rename, duplicate or delete it.
+- **Shorter "AI agents" card.** The NT Cloud settings now show only the address and the connection code. Press the question mark next to the title to see how to connect an agent.
 
 ## 0.1.2 — December 21, 2026
 
