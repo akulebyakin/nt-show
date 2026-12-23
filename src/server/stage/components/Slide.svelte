@@ -2,7 +2,8 @@
     import { getStyleResolution } from "../../common/util/getStyleResolution"
     import { clone } from "../../common/util/helpers"
     import { getSlideTextItems, shouldItemBeShown } from "../util/itemHelpers"
-    import { output, stageLayout } from "../util/stores"
+    import ScreenMessage from "../../../frontend/components/stage/message/ScreenMessage.svelte"
+    import { output, stageLayout, stageMessage } from "../util/stores"
     import Stagebox from "./Stagebox.svelte"
     import Zoomed from "./Zoomed.svelte"
 
@@ -69,10 +70,13 @@
             <!-- {/key} -->
         {/if}
     </div>
+
+    <ScreenMessage message={$stageMessage} />
 </div>
 
 <style>
     .main {
+        position: relative;
         display: flex;
         flex-direction: column;
         height: 100%;

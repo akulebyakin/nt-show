@@ -16,6 +16,7 @@ import { getLayoutRef } from "../helpers/show"
 import { _show } from "../helpers/shows"
 import { createTagItems, getSelectedTagIds } from "../helpers/tags"
 import { type ContextMenuItem } from "./contextMenus"
+import { getQuickActionItems } from "./quickActions"
 
 const loadActions = {
     enabled_drawer_tabs: (items: ContextMenuItem[]) => {
@@ -174,6 +175,7 @@ const loadActions = {
 
         return [...(suggested.length ? [...suggested.map((a) => ({ ...a, icon: "autofill" })), "SEPARATOR"] : []), ...sortItemsByLabel(items), ...(isParent ? ["SEPARATOR", { id: "none", label: "main.none", enabled: noGroup, style: "opacity: 0.8;" }] : [])]
     },
+    quick_actions: () => getQuickActionItems(), // NT Show
     actions: () => {
         const slideRef = getLayoutRef()?.[get(selected).data[0]?.index]
         const currentActions = slideRef?.data?.actions

@@ -11,6 +11,7 @@
     import MaterialButton from "../inputs/MaterialButton.svelte"
     import MaterialDropdown from "../inputs/MaterialDropdown.svelte"
     import MaterialTextInput from "../inputs/MaterialTextInput.svelte"
+    import Tip from "../main/Tip.svelte"
     import type { API_emitter } from "./api"
     import { formatData } from "./emitters"
     import MidiValues from "./MidiValues.svelte"
@@ -108,6 +109,18 @@
             const actionId = $popupData?.id
             if (!actionId) return
 
+            // NT Show: an action on a slide, template or overlay is not in the list of macros
+            if (!$actions[actionId]) {
+                const actionPopup = $popupData
+                updateValue("emitter", id)
+                // the action is saved before its window closes
+                setTimeout(() => {
+                    popupData.set({ name, id, actionData: actionPopup })
+                    activePopup.set("manage_emitters")
+                }, 100)
+                return
+            }
+
             actions.update((a) => {
                 a[actionId].name += `: ${name}`
                 const triggerId = a[actionId].triggers?.find((a) => a.includes("emit_action"))
@@ -129,6 +142,10 @@
         <MaterialButton title="titlebar.edit" icon="edit" on:click={editEmitter} />
     {/if}
 </InputRow>
+
+{#if !emittersList.length}
+    <Tip value="nt.no_emitters_tip" />
+{/if}
 
 {#if value.emitter}
     {#if emitter?.description}

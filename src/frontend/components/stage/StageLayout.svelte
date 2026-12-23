@@ -1,6 +1,6 @@
 <script lang="ts">
     import { onDestroy, setContext } from "svelte"
-    import { activePage, activeStage, allOutputs, currentOutputSettings, outputs, settingsTab, stageShows, toggleOutputEnabled } from "../../stores"
+    import { activePage, activeStage, allOutputs, currentOutputSettings, outputs, settingsTab, stageMessage, stageShows, toggleOutputEnabled } from "../../stores"
     import { getAccess } from "../../utils/profile"
     import ItemAddMenu from "../edit/ItemAddMenu.svelte"
     import { getSortedStageItems, shouldItemBeShown } from "../edit/scripts/itemHelpers"
@@ -18,6 +18,7 @@
     import Center from "../system/Center.svelte"
     import DropArea from "../system/DropArea.svelte"
     import Snaplines from "../system/Snaplines.svelte"
+    import ScreenMessage from "./message/ScreenMessage.svelte"
     import { getSlideTextItems, stageItemToItem, updateStageShow } from "./stage"
     import Stagebox from "./Stagebox.svelte"
 
@@ -177,6 +178,10 @@
             </Center>
         {/if}
     </div>
+
+    {#if !edit && outputId && !disableStagePreview}
+        <ScreenMessage message={$stageMessage} />
+    {/if}
 
     {#if edit && stageLayoutId}
         <FloatingInputs side="left" onlyOne>

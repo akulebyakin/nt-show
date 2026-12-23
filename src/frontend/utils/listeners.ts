@@ -5,6 +5,7 @@ import { midiInListen } from "../components/actions/midi"
 import { hidInListen } from "../components/actions/hid"
 import { getAllActiveOutputIds, getAllNormalOutputs, updateSyncedOutputs } from "../components/helpers/output"
 import { loadShows } from "../components/helpers/setShow"
+import { toClient } from "../components/stage/message/screenMessage"
 import { getShowCacheId, syncCachedShows, updateCachedShow, updateCachedShows, updateShowsList } from "../components/helpers/show"
 import {
     $,
@@ -51,6 +52,7 @@ import {
     showsCache,
     slideTimelineSpeedMultiplier,
     special,
+    stageMessage,
     stageShows,
     styles,
     syncedOutputs,
@@ -401,6 +403,10 @@ export function storeSubscriber() {
     livePrepare.subscribe((a) => {
         send(OUTPUT, ["LIVE_PREPARE"], a)
     })
+    stageMessage.subscribe((a) => {
+        send(OUTPUT, ["STAGE_MESSAGE"], a)
+        send(STAGE, ["STAGE_MESSAGE"], toClient(a, Date.now()))
+    })
 
     //
 
@@ -508,6 +514,8 @@ const initalOutputData = {
 }
 
 export function sendInitialOutputData() {
+    send(OUTPUT, ["STAGE_MESSAGE"], get(stageMessage))
+
     Object.keys(initalOutputData).forEach((KEY) => {
         const storeKey = initalOutputData[KEY]
 
