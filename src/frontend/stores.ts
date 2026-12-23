@@ -80,6 +80,7 @@ export const allOutputs: Writable<Outputs> = writable({}) // stage data in outpu
 export const activeScripture: Writable<{ id?: string; reference?: { book: number | string; chapters: (number | string)[]; verses: (number | string)[][] } }> = writable({})
 export const activeCanvaPresentation: Writable<{ designId: string; presentationName: string; slideCount?: number; thumbnail?: string; providerId?: ContentProviderId } | null> = writable(null)
 export const websiteAction: Writable<WebsiteAction | null> = writable(null)
+export const recordingShortcut: Writable<boolean> = writable(false) // waiting for keys in Settings > Shortcuts
 export const activeTriggerFunction: Writable<string> = writable("")
 export const guideActive: Writable<boolean> = writable(false)
 export const runningActions: Writable<string[]> = writable([])

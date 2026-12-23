@@ -1,7 +1,8 @@
 <!-- NT Show: run macros (actions) without opening the bin, drag one onto a slide to run it with the slide -->
 
 <script lang="ts">
-    import { actions, activePopup, popupData, runningActions, timelineRecordingAction } from "../../../stores"
+    import { actions, activePopup, os, popupData, runningActions, timelineRecordingAction } from "../../../stores"
+    import { formatCombo } from "../../../utils/keybindings/combos"
     import { translateText } from "../../../utils/language"
     import { getAccess } from "../../../utils/profile"
     import { getActionIcon, runAction } from "../../actions/actions"
@@ -52,14 +53,14 @@
 
                     <div class="context #action{isReadOnly ? '_readonly' : ''}">
                         <SelectElem id="action" data={action} draggable>
-                            <button class="macro" class:running={$runningActions.includes(action.id)} data-title="{action.name}<br>{translateText('nt.macro_hint')}" on:click={(e) => run(e, action)}>
+                            <button class="macro" class:running={$runningActions.includes(action.id)} data-title="{action.name}<br>{translateText('nt.macro_hint')}{action.keypressActivate ? `<br><b>${formatCombo(action.keypressActivate, $os.platform === 'darwin')}</b>` : ''}" on:click={(e) => run(e, action)}>
                                 {#if action.customIcon}
                                     <img src={action.customIcon} alt="" draggable="false" />
                                 {:else}
                                     <Icon id={action.shows?.length ? "slide" : getActionIcon(action.id)} size={0.9} white />
                                 {/if}
                                 <span class="name">{action.name || translateText("main.unnamed")}</span>
-                                {#if typeof action.keypressActivate === "string" && action.keypressActivate}
+                                {#if typeof action.keypressActivate === "string" && action.keypressActivate && action.keypressActivate.length <= 3}
                                     <span class="key">{action.keypressActivate}</span>
                                 {/if}
                             </button>

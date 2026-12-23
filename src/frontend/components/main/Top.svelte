@@ -1,5 +1,6 @@
 <script lang="ts">
     import { activeEdit, activePage, activeProfile, activeProject, activeShow, cloudUsers, dictionary, draw, drawTool, labelsDisabled, os, paintCache, profiles, quickSearchActive, saved, shows, special } from "../../stores"
+    import { getActionKeys } from "../../utils/keybindings/listener"
     import { getCloudUsers } from "../../utils/cloudSync"
     import { translateText } from "../../utils/language"
     import { getAccess } from "../../utils/profile"
@@ -45,6 +46,8 @@
             else activeEdit.set({ type: "show", slide: 0, items: [], showId: user.activeShow.id })
         }
     }
+
+    $: quickSearchKeys = getActionKeys("quick_search", $special)
 </script>
 
 <div class="top" class:drag={!isWindows} class:mac={$os.platform === "darwin"}>
@@ -68,7 +71,7 @@
     <button class="search" data-title={translateText("main.quick_search [Ctrl+K]", $dictionary)} on:click={() => quickSearchActive.set(true)}>
         <Icon id="search" size={1.1} white />
         <span class="placeholder"><T id="nt.search" /></span>
-        <span class="key">{$os.platform === "darwin" ? "⌘K" : "Ctrl K"}</span>
+        {#if quickSearchKeys}<span class="key">{quickSearchKeys}</span>{/if}
     </button>
 
     <div class="side right">

@@ -1,5 +1,6 @@
 <script lang="ts">
-    import { actions, actionTags, activeActionTagFilter, activePopup, labelsDisabled, popupData, runningActions, special, timelineRecordingAction } from "../../../stores"
+    import { actions, actionTags, activeActionTagFilter, activePopup, labelsDisabled, os, popupData, runningActions, special, timelineRecordingAction } from "../../../stores"
+    import { formatCombo } from "../../../utils/keybindings/combos"
     import { translateText } from "../../../utils/language"
     import { getAccess } from "../../../utils/profile"
     import { getActionIcon, runAction } from "../../actions/actions"
@@ -121,7 +122,7 @@
                                             {action.name || "—"}
                                         {/if}
                                         {#if action.keypressActivate}
-                                            <span class="key">{action.keypressActivate}</span>
+                                            <span class="key">{formatCombo(action.keypressActivate, $os.platform === "darwin")}</span>
                                         {/if}
                                     </span>
                                 </span>
