@@ -1,4 +1,5 @@
 <script lang="ts">
+    import { resolveSettings } from "../../helpers/placedMediaData"
     import { Main } from "../../../../types/IPC/Main"
     import type { MediaStyle } from "../../../../types/Main"
     import type { Media, MediaType, Overlay, SlideAction } from "../../../../types/Show"
@@ -75,9 +76,10 @@
         }
     }
 
-    let bgs: (Media & { count: number })[] = []
+    $: libraryMedia = $media
+    let bgs: (Media & { count: number; mediaIds: string[] })[] = []
     $: if (layoutBackgrounds.length) {
-        let tempBackgrounds: { [key: string]: Media & { count: number } } = {}
+        let tempBackgrounds: { [key: string]: Media & { count: number; mediaIds: string[] } } = {}
         layoutBackgrounds.forEach((a) => {
             if (!show.media?.[a]) return
 
@@ -85,9 +87,12 @@
 
             let type = (show.media[a].type || getMediaType(getExtension(path))) as MediaType
 
-            let pathId = path.slice(0, 150)
-            if (tempBackgrounds[pathId]) tempBackgrounds[pathId].count++
-            else tempBackgrounds[pathId] = { id: a, name: "—", ...show.media[a], path, type, count: 1 }
+            // the same file can have different settings
+            let pathId = path.slice(0, 150) + JSON.stringify(show.media[a].settings || "")
+            if (tempBackgrounds[pathId]) {
+                tempBackgrounds[pathId].count++
+                if (!tempBackgrounds[pathId].mediaIds.includes(a)) tempBackgrounds[pathId].mediaIds.push(a)
+            } else tempBackgrounds[pathId] = { id: a, name: "—", ...show.media[a], path, type, count: 1, mediaIds: [a] }
         })
         bgs = sortByName(Object.values(tempBackgrounds))
     } else bgs = []
@@ -193,7 +198,8 @@
                 {@const media = newMedia[background.path || ""] || {}}
 
                 <!-- TODO: cameras -->
-                {@const mediaStyle = getMediaStyle(media.data, outputStyle)}
+                {@const settings = resolveSettings(libraryMedia[background.path || ""], background.settings)}
+                {@const mediaStyle = getMediaStyle(settings, outputStyle)}
 
                 <SelectElem id="media" data={{ ...background, path: media.path || background.path }} draggable>
                     <div class="media_item item context #show_media" class:active={findMatchingOut(media.path || "", $outputs)}>
@@ -204,10 +210,10 @@
                             on:click={() => {
                                 if (!$outLocked) {
                                     let style = clone(mediaStyle)
-                                    style.fit = media.data?.fit || ""
+                                    style.fit = settings.fit || ""
                                     delete style.fitOptions
 
-                                    setOutput("background", { path: media.path, type: background.type, loop: background.loop !== false, muted: background.muted !== false, ...style })
+                                    setOutput("background", { path: media.path, type: background.type, loop: background.loop !== false, muted: background.muted !== false, ...style, settings, placed: { type: "show", showId: $activeShow?.id || "", mediaIds: background.mediaIds } })
                                 }
                             }}
                         >

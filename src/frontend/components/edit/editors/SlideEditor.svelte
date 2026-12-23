@@ -1,4 +1,5 @@
 <script lang="ts">
+    import { resolveSettings } from "../../helpers/placedMediaData"
     import { sanitizeHtml } from "../../../utils/sanitize"
     import { onMount } from "svelte"
     import type { MediaStyle } from "../../../../types/Main"
@@ -82,7 +83,7 @@
         })
     }
 
-    $: background = bgId && currentShowId ? currentShow?.media[bgId] : Slide?.settings?.backgroundImage ? { path: Slide.settings.backgroundImage, type: $playerVideos[Slide.settings.backgroundImage] ? "player" : getMediaType(getExtension(Slide.settings.backgroundImage)), id: "" } : null
+    $: background = bgId && currentShowId ? currentShow?.media[bgId] : Slide?.settings?.backgroundImage ? { path: Slide.settings.backgroundImage, type: $playerVideos[Slide.settings.backgroundImage] ? "player" : getMediaType(getExtension(Slide.settings.backgroundImage)), id: "", settings: Slide.settings.backgroundSettings } : null
     $: backgroundPath = background?.path || ""
     // $: slideOverlays = layoutSlide.overlays || []
 
@@ -118,7 +119,7 @@
     $: currentStyle = $styles[currentOutput?.style || ""] || {}
 
     let mediaStyle: MediaStyle = {}
-    $: if (mediaPath) mediaStyle = getMediaStyle($media[bgPath], currentStyle)
+    $: if (mediaPath) mediaStyle = getMediaStyle(resolveSettings($media[bgPath], background?.settings), currentStyle)
 
     $: {
         if (active.length) setTimeout(updateStyles)

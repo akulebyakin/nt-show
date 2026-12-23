@@ -39,6 +39,9 @@
         setTimeout(() => customActionActivation("show_opened"), 50)
         previousId = $activeShow?.id
     }
+
+    // a picture or video is open: show its settings
+    $: isMediaOpen = ($activeShow?.type === "video" || $activeShow?.type === "image") && !$focusMode
 </script>
 
 <div class="column">
@@ -108,7 +111,7 @@
             </div>
 
             <Resizeable id="rightPanel" defaultWidth={PANEL_WIDTHS.rightPanel} let:width side="right">
-                <div class="right" class:row={width > DEFAULT_WIDTH * 1.8} class:scroll={page === "show" && width <= DEFAULT_WIDTH * 1.8}>
+                <div class="right" class:row={width > DEFAULT_WIDTH * 1.8} class:scroll={page === "show" && width <= DEFAULT_WIDTH * 1.8} class:hasMediaTools={isMediaOpen}>
                     <Preview />
                     {#if page === "show"}
                         {#if $activeShow && ($activeShow.type === "show" || $activeShow.type === undefined) && !$focusMode}
@@ -117,6 +120,14 @@
                             {:else}
                                 <PanelSection id="showTools" class="showTools" title="nt.show_tools" collapsible closedByDefault>
                                     <div class="showToolsContent"><ShowTools /></div>
+                                </PanelSection>
+                            {/if}
+                        {:else if isMediaOpen}
+                            {#if width > DEFAULT_WIDTH * 1.8}
+                                <LazyLoad component={() => import("./components/edit/MediaPreviewTools.svelte")} show />
+                            {:else}
+                                <PanelSection id="mediaTools" class="mediaTools" title="nt.background_settings" collapsible>
+                                    <div class="showToolsContent mediaToolsContent"><LazyLoad component={() => import("./components/edit/MediaPreviewTools.svelte")} show /></div>
                                 </PanelSection>
                             {/if}
                         {/if}
@@ -231,12 +242,22 @@
     .right.scroll :global(#previewArea) {
         display: contents;
     }
+    /* settings of the open background: right below the preview */
+    .right.scroll.hasMediaTools :global(#previewArea > :not(.fixed)) {
+        order: 2;
+    }
+    .right.scroll :global(.mediaTools) {
+        order: 1;
+    }
     .showToolsContent {
         position: relative;
         height: 340px;
         border: 1px solid var(--border);
         border-radius: 6px;
         overflow: hidden;
+    }
+    .showToolsContent.mediaToolsContent {
+        height: 480px;
     }
 
     .right :global(.border) {

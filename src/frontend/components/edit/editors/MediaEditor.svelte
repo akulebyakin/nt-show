@@ -1,9 +1,11 @@
 <script lang="ts">
     import type { MediaStyle } from "../../../../types/Main"
-    import { activeEdit, activeShow, media, outputs, playingVideoState, styles } from "../../../stores"
+    import { activeEdit, activeShow, media, outputs, playingVideoState, projects, projectTemplates, showsCache, styles } from "../../../stores"
     import Icon from "../../helpers/Icon.svelte"
     import { getExtension, getMedia, getMediaStyle, getMediaType } from "../../helpers/media"
     import { getCurrentStyle, getFirstActiveOutput, getResolution } from "../../helpers/output"
+    import { getEditedPlace, getOwnSettings } from "../../helpers/placedMedia"
+    import { resolveSettings } from "../../helpers/placedMediaData"
     import FloatingInputs from "../../input/FloatingInputs.svelte"
     import MaterialButton from "../../inputs/MaterialButton.svelte"
     import { VideoPlayer } from "../../media/video/videoPlayer"
@@ -54,7 +56,10 @@
     // get styling
     let mediaStyle: MediaStyle = {}
     $: mediaId = $activeEdit.id && $activeEdit.type === "media" ? $activeEdit.id : $activeShow?.id && ($activeShow.type === "image" || $activeShow.type === "video") ? $activeShow.id : ""
-    $: if (mediaId) mediaStyle = getMediaStyle($media[mediaId], outputStyle)
+    // a background that is already added has its own settings
+    $: placed = $projects && $projectTemplates ? getEditedPlace($activeEdit, $activeShow, mediaId) : null
+    $: settings = placed && $showsCache && $styles ? resolveSettings($media[mediaId], getOwnSettings(placed)) : $media[mediaId]
+    $: if (mediaId) mediaStyle = getMediaStyle(settings, outputStyle)
 </script>
 
 <div class="parent" style="display: flex;flex-direction: column;height: 100%;" bind:offsetWidth={width} bind:offsetHeight={height}>

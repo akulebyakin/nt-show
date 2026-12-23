@@ -1,5 +1,6 @@
 /* eslint no-shadow: 0 */
 
+import { getNewPlaceSettings, withPlaceSettings } from "./placedMedia"
 import { get, type Writable } from "svelte/store"
 import { uid } from "uid"
 import type { History } from "../../../types/History"
@@ -184,7 +185,7 @@ export const dropActions = {
                     }
 
                     const name: string = a.name || getFileName(path)
-                    return { name: removeExtension(name), id: path, type }
+                    return withPlaceSettings({ name: removeExtension(name), id: path, type }, path)
                 })
                 .filter(Boolean)
 
@@ -496,7 +497,7 @@ export const dropActions = {
             if (!files[drop.id]?.includes(getExtension(mediaPath))) return
 
             const templateSettings = get(templates)[templateId]?.settings || {}
-            const newData = { key: "settings", data: { ...templateSettings, backgroundPath: mediaPath } }
+            const newData = { key: "settings", data: { ...templateSettings, backgroundPath: mediaPath, backgroundSettings: getNewPlaceSettings(mediaPath) } }
 
             history({ id: "UPDATE", newData, oldData: { id: templateId }, location: { page: "edit", id: "template_settings", override: templateId } })
 
@@ -811,7 +812,7 @@ const slideDrop = {
             if (keys.ctrlKey) {
                 const slideSettings = _show().slides([slideId]).get("settings")
                 const oldData = { style: clone(slideSettings) }
-                newData = { style: { ...clone(slideSettings), backgroundImage: newData.path } }
+                newData = { style: { ...clone(slideSettings), backgroundImage: newData.path, backgroundSettings: newData.settings || getNewPlaceSettings(newData.path) } }
 
                 history({ id: "slideStyle", oldData, newData, location: { page: "edit", show: get(activeShow)!, slide: slideId } })
                 return

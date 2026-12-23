@@ -16,6 +16,7 @@ import type { AIProviderId, AiSetupOptions, EngineStatus } from "../ai/Ai"
 import type { SttEngineOptions } from "../ai/AiSettings"
 import type { ErrorLog, FileFolder, LessonsData, LyricSearchResult, MainFilePaths, Media, MediaCodecInfo, OS, SpotifyState, Subtitle } from "../Main"
 import type { NtMediaFile, NtMediaResult, NtMediaStatus, NtMediaTransfer } from "../NtCloud"
+import type { NtPhoneFile } from "../NtPhone"
 import type { Output } from "../Output"
 import type { Folders, Projects } from "../Projects"
 import type { Dictionary, Resolution, Themes } from "../Settings"
@@ -138,6 +139,7 @@ export enum Main {
     SEND_MIDI = "SEND_MIDI",
     RECEIVE_MIDI = "RECEIVE_MIDI",
     CLOSE_MIDI = "CLOSE_MIDI",
+    SET_MIDI_CUES = "SET_MIDI_CUES",
     GET_HID_DEVICES = "GET_HID_DEVICES",
     RECEIVE_HID = "RECEIVE_HID",
     CLOSE_HID = "CLOSE_HID",
@@ -173,6 +175,7 @@ export enum Main {
     NT_MEDIA_UPLOAD = "NT_MEDIA_UPLOAD",
     NT_MEDIA_DOWNLOAD = "NT_MEDIA_DOWNLOAD",
     NT_MEDIA_STATUS = "NT_MEDIA_STATUS",
+    NT_PHONE_FILES = "NT_PHONE_FILES",
     WATCH_FOLDERS = "WATCH_FOLDERS",
     GOOGLE_DRIVE_FOLDER = "GOOGLE_DRIVE_FOLDER",
     // Provider-based routing
@@ -277,6 +280,7 @@ export interface MainSendPayloads {
     [Main.SEND_MIDI]: any
     [Main.RECEIVE_MIDI]: any
     [Main.CLOSE_MIDI]: { id: string }
+    [Main.SET_MIDI_CUES]: { enabled: boolean; input?: string }
     [Main.GET_HID_DEVICES]: undefined
     [Main.RECEIVE_HID]: { path: string }
     [Main.CLOSE_HID]: { path: string }
@@ -310,6 +314,7 @@ export interface MainSendPayloads {
     [Main.NT_MEDIA_HASH]: { path: string }
     [Main.NT_MEDIA_UPLOAD]: NtMediaTransfer
     [Main.NT_MEDIA_DOWNLOAD]: NtMediaTransfer
+    [Main.NT_PHONE_FILES]: { folders: string[] }
     [Main.WATCH_FOLDERS]: { paths: string[] }
     // Provider-based routing
     [Main.PROVIDER_LOAD_SERVICES]: { providerId: ContentProviderId; cloudOnly?: boolean; data?: any }
@@ -442,6 +447,7 @@ export interface MainReturnPayloads {
     [Main.NT_MEDIA_UPLOAD]: Promise<NtMediaResult>
     [Main.NT_MEDIA_DOWNLOAD]: Promise<NtMediaResult>
     [Main.NT_MEDIA_STATUS]: Promise<NtMediaStatus>
+    [Main.NT_PHONE_FILES]: Promise<NtPhoneFile[]>
     [Main.GOOGLE_DRIVE_FOLDER]: Promise<string>
     // Provider-based routing
     [Main.PROVIDER_CONNECTIONS]: { [key in ContentProviderId]?: boolean }

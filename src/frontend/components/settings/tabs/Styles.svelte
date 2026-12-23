@@ -1,4 +1,6 @@
 <script lang="ts">
+    import type { PlacedMediaRef } from "../../../../types/Main"
+    import { getNewPlaceSettings } from "../../helpers/placedMedia"
     import { uid } from "uid"
     import type { AspectRatio, Resolution } from "../../../../types/Settings"
     import { activeDrawerTab, activeEdit, activePage, activeStyle, drawerTabsData, outputs, styles, templates } from "../../../stores"
@@ -95,7 +97,8 @@
 
     $: bgImage = currentStyle.backgroundImage
     function editBackgroundImage() {
-        activeEdit.set({ type: "media", id: bgImage, items: [] })
+        const placed: PlacedMediaRef = { type: "style", id: styleId || "default" }
+        activeEdit.set({ type: "media", id: bgImage, items: [], data: { placed } })
         activePage.set("edit")
     }
 
@@ -158,7 +161,16 @@
 <MaterialColorInput label="edit.background_color{templateBackground ? ' <span style="color: var(--text);opacity: 0.5;font-weight: normal;font-size: 0.6em;">settings.overrided_value<span>' : ''}" value={currentStyle.background || "#000000"} defaultValue="#000000" on:input={(e) => updateStyle(e, "background")} />
 
 <InputRow arrow={!!(currentStyle.backgroundImage && (currentStyle.clearStyleBackgroundOnText || activeLayers.includes("slide")))}>
-    <MaterialFilePicker label="edit.background_media{templateBackgroundImage && bgImage ? ' <span style="color: var(--text);opacity: 0.5;font-weight: normal;">settings.overrided_value<span>' : ''}" value={bgImage} filter={{ name: "Media files", extensions: mediaExtensions }} on:change={(e) => updateStyle(e, "backgroundImage")} allowEmpty />
+    <MaterialFilePicker
+        label="edit.background_media{templateBackgroundImage && bgImage ? ' <span style="color: var(--text);opacity: 0.5;font-weight: normal;">settings.overrided_value<span>' : ''}"
+        value={bgImage}
+        filter={{ name: "Media files", extensions: mediaExtensions }}
+        on:change={(e) => {
+            updateStyle(e, "backgroundImage")
+            updateStyle({ detail: getNewPlaceSettings(e.detail) || "" }, "backgroundSettings")
+        }}
+        allowEmpty
+    />
     {#if bgImage}
         <MaterialButton title="titlebar.edit" icon="edit" on:click={editBackgroundImage} />
     {/if}

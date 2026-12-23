@@ -1,4 +1,5 @@
 <script lang="ts">
+    import { resolveSettings } from "../helpers/placedMediaData"
     import { sanitizeHtml } from "../../utils/sanitize"
     import { onMount } from "svelte"
     import type { MediaStyle } from "../../../types/Main"
@@ -50,7 +51,7 @@
     $: isLessons = show?.reference?.type === "lessons"
 
     $: viewMode = isLessons ? "grid" : $slidesOptions.mode || "grid"
-    $: background = layoutSlide.background ? show.media[layoutSlide.background] : slide?.settings?.backgroundImage ? { path: slide.settings.backgroundImage } : null
+    $: background = layoutSlide.background ? show.media[layoutSlide.background] : slide?.settings?.backgroundImage ? { path: slide.settings.backgroundImage, settings: slide.settings.backgroundSettings } : null
 
     let ghostBackground: Media | null = null
     // don't show ghost slides above 40 when using optimized mode
@@ -85,6 +86,7 @@
 
     $: bg = clone(background || ghostBackground)
     $: bgPath = bg?.path || bg?.id || ""
+    $: bgSettings = (background || ghostBackground)?.settings
     $: if (bgPath && !disableThumbnails && $mediaRefresh >= 0) setTimeout(loadBackground)
     async function loadBackground() {
         mediaPath = bgPath
@@ -128,7 +130,7 @@
 
         mediaPath = media.path
         thumbnailPath = media.thumbnail
-        mediaStyle = getMediaStyle(media.data, currentStyle)
+        mediaStyle = getMediaStyle(resolveSettings(media.data, bgSettings), currentStyle)
 
         // when zoomed in show the full res image
         // if (columns < 3 && $activePage !== "edit") {
@@ -138,7 +140,7 @@
     }
 
     // updater
-    $: if (bgPath) mediaStyle = getMediaStyle($media[bgPath], currentStyle)
+    $: if (bgPath) mediaStyle = getMediaStyle(resolveSettings($media[bgPath], bgSettings), currentStyle)
 
     $: group = slide.group
     $: if (slide.globalGroup && $groups[slide.globalGroup]) {

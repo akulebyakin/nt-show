@@ -40,6 +40,7 @@ import { closeMain } from "../utils/close"
 import { addToMediaFolder, bundleMediaFiles, createFolder, getDataFolderPath, getDataFolderRoot, getFileInfo, getMediaCodec, getMediaSyncFolderPath, getMediaTracks, getPaths, getSimularPaths, loadFile, loadShowsAsync, locateMediaFile, openInSystem, readExifData, readFile, readFolder, readFolderContent, selectFiles, selectFilesDialog, selectFolder, setMediaSyncFolderPath, writeFile } from "../utils/files"
 import { listGraphicsDevices } from "../utils/gpu"
 import { getPerformanceMetrics } from "../utils/performance"
+import { listPhoneFiles } from "../utils/phoneFiles"
 import { getMachineId } from "../utils/helpers"
 import { LyricSearch } from "../utils/LyricSearch"
 import { deleteShows, deleteShowsNotIndexed, getAllShows, getEmptyShows, refreshAllShows } from "../utils/shows"
@@ -52,6 +53,7 @@ const lazy = {
     servers: () => require("../servers") as typeof import("../servers"),
     midi: () => require("../utils/midi") as typeof import("../utils/midi"),
     lightkey: () => require("../utils/lightkey") as typeof import("../utils/lightkey"),
+    midiCues: () => require("../utils/midiCues") as typeof import("../utils/midiCues"),
     hid: () => require("../utils/hid") as typeof import("../utils/hid"),
     timecode: () => require("../timecode/timecode") as typeof import("../timecode/timecode"),
     spotify: () => require("../utils/spotify") as typeof import("../utils/spotify"),
@@ -180,6 +182,7 @@ export const mainResponses: MainResponses = {
     [Main.SEND_MIDI]: (data) => lazy.midi().sendMidi(data),
     [Main.RECEIVE_MIDI]: (data) => lazy.midi().receiveMidi(data),
     [Main.CLOSE_MIDI]: (data) => lazy.midi().closeMidiInPorts(data.id),
+    [Main.SET_MIDI_CUES]: (data) => lazy.midiCues().setMidiCues(data),
     // HID
     [Main.GET_HID_DEVICES]: () => lazy.hid().getHidDevices(true),
     [Main.RECEIVE_HID]: (data) => lazy.hid().hidAwaitInput(data),
@@ -218,6 +221,7 @@ export const mainResponses: MainResponses = {
     [Main.NT_MEDIA_UPLOAD]: (data) => ntMediaUpload(data),
     [Main.NT_MEDIA_DOWNLOAD]: (data) => ntMediaDownload(data),
     [Main.NT_MEDIA_STATUS]: () => ntMediaStatus(),
+    [Main.NT_PHONE_FILES]: (data) => listPhoneFiles(data),
     [Main.WATCH_FOLDERS]: (data) => watchFolders(data),
     [Main.GOOGLE_DRIVE_FOLDER]: () => getGoogleDriveFolder(),
     // Provider-based routing

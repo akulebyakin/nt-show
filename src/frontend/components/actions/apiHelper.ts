@@ -1,8 +1,11 @@
+import { withPlaceSettings } from "../helpers/placedMedia"
+import { resolveSettings } from "../helpers/placedMediaData"
 import { getDocument, GlobalWorkerOptions } from "pdfjs-dist"
 import { get } from "svelte/store"
 import { STAGE } from "../../../types/Channels"
 import type { History } from "../../../types/History"
 import type { DropData, Selected, Variable } from "../../../types/Main"
+import type { ProjectShowRef } from "../../../types/Projects"
 import { isChannelRecording, startChannelRecording, stopAllChannelRecordings, stopChannelRecording, toggleChannelRecording } from "../../audio/audioChannelRecorder"
 import { clearAudio } from "../../audio/audioFading"
 import { AudioPlayer } from "../../audio/audioPlayer"
@@ -151,7 +154,11 @@ export async function startProjectItemByName(name: string) {
     // open
     selectProjectShow(match)
 
-    // play
+    await playProjectItem(item)
+}
+
+// play an item, a show has to be open already
+export async function playProjectItem(item: ProjectShowRef) {
     let outputId: string = getActiveOutputs(get(outputs), false, true, true)[0]
     let currentOutput = get(outputs)[outputId] || {}
 
@@ -168,7 +175,8 @@ export async function startProjectItemByName(name: string) {
     } else if (item.type === "image" || item.type === "video") {
         let outputStyle = get(styles)[currentOutput.style || ""]
         const mediaData = get(media)[item.id] || {}
-        const mediaStyle = getMediaStyle(mediaData, outputStyle)
+        const settings = resolveSettings(mediaData, item.settings)
+        const mediaStyle = getMediaStyle(settings, outputStyle)
 
         const videoType = getMediaLayerType(item.id, mediaStyle)
         const shouldLoop = videoType === "background" ? item.loop || true : false
@@ -177,7 +185,7 @@ export async function startProjectItemByName(name: string) {
         const isStandalone = videoType === "foreground" || (videoType !== "background" && (item.type === "image" || !shouldLoop))
         if (isStandalone) clearSlide(true)
 
-        let out = { path: item.id, muted: shouldBeMuted, loop: shouldLoop, startAt: 0, type: item.type, ...mediaStyle, isStandalone }
+        let out = { path: item.id, muted: shouldBeMuted, loop: shouldLoop, startAt: 0, type: item.type, ...mediaStyle, isStandalone, settings }
 
         setOutput("background", out)
     } else if (item.type === "pdf") {
@@ -1224,7 +1232,7 @@ export function addToProject(data: API_add_to_project) {
 
     projects.update((a) => {
         if (!a[data.projectId]?.shows) return a
-        a[data.projectId].shows.push({ ...(data.data || {}), id: data.id })
+        a[data.projectId].shows.push(withPlaceSettings({ ...(data.data || {}), id: data.id }, data.id))
         a[data.projectId].modified = Date.now()
         return a
     })

@@ -1,7 +1,9 @@
 <script lang="ts">
+    import { getOpenedProjectRef, getOwnSettings } from "../../helpers/placedMedia"
+    import { resolveSettings, withSettings } from "../../helpers/placedMediaData"
     import type { MediaStyle } from "../../../../types/Main"
     import type { ProjectShowRef } from "../../../../types/Projects"
-    import { activeShow, media, outLocked, outputs, playerVideos, styles } from "../../../stores"
+    import { activeShow, media, outLocked, outputs, playerVideos, projects, projectTemplates, styles } from "../../../stores"
     import { translateText } from "../../../utils/language"
     import Image from "../../drawer/media/Image.svelte"
     import Icon from "../../helpers/Icon.svelte"
@@ -45,7 +47,10 @@
 
     let mediaStyle: MediaStyle = {}
     $: mediaData = $media[mediaPath] || {}
-    $: if (show) mediaStyle = getMediaStyle(mediaData, currentStyle)
+    // an item in the playlist has its own settings
+    $: placed = $projects && $projectTemplates && show ? getOpenedProjectRef(show) : null
+    $: settings = placed ? resolveSettings(mediaData, getOwnSettings(placed)) : undefined
+    $: if (show) mediaStyle = getMediaStyle(withSettings(mediaData, settings), currentStyle)
 
     // layer type
     $: layerType = getMediaLayerType(mediaPath, mediaStyle)
@@ -71,7 +76,7 @@
                 <WebsiteShow id={show.id} />
             {/key}
         {:else if show.type === "video" || show.type === "player"}
-            <VideoShow {mediaPath} {show} {mediaStyle} />
+            <VideoShow {mediaPath} {show} {mediaStyle} {settings} {placed} />
         {:else}
             <div id={mediaPath} class="media context #media_preview" style="flex: 1;overflow: hidden;position: relative;">
                 {#if isStandalone && hasOutputWithoutBackground}
@@ -86,7 +91,7 @@
 
                         if (isStandalone) clearSlide(true)
 
-                        setOutput("background", { path: mediaPath, type: "image", ...mediaStyle, fit: mediaData.fit || "", isStandalone })
+                        setOutput("background", { path: mediaPath, type: "image", ...mediaStyle, fit: withSettings(mediaData, settings).fit || "", isStandalone, ...(settings ? { settings, placed } : {}) })
                     }}
                 >
                     {#if mediaStyle.fit === "blur"}

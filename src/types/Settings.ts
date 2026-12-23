@@ -1,4 +1,4 @@
-import type { MediaFit } from "./Main"
+import type { MediaFit, MediaSettings } from "./Main"
 import type { Transition } from "./Show"
 
 export interface Themes {
@@ -15,6 +15,7 @@ export interface Styles {
     layers?: StyleLayers[]
     background?: string
     backgroundImage?: string
+    backgroundSettings?: MediaSettings
     clearStyleBackgroundOnText?: boolean
     transition?: { [key: string]: Transition }
     fit?: MediaFit | null
