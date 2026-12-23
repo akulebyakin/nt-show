@@ -12,6 +12,7 @@
     import MetronomeInputs from "../drawer/audio/MetronomeInputs.svelte"
     import T from "../helpers/T.svelte"
     import { keysToID, sortByName } from "../helpers/array"
+    import LightInputs from "../light/LightInputs.svelte"
     import Tip from "../main/Tip.svelte"
     import MaterialButton from "../inputs/MaterialButton.svelte"
     import MaterialDropdown from "../inputs/MaterialDropdown.svelte"
@@ -170,6 +171,8 @@
 {:else if inputId === "stage_message"}
     <MaterialTextInput label="nt.message_text" value={value?.text || ""} on:change={(e) => updateValue("text", e)} />
     <MessageInputs value={value || {}} on:change={(e) => updateValue(e.detail.key, { detail: e.detail.value })} />
+{:else if inputId === "light"}
+    <LightInputs {actionId} value={value || {}} on:change={(e) => updateValue("", e)} />
 {:else if inputId === "camera"}
     <MaterialDropdown
         label="items.camera"
