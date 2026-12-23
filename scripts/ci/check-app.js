@@ -65,8 +65,14 @@ async function main() {
         await page.screenshot({ path: join(out, "editor.png") })
         // the list of installed fonts comes from a native module, which is only there in the built app
         if (executablePath) {
-            await page.locator(".textfield", { hasText: "Font family" }).locator(".dropdown-trigger").click()
-            await page.locator(".favorite-star").first().waitFor()
+            const openFonts = () => page.locator(".textfield", { hasText: "Font family" }).locator(".dropdown-trigger").click()
+            const firstFont = page.locator(".favorite-star").first()
+            await openFonts()
+            // the warning about video can come right now, and closing it closes the list too
+            await firstFont.waitFor({ timeout: 8000 }).catch(async () => {
+                await openFonts()
+                await firstFont.waitFor()
+            })
             const fonts = await page.locator(".favorite-star").count()
             if (fonts < 2) throw new Error(`Only ${fonts} font(s) in the list`)
             console.log(`✓ font list (${fonts} fonts)`)

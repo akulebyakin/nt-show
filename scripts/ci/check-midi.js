@@ -102,8 +102,12 @@ async function checkMidi(executablePath, out) {
 
         await page.locator('.top button[data-title^="Settings"]').click()
         await page.getByText("Connection", { exact: true }).first().click()
-        await page.getByText("MIDI from multitrack").first().click()
-        const status = () => page.locator(".popup .status").innerText()
+        // the warning about video can come at any moment and takes the place of the MIDI window
+        const status = async () => {
+            const text = page.locator(".popup .status")
+            if (!(await text.count())) await page.getByText("MIDI from multitrack").first().click()
+            return text.innerText()
+        }
         await waitFor("no device yet", async () => (await status()).includes(DEVICE) === false)
 
         device = isMac ? connectSystemDevice(sender) : await connectVirtualDevice(app)
@@ -121,6 +125,7 @@ async function checkMidi(executablePath, out) {
         await showSlide(1, 3, "Song A, 3")
         await showSlide(2, 1, "Song B, 1")
         await showSlide(0, 2, "Song B, 2")
+        await status()
         await page.screenshot({ path: join(out, "midi.png") })
 
         if (isMac) {
