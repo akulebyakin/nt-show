@@ -64,6 +64,25 @@ export class AudioPlaylist {
         AudioPlaylist.nextInternal("", -1, { crossfade, loop: playlist.loop !== false, autoNext: isEnding ? playlist.autoNext !== false : true })
     }
 
+    // NT Show: back to the start of the song, or to the previous one if it just started
+    static previous() {
+        const playlist = AudioPlaylist.getActivePlaylist()
+        if (get(outLocked) || !playlist) return
+
+        const active = get(activePlaylist)
+        const songs: string[] = active?.songs || []
+        const key = AudioPlaylist.getPlayingKey()
+        const startTime = AudioPlayer.getStartTime(AudioPlayer.getPath(key))
+        const previousIndex = (active?.index ?? 0) > 0 ? active.index - 1 : playlist.loop !== false ? songs.length - 1 : -1
+
+        if (previousIndex < 0 || previousIndex === active?.index || AudioPlayer.getTime(key) - startTime > 3) {
+            AudioPlayer.setTime(key, startTime)
+            return
+        }
+
+        AudioPlaylist.nextInternal("", previousIndex, { crossfade: Number(playlist.crossfade) || 0, loop: playlist.loop !== false })
+    }
+
     // the file path as stored in the playlist (used to find the position in the song list)
     static getPlayingPath(): string {
         return get(activePlaylist)?.active || ""
@@ -167,7 +186,7 @@ export class AudioPlaylist {
 
         // if (crossfade) isCrossfading = true
         const playlistId = get(activePlaylist)?.id || ""
-        const started = await AudioPlayer.start(nextSong, { name: "" }, { pauseIfPlaying: false, crossfade: data.crossfade, playlistCrossfade: true, startPaused: data.autoNext === false, volume: playlist.volume || 1, playlistId, playlistIndex: nextIndex })
+        const started = await AudioPlayer.start(nextSong, { name: "" }, { pauseIfPlaying: false, crossfade: data.crossfade, playlistCrossfade: true, startPaused: data.autoNext === false, volume: playlist.volume ?? 1, playlistId, playlistIndex: nextIndex })
 
         // skip songs that can't be played (e.g. moved/deleted files), so one missing file does not stop the playlist
         if (!started) {
@@ -186,7 +205,12 @@ export class AudioPlaylist {
             let songsList = playlist.songs || []
 
             const mode = playlist.mode
-            if (mode === "shuffle") songsList = shuffleArray(songsList)
+            if (mode === "shuffle") {
+                songsList = shuffleArray(songsList)
+                // NT Show: when a song was chosen, play that one and not the one that landed in its place
+                const chosen = audioPath ? songsList.indexOf(audioPath) : -1
+                if (chosen > -1 && startIndex > -1 && startIndex < songsList.length) [songsList[chosen], songsList[startIndex]] = [songsList[startIndex], songsList[chosen]]
+            }
 
             activePlaylist.update((a) => {
                 if (!a) a = {}

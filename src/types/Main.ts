@@ -433,6 +433,7 @@ export type Popups =
     | "variable"
     | "interaction_input"
     | "audio_stream"
+    | "choose_music"
     | "audio_effect"
     | "add_audio_effect"
     | "now_playing"
