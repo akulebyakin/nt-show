@@ -3,17 +3,19 @@
     import AddSheet from "./components/AddSheet.svelte"
     import Connect from "./components/Connect.svelte"
     import Edit from "./components/Edit.svelte"
+    import FilesPage from "./components/FilesPage.svelte"
     import MacrosSheet from "./components/MacrosSheet.svelte"
+    import Opening from "./components/Opening.svelte"
     import Remote from "./components/Remote.svelte"
     import Service from "./components/Service.svelte"
     import Settings from "./components/Settings.svelte"
     import TabBar from "./components/TabBar.svelte"
     import ThreeSlides from "./components/ThreeSlides.svelte"
     import { setupBackButton, setupKeyboard, setupStatusBar } from "./lib/native"
-    import { connect, openShow, outShow, status } from "./lib/remote"
+    import { connect, openShow, outShow, presentationStarted, status } from "./lib/remote"
     import { threeSlides } from "./lib/settings"
 
-    let tab: "remote" | "service" = "remote"
+    let tab: "remote" | "service" | "files" = "remote"
     let adding = false
     let addingMedia = false
     let settings = false
@@ -35,7 +37,7 @@
         }
     })
 
-    /** Android "Back": closes the editor or the sheet, then returns from the service to the remote. */
+    /** Android "Back": closes the editor or the sheet, then returns from the other tabs to the remote. */
     function back() {
         if (editing) editing = null
         else if (adding) adding = false
@@ -43,7 +45,7 @@
         else if (macros) macros = false
         else if (showApp && $threeSlides && menu) menu = false
         else if (showApp && $threeSlides) $threeSlides = false
-        else if (showApp && tab === "service") tab = "remote"
+        else if (showApp && tab !== "remote") tab = "remote"
         else return false
         return true
     }
@@ -55,6 +57,13 @@
     function openTab(name: typeof tab) {
         $threeSlides = false
         tab = name
+    }
+
+    // slides of a presentation went on the screen: show them
+    $: if ($presentationStarted) showSlides()
+    function showSlides() {
+        adding = false
+        tab = "remote"
     }
 
     // the slide being edited belongs to the song on screen or to the one open here
@@ -71,11 +80,14 @@
         {:else}
             {#if tab === "remote"}
                 <Remote on:service={() => (tab = "service")} on:edit={(e) => (editing = e.detail.slideId)} on:settings={() => (settings = true)} on:macros={() => (macros = true)} />
+            {:else if tab === "files"}
+                <FilesPage />
             {:else}
                 <Service on:started={() => (tab = "remote")} />
             {/if}
             <TabBar bind:tab on:add={() => add()} />
         {/if}
+        <Opening />
         {#if $status === "lost"}<div class="lost">Нет связи с Mac. Переподключаюсь…</div>{/if}
         {#if settings}<Settings on:close={() => (settings = false)} />{/if}
         {#if macros}<MacrosSheet on:close={() => (macros = false)} />{/if}

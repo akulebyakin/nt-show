@@ -65,12 +65,14 @@ export function layoutRefs(show: Show | null | undefined, layoutId?: string | nu
         const slide = show.slides?.[ls.id]
         if (!slide) return
         const color = groupColor(slide.color, slide.group, slide.globalGroup)
-        const group = groupName(slide.group, slide.globalGroup)
-        refs.push({ id: ls.id, index: refs.length, disabled: ls.disabled, end: ls.end, background: ls.background, group, color })
+        const name = groupName(slide.group, slide.globalGroup)
+        // pages of a presentation have no names ("."): number them
+        const group = () => (/[\p{L}\p{N}]/u.test(name) ? name : `Слайд ${refs.length + 1}`)
+        refs.push({ id: ls.id, index: refs.length, disabled: ls.disabled, end: ls.end, background: ls.background, group: group(), color })
         ;(slide.children || []).forEach((childId) => {
             if (Array.isArray(childId)) childId = childId[0]
             const data = ls.children?.[childId] || {}
-            refs.push({ id: childId, index: refs.length, parent: ls.id, disabled: data.disabled, end: data.end, background: data.background || ls.background, group, color })
+            refs.push({ id: childId, index: refs.length, parent: ls.id, disabled: data.disabled, end: data.end, background: data.background || ls.background, group: group(), color })
         })
     })
     return refs
@@ -108,7 +110,10 @@ export function slidePlainText(show: Show, slideId: string): string {
 
 /** The slide is a picture (PDF, PowerPoint, a photo) and not just words: it has to be drawn as it is. */
 export function isPictureSlide(show: Show | null, slideId: string): boolean {
-    const items = show?.slides?.[slideId]?.items || []
+    const slide = show?.slides?.[slideId]
+    const items = slide?.items || []
+    // a page of an imported PDF: only a background
+    if (slide && !items.length) return layoutRefs(show).some((ref) => ref.id === slideId && !!ref.background)
     return items.some((item) => (item.type || "text") !== "text") || (items.length > 0 && !slideWords(show, slideId))
 }
 

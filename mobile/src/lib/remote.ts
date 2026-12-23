@@ -26,6 +26,7 @@ export const outSlide = writable<number | null>(null)
 export const outLayout = writable<string>("")
 /** background media playing on the Mac's screen (video or picture behind the words) */
 export const outBackground = writable<string>("")
+export const outBackgroundType = writable<string>("")
 export const cleared = writable<{ all?: boolean; slide?: boolean; background?: boolean; overlays?: boolean; audio?: boolean }>({})
 /** the song open on the phone (Пульт). Follows the screen until the user picks another one. */
 export const openShowId = writable<string>("")
@@ -180,6 +181,7 @@ export function clearLayer(layer: "background" | "overlays" | "audio" | "all") {
 export function playMediaNow(path: string, type: string) {
     if (type === "audio") return send("API:play_audio", { path })
     outBackground.set(path)
+    outBackgroundType.set(type)
     cleared.update((c) => ({ ...c, background: false, all: false }))
     requestThumbnail(path)
     send("API:play_media", { path, data: { type } })
@@ -197,6 +199,8 @@ export function startItem(index: number, fromEnd = false) {
         startWhenLoaded(item.id, fromEnd)
     } else if (["video", "image", "audio", "player"].includes(item.type)) {
         send("API:play_media", { path: item.id, index })
+    } else if (item.type === "pdf") {
+        openPresentation(item.id, "screen")
     }
 }
 function startWhenLoaded(id: string, fromEnd: boolean, tries = 0) {
@@ -250,6 +254,51 @@ export function searchShows(query: string) {
 export function loadMediaFolder(id: string, path = "") {
     send("GET_MEDIA_FOLDER", { id, path })
 }
+
+// --- files of the computer ---
+
+export interface ComputerFile {
+    path: string
+    name: string
+    folder: string
+    type: "image" | "video" | "presentation"
+    modified: number
+    showId?: string
+}
+/** every picture, video and presentation; null until the computer answers (an older NT Show never does) */
+export const files = writable<ComputerFile[] | null>(null)
+export function loadFiles() {
+    send("GET_PHONE_FILES")
+}
+
+/** the presentation being turned into slides (the first time it takes a few seconds), or the one that could not be read */
+export const opening = writable<{ path: string; then: "screen" | "service"; failed?: boolean } | null>(null)
+/** changes when slides of a presentation went on the screen */
+export const presentationStarted = writable(0)
+
+let openingTimer: any = null
+export function openPresentation(path: string, then: "screen" | "service") {
+    opening.set({ path, then })
+    send("OPEN_PRESENTATION", { path })
+    clearTimeout(openingTimer)
+    openingTimer = setTimeout(() => opening.update((o) => o && { ...o, failed: true }), 130 * 1000)
+}
+
+/** the video on the screen; null until the computer answers */
+export const video = writable<{ duration: number; time: number; paused: boolean; loop: boolean; muted: boolean } | null>(null)
+export function loadVideo() {
+    send("API:get_playing_video_state")
+}
+export function controlVideo(action: "toggle_playing_video" | "toggle_media_mute" | "toggle_media_loop") {
+    const key = { toggle_playing_video: "paused", toggle_media_mute: "muted", toggle_media_loop: "loop" }[action] as "paused" | "muted" | "loop"
+    video.update((v) => v && { ...v, [key]: !v[key] })
+    send(`API:${action}`)
+}
+export function seekVideo(seconds: number) {
+    video.update((v) => v && { ...v, time: seconds })
+    send("API:video_seekto", { seconds })
+}
+
 /** ids of songs matching the search, best first (null = no search) */
 export const searchResults = writable<string[] | null>(null)
 
@@ -280,6 +329,25 @@ export const mediaFolder = writable<{ id: string; path: string; parent: string |
 // --- incoming ---
 
 const receivers: { [channel: string]: (data: any) => void } = {
+    GET_PHONE_FILES: (data) => {
+        if (Array.isArray(data)) files.set(data)
+    },
+    OPEN_PRESENTATION: (data) => {
+        const wanted = get(opening)
+        // another one was tapped meanwhile
+        if (!data?.path || wanted?.path !== data.path) return
+        clearTimeout(openingTimer)
+        if (!data.showId) return opening.set({ ...wanted!, failed: true })
+        opening.set(null)
+        files.update((list) => list && list.map((f) => (f.path === data.path ? { ...f, showId: data.showId } : f)))
+        if (wanted!.then === "service") return addSongToService(data.showId)
+        openSong(data.showId)
+        startWhenLoaded(data.showId, false)
+        presentationStarted.update((n) => n + 1)
+    },
+    "API:get_playing_video_state": (data) => {
+        if (data && typeof data === "object") video.set(data)
+    },
     "API:get_actions": (data) => {
         if (Array.isArray(data)) macros.set(data)
     },
@@ -348,6 +416,7 @@ const receivers: { [channel: string]: (data: any) => void } = {
     OUT_DATA: (data) => {
         const bg = data?.background?.path || data?.background?.id || ""
         outBackground.set(bg)
+        outBackgroundType.set(data?.background?.type || "")
         if (bg) requestThumbnail(bg)
         const slide = data?.slide
         if (slide && slide.id && slide.id !== "temp") {

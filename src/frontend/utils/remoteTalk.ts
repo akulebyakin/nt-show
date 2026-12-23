@@ -16,6 +16,7 @@ import { REMOTE } from "./../../types/Channels"
 import { actions, actionTags, activePage, activeProject, activeShow, activeTimers, audioChannelsData, audioRouting, categories, connections, dictionary, folders, language, openedFolders, outLocked, outputs, overlayCategories, overlays, playerVideos, projects, runningActions, scriptures, serverData, shows, showsCache, sortedShowsList, styles, templateCategories, templates, theme, themes, timers, variables, variableTags } from "./../stores"
 import { lastClickTime } from "./common"
 import { translateText } from "./language"
+import { getPhoneFiles, openPresentation } from "./phoneFiles"
 import { getRemoteMediaFolder, getRemoteMediaFolders } from "./remoteMedia"
 import { send } from "./request"
 import { formatSearch, showSearch } from "./search"
@@ -378,6 +379,19 @@ export const receiveREMOTE: any = {
     },
     GET_MEDIA_FOLDER: async (msg: ClientMessage) => {
         msg.data = await getRemoteMediaFolder(String(msg.data?.id || ""), String(msg.data?.path || ""))
+        return msg
+    },
+    // NT Show phone app: one list of all the files, and a presentation turned into slides
+    GET_PHONE_FILES: async (msg: ClientMessage) => {
+        msg.data = await getPhoneFiles()
+        return msg
+    },
+    OPEN_PRESENTATION: async (msg: ClientMessage) => {
+        const path = String(msg.data?.path || "")
+        const showId = await openPresentation(path).catch(() => "")
+        // phones don't hear about new shows by themselves
+        if (showId) send(REMOTE, ["SHOWS"], get(shows))
+        msg.data = { path, showId }
         return msg
     },
     GET_AUDIO_MIXER: (msg: any) => {

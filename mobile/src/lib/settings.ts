@@ -54,3 +54,8 @@ export const threeSlidesLayout = remember("threeSlidesLayout", writable<{ wide: 
 
 /** tapping a picture or a video in the "+" window: put it on the screen now, or add it to the service */
 export const mediaAction = remember("mediaAction", writable<"screen" | "service">(read("mediaAction") === "service" ? "service" : "screen"))
+
+/** what the list of files shows */
+export type FileKind = "all" | "image" | "video" | "presentation" | "folders"
+const kinds: FileKind[] = ["all", "image", "video", "presentation", "folders"]
+export const fileKind = remember("fileKind", writable<FileKind>(kinds.includes(read("fileKind")) ? read("fileKind") : "all"))
