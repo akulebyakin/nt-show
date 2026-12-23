@@ -7,6 +7,7 @@
     import { translateText } from "../../../utils/language"
     import { startRemoteController, stopRemoteController } from "../../../utils/remoteController"
     import { contentProviderSync } from "../../../utils/startup"
+    import { getMidiCuesSettings, updateMidiCues } from "../../actions/midiCues"
     import { keysToID, sortByName } from "../../helpers/array"
     import Icon from "../../helpers/Icon.svelte"
     import { checkWindowCapture } from "../../helpers/output"
@@ -215,6 +216,15 @@
         }
     }
 
+    // MIDI cues
+
+    $: midiCues = getMidiCuesSettings($special)
+
+    function toggleMidiCues(enabled: boolean) {
+        updateMidiCues({ enabled })
+        if (enabled) activePopup.set("midi_cues")
+    }
+
     // OBS Controller
 
     let obsWasDisabled = !$obsData.enabled
@@ -282,6 +292,18 @@
     </MaterialButton>
 
     <MaterialToggleSwitch label="" checked={$special.remoteController} on:change={(e) => toggleRemoteController(e.detail)} />
+</InputRow>
+
+<InputRow>
+    <MaterialButton style="flex: 1;justify-content: space-between;" disabled={!midiCues.enabled} on:click={() => activePopup.set("midi_cues")}>
+        <span style="display: flex;align-items: center;justify-content: center;gap: 15px;">
+            <Icon id="music" size={1.1} />
+
+            <T id="popup.midi_cues" />
+        </span>
+    </MaterialButton>
+
+    <MaterialToggleSwitch label="" checked={midiCues.enabled} on:change={(e) => toggleMidiCues(e.detail)} />
 </InputRow>
 
 {#if !$providerConnections.planningcenter && (!$providerConnections.churchApps || cloudOnly.churchApps) && !$providerConnections.amazinglife && !$providerConnections.onstage}

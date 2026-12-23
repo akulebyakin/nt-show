@@ -83,6 +83,7 @@ import SelectStyle from "../components/main/popups/SelectStyle.svelte"
 import SelectTemplate from "../components/main/popups/SelectTemplate.svelte"
 import SetTime from "../components/main/popups/SetTime.svelte"
 import Shortcuts from "../components/main/popups/Shortcuts.svelte"
+import MidiCues from "../components/main/popups/MidiCues.svelte"
 import SlideMidi from "../components/main/popups/SlideMidi.svelte"
 import SlideShortcut from "../components/main/popups/SlideShortcut.svelte"
 import SyncFolders from "../components/main/popups/SyncFolders.svelte"
@@ -177,6 +178,7 @@ export const popups: { [key in Popups]: ComponentType } = {
     category_action: CategoryAction,
     custom_action: CustomAction,
     slide_midi: SlideMidi,
+    midi_cues: MidiCues,
     connect: Connect,
     cloud_sync: CloudSync,
     cloud_update: CloudUpdate,
