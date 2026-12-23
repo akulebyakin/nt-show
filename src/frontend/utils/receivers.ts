@@ -54,6 +54,7 @@ import {
     presenting,
     slideTimelineSpeedMultiplier,
     special,
+    stageMessage,
     stageShows,
     styles,
     renderGroups,
@@ -266,7 +267,8 @@ export const receiveOUTPUTasOUTPUT: any = {
     },
 
     COLORBARS: (a: any) => colorbars.set(a),
-    LIVE_PREPARE: (a: any) => livePrepare.set(a)
+    LIVE_PREPARE: (a: any) => livePrepare.set(a),
+    STAGE_MESSAGE: (a: any) => stageMessage.set(a)
 }
 
 // NDI

@@ -19,6 +19,7 @@
     import MaterialToggleSwitch from "../inputs/MaterialToggleSwitch.svelte"
     import { spotifyState } from "../output/preview/SpotifyManager"
     import { getModeName } from "../outputs/screenModes"
+    import { getMessageName } from "../stage/message/screenMessage"
     import { getGlobalGroupName } from "../show/tools/groups"
     import Center from "../system/Center.svelte"
     import CustomInput from "./CustomInput.svelte"
@@ -64,9 +65,12 @@
         "stop_timers",
         "change_output_style",
         "change_stage_output_layout",
+        "show_stage_message",
         "send_midi",
         "run_action"
     ]
+    // NT Show: a slide can also control the lights (emit data), overlays, cameras, OBS...
+    const isExtraSlideAction = (id: string) => mode === "slide" && id !== "clear_slide" && (!!actionData[id].common || id.startsWith("obs_"))
     // remove actions that are not fully implemented to CustomInput yet
     const removeActions = ["change_transition"]
     // // remove run action if creating an action (not "template" or "slide")
@@ -125,7 +129,7 @@
                 // remove already added or custom ones
                 if (removeActions.includes(id) || (!actionData[id].canAddMultiple && existingActionsFiltered.includes(id))) return false
                 // custom slide actions list
-                if (list && !full && !slideActions.includes(id)) return false
+                if (list && !full && !slideActions.includes(id) && !isExtraSlideAction(id)) return false
                 // if (list && id.includes("index_select")) return false
                 return true
             }),
@@ -172,7 +176,7 @@
     $: dataInputs = !!(input && actionId && !pickAction && !full)
     const openedByDefault = !Object.keys(actionValue).length || !existingActions?.length // || existingActions.length < 2
     // the chosen music should always be visible
-    $: dataOpened = openedByDefault || getActionTriggerId(actionId) === "start_music"
+    $: dataOpened = openedByDefault || ["start_music", "show_stage_message"].includes(getActionTriggerId(actionId))
     let dataMenuOpened = false
 
     // $: isLast = actionNameIndex >= existingActionsFiltered.length
@@ -240,6 +244,7 @@
         if (id.includes("index")) return actionValue.index || "0"
         if (id.includes("name")) return actionValue.value || ""
         if (id === "change_stage_output_layout") return `${actionValue.outputId ? ($outputs[actionValue.outputId]?.name || "—") + ": " : ""}${getModeName(actionValue.stageLayoutId, $stageShows)}`
+        if (id === "show_stage_message") return getMessageName(actionValue)
         if (id === "change_output_style") return `${actionValue.outputId ? ($outputs[actionValue.outputId]?.name || "—") + ": " : ""}${actionValue.styleId ? $styles[actionValue.styleId]?.name || "" : translateText("main.none")}`
         if (id === "set_next_slide_timer") return Number(actionValue.value) + "s"
         if (id === "disable_slide") {
@@ -260,7 +265,7 @@
     {#if actionId && !pickAction && !full}
         <CombinedInput textWidth={38}>
             <Button on:click={() => (pickAction = true)} style="width: 100%;" center dark>
-                <Icon id={actionData[actionId]?.icon || "actions"} right />
+                <Icon id={actionData[getActionTriggerId(actionId)]?.icon || "actions"} right />
                 <p style="display: contents;">{findName(actionId)}</p>
             </Button>
         </CombinedInput>

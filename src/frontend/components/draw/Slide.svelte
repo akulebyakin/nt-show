@@ -1,4 +1,5 @@
 <script lang="ts">
+    import { onDestroy } from "svelte"
     import { draw, drawSettings, drawTool, outputs, styles } from "../../stores"
     import { getFirstActiveOutput, getOutputResolution } from "../helpers/output"
     import Output from "../output/Output.svelte"
@@ -15,32 +16,17 @@
     $: resolution = getOutputResolution(outputId, $outputs, true, "", $styles)
     let ratio = 0
 
-    let mouseStartPos = { x: 0, y: 0, drawX: 0, drawY: 0 }
     let initial: ["x" | "y", number] = ["y", 0]
     let parent: HTMLElement | undefined
     function onMouseMove(e: any) {
         let slide = e.target.closest(".slide")
 
-        if ($drawTool === "zoom" && $drawSettings[$drawTool]?.hold) {
-            if (!slide || slide?.closest(".previewOutput")) return
-
-            if (!e.buttons) {
-                mouseStartPos = { x: e.clientX, y: e.clientY, drawX: $draw?.x ?? slide.offsetWidth / ratio / 2, drawY: $draw?.y ?? slide.offsetHeight / ratio / 2 }
-                return
-            }
-
-            const MOVE_SPEED = e.ctrlKey || e.metaKey ? 3 : 1.5
-            let mouseMoveDiff = { x: (mouseStartPos.x - e.clientX) * MOVE_SPEED, y: (mouseStartPos.y - e.clientY) * MOVE_SPEED }
-
-            const inverted = $drawSettings[$drawTool]?.size < 100
-            const newX = Math.min(Math.max(inverted ? mouseStartPos.drawX - mouseMoveDiff.x : mouseStartPos.drawX + mouseMoveDiff.x, 0), slide.offsetWidth / ratio)
-            const newY = Math.min(Math.max(inverted ? mouseStartPos.drawY - mouseMoveDiff.y : mouseStartPos.drawY + mouseMoveDiff.y, 0), slide.offsetHeight / ratio)
-            draw.set({ x: newX, y: newY })
+        if ($drawTool === "zoom") {
+            if (zooming) moveZoom(e)
             return
         }
 
         if ((!e.buttons && $drawSettings[$drawTool]?.hold) || e.target.closest(".parent") !== parent || !slide || slide?.closest(".previewOutput")) {
-            if ($drawTool === "zoom") return
             draw.set(null)
             initial = ["y", 0]
             return
@@ -68,6 +54,55 @@
         draw.set({ x, y, resolution })
     }
 
+    // ZOOM: nothing changes until the slide is pressed, the area under the mouse is enlarged until it is released
+
+    const MIN_ZOOM = 110
+    let zooming: HTMLElement | null = null
+
+    function onMouseDown(e: any) {
+        if ($drawTool !== "zoom") {
+            onMouseMove(e)
+            return
+        }
+
+        const slide = e.target.closest(".slide")
+        if (e.button !== 0 || !slide) return
+
+        // 100% used to be the way of turning the zoom off
+        if (!(($drawSettings.zoom?.size ?? 200) > 100)) {
+            drawSettings.update((a) => {
+                a.zoom = { ...(a.zoom || {}), size: 200 }
+                return a
+            })
+        }
+
+        e.preventDefault()
+        zooming = slide
+        moveZoom(e)
+    }
+
+    function moveZoom(e: MouseEvent) {
+        // released outside of the window
+        if (!zooming || !(e.buttons & 1)) {
+            stopZoom()
+            return
+        }
+
+        const rect = zooming.getBoundingClientRect()
+        const area = { width: rect.width / ratio, height: rect.height / ratio }
+        const x = Math.min(Math.max((e.clientX - rect.left) / ratio, 0), area.width)
+        const y = Math.min(Math.max((e.clientY - rect.top) / ratio, 0), area.height)
+        draw.set({ x, y, resolution: area })
+    }
+
+    function stopZoom() {
+        if (!zooming) return
+        zooming = null
+        draw.set(null)
+    }
+
+    onDestroy(stopZoom)
+
     const wheel = (e: any) => {
         if (draw === null || !$drawSettings[$drawTool]?.size || e.target.closest(".parent") !== parent || !e.target.closest(".slide")) return
 
@@ -78,13 +113,13 @@
 
             let direction: number = e.deltaY > 0 ? 1 : -1
             const previousSize = a[$drawTool].size
-            newSize = Math.max(1, Math.min(2000, previousSize - newSize * direction))
+            newSize = Math.max($drawTool === "zoom" ? MIN_ZOOM : 1, Math.min($drawTool === "zoom" ? 1000 : 2000, previousSize - newSize * direction))
 
-            let sizeDiff = newSize - previousSize
+            const sizeDiff = newSize - previousSize
             a[$drawTool].size = newSize
 
-            if ($drawTool === "zoom") sizeDiff = 0
-            if ($draw) draw.set({ x: $draw.x - sizeDiff / 2, y: $draw.y - sizeDiff / 2, resolution })
+            // the zoom and the brush stay centered on the mouse
+            if ($draw && ($drawTool === "pointer" || $drawTool === "focus")) draw.set({ x: $draw.x - sizeDiff / 2, y: $draw.y - sizeDiff / 2, resolution })
 
             return a
         })
@@ -93,13 +128,15 @@
 
 <svelte:window
     on:mouseup={() => {
-        if ($drawSettings[$drawTool]?.hold && $drawTool !== "zoom") draw.set(null)
+        if (zooming) stopZoom()
+        else if ($drawSettings[$drawTool]?.hold && $drawTool !== "zoom") draw.set(null)
     }}
+    on:blur={stopZoom}
     on:mousemove={onMouseMove}
 />
 
-<div class="parent" bind:this={parent} bind:offsetWidth={width} bind:offsetHeight={height}>
-    <div style="width: 100%;height: 100%;display: flex;flex-direction: column;justify-content: center;" on:mousedown={onMouseMove} on:wheel|passive={wheel}>
+<div class="parent" class:zoomTool={$drawTool === "zoom"} class:zooming={!!zooming} bind:this={parent} bind:offsetWidth={width} bind:offsetHeight={height}>
+    <div style="width: 100%;height: 100%;display: flex;flex-direction: column;justify-content: center;" on:mousedown={onMouseDown} on:wheel|passive={wheel}>
         <Output {outputId} style={getStyleResolution(resolution, width, height, "fit")} bind:ratio mirror />
     </div>
 </div>
@@ -113,5 +150,12 @@
         align-items: center;
         /* padding: 10px; */
         overflow: auto;
+    }
+
+    .parent.zoomTool :global(.slide) {
+        cursor: zoom-in;
+    }
+    .parent.zoomTool.zooming :global(.slide) {
+        cursor: move;
     }
 </style>

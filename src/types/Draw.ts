@@ -20,5 +20,7 @@ export type DrawLine =
           y: number
           size: number
           color: string
+          dots?: boolean
+          threed?: boolean
       }
     | "mouseup"
