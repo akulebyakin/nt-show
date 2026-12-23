@@ -253,6 +253,16 @@ try {
     else await openWeb()
     await mustSee(".screen", 30000, "the app did not open")
     if (android) {
+        // a freshly started phone can open its home screen a little late, over the app: bring the app back
+        for (let i = 0, calm = 0; i < 10 && calm < 3; i++) {
+            if (focused().includes(PACKAGE)) calm++
+            else {
+                calm = 0
+                console.log("  not the app on top, opening it again: " + focused())
+                adb("shell", "am", "start", "-n", `${PACKAGE}/.MainActivity`)
+            }
+            await wait(1000)
+        }
         dpr = await evaluate(() => window.devicePixelRatio)
         screenHeight =
             Number(
