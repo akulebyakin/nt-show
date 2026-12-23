@@ -16,6 +16,7 @@ import { downloadOnlineMedia, encodeFilePath, getExtension, getMediaType, locate
 import { defaultLayers, getAllOutputs } from "../../helpers/output"
 import { checkNextAfterMedia } from "../../helpers/showActions"
 import { clearBackground } from "../../output/clear"
+import { getBackgroundEnd } from "./videoRepeatData"
 import { TimeInterpolator } from "./videoTime"
 
 type VideoOptions = {
@@ -30,6 +31,7 @@ type VideoOptions = {
     toTime?: number
     type?: "background" | "item"
     hasActiveBg?: boolean
+    isBackdrop?: boolean // played as a background: does not clear like a normal video when it ends
     settings?: MediaSettings // of the place it was started from
 }
 // online videos
@@ -54,6 +56,7 @@ export type VideoAudioData = {
     replayGainMultiplier?: number
     softLoop?: number
     loop?: boolean
+    isBackdrop?: boolean
     fromTime?: number
     toTime?: number
     volume?: number
@@ -162,7 +165,7 @@ export class VideoPlayer {
         const volume = options.volume !== undefined ? options.volume : globalOpts.volume
 
         playingVideos.update((a) => {
-            a.push({ path: id, audio, linkedOutputIds: linkedOutputIds || [], type: options.type || "background", isOnline: options.isOnline, softLoop, loop, fromTime, toTime, volume, speed: options.speed, settings: options.settings })
+            a.push({ path: id, audio, linkedOutputIds: linkedOutputIds || [], type: options.type || "background", isOnline: options.isOnline, isBackdrop: options.isBackdrop, softLoop, loop, fromTime, toTime, volume, speed: options.speed, settings: options.settings })
             return a
         })
 
@@ -219,7 +222,7 @@ export class VideoPlayer {
         if (delayMs > 0) setTimeout(startPlayback, delayMs)
         else startPlayback()
 
-        const type = options.muted && options.loop ? "background" : !options.muted && !options.loop ? "foreground" : null
+        const type = options.muted && (options.loop || options.isBackdrop) ? "background" : !options.muted && !options.loop && !options.isBackdrop ? "foreground" : null
         videoStarting(type)
 
         this.isStarting.delete(id)
@@ -439,8 +442,21 @@ export class VideoPlayer {
             return finish()
         }
 
+        const backdropEnd = playing.isBackdrop ? getBackgroundEnd(get(special).backgroundVideoEnd) : null
+
+        // stay on the last frame
+        if (backdropEnd && backdropEnd !== "clear") {
+            if (audio.currentTime >= endingTime || force) {
+                this.pause(path, outputIds?.[0])
+                audio.currentTime = endingTime
+                if ("timeTick" in audio) (audio as any).timeTick.update(endingTime)
+                this.initSyncClock()
+            }
+            return finish()
+        }
+
         // if video has a custom end time less than duration, fade out and pause on the new end time
-        if (endingTime < audio.duration) {
+        if (endingTime < audio.duration && !backdropEnd) {
             const durationMs = get(transitionData)?.media?.duration ?? 800
             if (durationMs > 0 && audio instanceof HTMLAudioElement && !this.isFadingOutKey(path, outputIds?.[0]) && !audio.paused) {
                 this.fadeOut(path, audio, durationMs, outputIds?.[0]).then(() => {
@@ -471,7 +487,7 @@ export class VideoPlayer {
         // check and execute next after media regardless of loop
         if ((await checkNextAfterMedia(path, "media", outputIds)) || localLoop) return finish()
 
-        if (get(special).clearMediaOnFinish === false) return finish()
+        if (get(special).clearMediaOnFinish === false && !backdropEnd) return finish()
 
         setTimeout(() => {
             const checkOutputIds = outputIds?.length ? outputIds : [outputIds?.[0] || ""]
@@ -760,7 +776,12 @@ export class VideoPlayer {
         const playing = this.getPlaying(path, outputId ? [outputId] : undefined)
         if (!playing) return
 
-        const newLoop = !playing.loop
+        this.setLoop(path, !playing.loop, outputId)
+    }
+
+    static setLoop(path: string, newLoop: boolean, outputId: string) {
+        if (!this.getPlaying(path, outputId ? [outputId] : undefined)) return
+
         playingVideos.update((a) => {
             const item = a.find((v) => v.path === path)
             if (item) {
@@ -773,6 +794,13 @@ export class VideoPlayer {
             return a
         })
         this.initSyncClock()
+    }
+
+    /** the video has stopped at its end */
+    static isAtEnd(path: string, outputId?: string): boolean {
+        const audio = this.getAudio(path, outputId)
+        if (!audio?.paused || !(audio.duration > 0)) return false
+        return audio.currentTime >= this.getEndTime(path, audio.duration, outputId ? [outputId] : undefined) - 0.1
     }
 
     static toggleMute(path: string, outputId: string) {

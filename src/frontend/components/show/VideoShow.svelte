@@ -6,7 +6,7 @@
     import { Main } from "../../../types/IPC/Main"
     import type { MediaSettings, MediaStyle, PlacedMediaRef } from "../../../types/Main"
     import { requestMain, sendMain } from "../../IPC/main"
-    import { activeProject, activeRename, audioChannelsData, focusMode, media, outLocked, outputs, playingVideos, projects, styles, videoMarkers } from "../../stores"
+    import { activeProject, activeRename, audioChannelsData, focusMode, media, outLocked, outputs, playingVideos, projects, special, styles, videoMarkers } from "../../stores"
     import { translateText } from "../../utils/language"
     import Icon from "../helpers/Icon.svelte"
     import T from "../helpers/T.svelte"
@@ -20,6 +20,8 @@
     import MaterialButton from "../inputs/MaterialButton.svelte"
     import MediaPicker from "../inputs/MediaPicker.svelte"
     import { SoftLoopSync } from "../media/video/softLoop"
+    import { setFileRepeat } from "../media/video/videoRepeat"
+    import { getPlacedRepeat, resolveRepeat } from "../media/video/videoRepeatData"
     import { syncVideoToAudio, videoSync } from "../media/video/videoSync"
     import VideoSlider from "../output/VideoSlider.svelte"
     import { clearSlide } from "../output/clear"
@@ -193,6 +195,10 @@
         shouldBeMuted = typeof projectItem?.muted === "boolean" ? projectItem.muted : videoType === "background" ? true : false
     }
 
+    // what the video will really do: the choice for this playlist item (or file), or the default for backgrounds
+    $: repeatChoice = projectItem?.id === showId ? getPlacedRepeat(projectItem, true) : undefined
+    $: repeats = type === "player" ? shouldLoop : resolveRepeat(repeatChoice === undefined ? $media[mediaPath]?.loop : repeatChoice, shouldLoop, $special.backgroundVideoEnd)
+
     // layer type
     $: isStandalone = videoType === "foreground" || (videoType !== "background" && (type === "image" || !shouldLoop))
     $: hasOutputWithoutBackground = getActiveOutputs($outputs, true, true, true).some((id) => {
@@ -208,7 +214,7 @@
 
         if (isStandalone) clearSlide(true)
 
-        let bg: any = { type, startAt, muted, loop, ...mediaStyle, fit: withSettings(mediaData, settings).fit || "", isStandalone, ...(settings ? { settings, placed } : {}) }
+        let bg: any = { type, startAt, muted, loop, repeat: repeatChoice, ...mediaStyle, fit: withSettings(mediaData, settings).fit || "", isStandalone, ...(settings ? { settings, placed } : {}) }
 
         if (type === "player") bg.id = mediaPath
         else {
@@ -225,8 +231,16 @@
     }
 
     function toggleLoop() {
-        shouldLoop = !shouldLoop
-        saveToProject("loop", shouldLoop)
+        const repeat = !repeats
+
+        // a video of the type "background" is still a background when it does not repeat
+        if (type === "player" || videoType !== "background") {
+            shouldLoop = repeat
+            saveToProject("loop", repeat)
+        }
+        if (type === "player") return
+        if (projectItem?.id === showId) saveToProject("repeat", repeat)
+        else setFileRepeat([mediaPath], repeat)
     }
     function toggleMute() {
         shouldBeMuted = !shouldBeMuted
@@ -410,8 +424,8 @@
 {#if !$focusMode}
     {#if !playingInOutput && !manageSubtitles && !timeMarkersEnabled}
         <FloatingInputs side="left">
-            <MaterialButton title={"media._loop" + (shouldLoop ? ": settings.enabled" : "")} on:click={toggleLoop}>
-                <Icon id="loop" size={1.2} white={!shouldLoop} />
+            <MaterialButton title={repeats ? "nt.repeat_on" : "nt.repeat_off"} on:click={toggleLoop}>
+                <Icon id="loop" size={1.2} white={!repeats} />
             </MaterialButton>
 
             <!-- <div class="divider" /> -->

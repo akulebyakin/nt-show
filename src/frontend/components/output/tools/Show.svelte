@@ -106,7 +106,7 @@
 
                     <VideoSlider {outputId} {path} disabled={$outLocked} videoData={{ duration: data.duration, paused: data.paused, loop: data.loop }} videoTime={data.currentTime} />
 
-                    <Button center title={translateText("media._loop" + (data.loop ? ": settings.enabled" : ""))} on:click={() => toggleLoop(path, outputId)}>
+                    <Button center title={translateText(data.loop ? "nt.repeat_on" : "nt.repeat_off")} on:click={() => toggleLoop(path, outputId)}>
                         <Icon id="loop" white={!data.loop} />
                     </Button>
                     <Button center title={translateText(data.muted === false ? "actions.mute" : "actions.unmute")} disabled={$outLocked} on:click={() => VideoPlayer.toggleMute(path, outputId)}>
