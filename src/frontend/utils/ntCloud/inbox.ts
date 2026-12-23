@@ -40,6 +40,8 @@ type Api = <T = any>(path: string, init?: RequestInit) => Promise<T>
 const IMPORTERS: Record<InboxFormat, string> = { pro: "propresenter", proplaylist: "propresenter", powerpoint: "powerpoint", pdf: "pdf" }
 /** a big PDF takes a while to turn into pictures */
 const IMPORT_TIMEOUT = 5 * 60 * 1000
+/** somebody is waiting for it with the phone in their hand */
+const SINGLE_TIMEOUT = 2 * 60 * 1000
 /** an import makes its songs one after another: it is done when nothing new came for this long */
 const SETTLE_TIME = 3000
 const TRANSFER_TIMEOUT = 10 * 60 * 1000
@@ -87,17 +89,25 @@ async function importItem(item: InboxItem, options: { url: string; token: string
     const downloaded = await requestMain(Main.NT_MEDIA_DOWNLOAD, { url: options.url, token: options.token, sha: item.sha, path }, undefined, TRANSFER_TIMEOUT)
     if (!downloaded?.ok) return { ok: false, error: "download" }
 
-    const before = snapshot()
-    sendMain(Main.IMPORT_FILES, { id: IMPORTERS[item.format], paths: [path] })
-    const created = await waitForNew(before)
-    restoreView(before, created.shows)
+    const created = await importQuietly(IMPORTERS[item.format], path)
 
     // the importers don't say when they fail: nothing new in time means the file could not be read
     if (!created.shows.length && !created.projects.length) return { ok: false, error: "nothing" }
-    return placeShows(item, before, created)
+    return placeShows(item, created)
 }
 
 // IMPORT
+
+/** File → Import without a person at the computer: nothing opens and no playlist changes.
+ *  `single`: the file makes one song, so there is no need to wait for more. */
+export async function importQuietly(importer: string, path: string, single = false) {
+    const before = snapshot()
+    sendMain(Main.IMPORT_FILES, { id: importer, paths: [path] })
+    const created = await waitForNew(before, single)
+    restoreView(before, created.shows)
+    restorePlaylists(before, created.shows)
+    return created
+}
 
 interface Snapshot {
     shows: Set<string>
@@ -129,11 +139,11 @@ function newIds(before: Snapshot) {
 }
 
 /** waits until the importer made its songs (and playlists) and nothing new came for a moment */
-async function waitForNew(before: Snapshot) {
+async function waitForNew(before: Snapshot, single: boolean) {
     const started = Date.now()
     let count = 0
     let changedAt = 0
-    while (Date.now() - started < IMPORT_TIMEOUT) {
+    while (Date.now() - started < (single ? SINGLE_TIMEOUT : IMPORT_TIMEOUT)) {
         await new Promise((resolve) => setTimeout(resolve, 500))
         const found = newIds(before)
         const total = found.shows.length + found.projects.length
@@ -141,6 +151,7 @@ async function waitForNew(before: Snapshot) {
             count = total
             changedAt = Date.now()
         }
+        if (single && count) return found
         if (count && Date.now() - changedAt >= SETTLE_TIME) return found
     }
     return newIds(before)
@@ -156,11 +167,8 @@ function restoreView(before: Snapshot, newShows: string[]) {
     if (get(activePopup) === "alert" && before.activePopup !== "alert") activePopup.set(before.activePopup)
 }
 
-function placeShows(item: InboxItem, before: Snapshot, created: { shows: string[]; projects: string[] }): InboxReport {
-    const newShows = new Set(created.shows)
-    const target = item.format === "proplaylist" ? undefined : item.playlistId
-    let added = ""
-
+function restorePlaylists(before: Snapshot, created: string[]) {
+    const newShows = new Set(created)
     projects.update((all) => {
         for (const [id, project] of Object.entries(all)) {
             const old = before.projectShows.get(id)
@@ -172,6 +180,15 @@ function placeShows(item: InboxItem, before: Snapshot, created: { shows: string[
                 project.modified = Date.now()
             }
         }
+        return all
+    })
+}
+
+function placeShows(item: InboxItem, created: { shows: string[]; projects: string[] }): InboxReport {
+    const target = item.format === "proplaylist" ? undefined : item.playlistId
+    let added = ""
+
+    projects.update((all) => {
         const playlist = target ? all[target] : undefined
         if (playlist && created.shows.length) {
             playlist.shows = [...(playlist.shows || []), ...created.shows.map((id) => ({ id }))]

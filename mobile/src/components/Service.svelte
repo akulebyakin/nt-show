@@ -5,6 +5,7 @@
     import type { ProjectItem } from "../lib/types"
     import GroupStrip from "./GroupStrip.svelte"
     import SlideRender from "./SlideRender.svelte"
+    import VideoBar from "./VideoBar.svelte"
     import { layoutRefs } from "../lib/groups"
 
     const dispatch = createEventDispatcher<{ started: void }>()
@@ -24,7 +25,14 @@
     }
     function title(item: ProjectItem) {
         if (isSong(item)) return $shows[item.id]?.name || $showCache[item.id]?.name || item.name || "Песня"
-        return item.name || (item.id || "").split(/[\\/]/).pop()?.replace(/\.[^.]+$/, "") || ""
+        return (
+            item.name ||
+            (item.id || "")
+                .split(/[\\/]/)
+                .pop()
+                ?.replace(/\.[^.]+$/, "") ||
+            ""
+        )
     }
     const KIND: { [key: string]: string } = { video: "Видео", image: "Фото", audio: "Аудио", player: "Видео", pdf: "PDF", ppt: "Презентация", overlay: "Оверлей", scripture: "Писание" }
     function isLive(item: ProjectItem) {
@@ -124,20 +132,13 @@
             {/each}
         </ul>
     {:else}
+        <div class="playing"><VideoBar /></div>
         <main use:noScroll>
             <ul>
                 {#each items as item, index (item.id + "_" + index)}
                     {@const song = isSong(item)}
                     {@const live = isLive(item)}
-                    <li
-                        class:dragging={dragFrom === index}
-                        style="transform:translateY({offset(index, dragFrom, dragTo, dragY)}px)"
-                        on:pointerdown={(e) => down(e, index)}
-                        on:pointermove={move}
-                        on:pointerup={() => up(index)}
-                        on:pointercancel={cancel}
-                        on:contextmenu|preventDefault
-                    >
+                    <li class:dragging={dragFrom === index} style="transform:translateY({offset(index, dragFrom, dragTo, dragY)}px)" on:pointerdown={(e) => down(e, index)} on:pointermove={move} on:pointerup={() => up(index)} on:pointercancel={cancel} on:contextmenu|preventDefault>
                         {#if item.type === "section"}
                             <span class="section">{item.name || ""}</span>
                         {:else}
@@ -211,6 +212,12 @@
         overflow: hidden;
         white-space: nowrap;
         text-overflow: ellipsis;
+    }
+    .playing {
+        padding: 0 16px 8px;
+    }
+    .playing:not(:has(section)) {
+        display: none;
     }
     main {
         flex: 1;

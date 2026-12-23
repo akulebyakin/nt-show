@@ -12,6 +12,7 @@ import { getChatMessages, receiveChatMessage } from "../chat/chat"
 import { transposeText } from "../../utils/chordTranspose"
 import { triggerFunction } from "../../utils/common"
 import { obsSetScene, obsStartLivestream, obsStartRecording, obsStopLivestream, obsStopRecording } from "../../utils/obsTalk"
+import { togglePlayingVideo } from "../../utils/phoneFiles"
 import { save } from "../../utils/save"
 import { togglePlayingMedia } from "../../utils/shortcuts"
 import { contentProviderSync } from "../../utils/startup"
@@ -273,6 +274,7 @@ export const API_ACTIONS = {
     start_screen: (data: API_screen) => startScreen(data),
     play_media: (data: API_media) => playMedia(data),
     toggle_playing_media: () => togglePlayingMedia(null, false, true),
+    toggle_playing_video: () => togglePlayingVideo(), // NT Show: never touches the music
     toggle_media_loop: () => toggleMediaLoop(),
     toggle_media_mute: () => toggleMediaMute(),
     get_media_loop_state: () => getMediaLoopState(),

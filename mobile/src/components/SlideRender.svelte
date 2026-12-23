@@ -37,15 +37,19 @@
     $: ownPath = media?.path || media?.id || ""
     $: path = onScreen ? $outBackground || ($cleared.background ? "" : ownPath) : ownPath || $outBackground
     $: bgSrc = path ? $mediaCache[path] || (/^(data:|https?:)/.test(path) ? path : "") : ""
+    // a page of a PDF is the slide itself: nothing may be cut off
+    $: page = !!slide && !(slide.items || []).length && !!ownPath && path === ownPath
+    // the slide's own colour (PowerPoint). Plain white words can't be read on it, so then the slide is drawn also when small
+    $: color = (!hideText && slide?.settings?.color) || ""
 </script>
 
 <div class="box" class:plain={!bgSrc} bind:this={box}>
-    {#if textSize}
-        {#if bgSrc}<img class="bg" src={bgSrc} alt="" />{/if}
+    {#if textSize && !color}
+        {#if bgSrc}<img class="bg" class:page src={bgSrc} alt="" />{/if}
         {#if slide && show && !hideText}<span class="text" style="font-size:{textSize}px">{slidePlainText(show, slideId)}</span>{/if}
     {:else if scale}
-        <div class="frame" style="width:{W * scale}px;height:{H * scale}px">
-            {#if bgSrc}<img class="bg" src={bgSrc} alt="" />{/if}
+        <div class="frame" style="width:{W * scale}px;height:{H * scale}px;background:{color || 'transparent'}">
+            {#if bgSrc}<img class="bg" class:page src={bgSrc} alt="" />{/if}
             {#if slide && !hideText}
                 <span class="stage" style="transform:scale({scale})">
                     {#each slide.items || [] as item}
@@ -80,6 +84,10 @@
         width: 100%;
         height: 100%;
         object-fit: cover;
+    }
+    .bg.page {
+        object-fit: contain;
+        background: #000;
     }
     .text {
         position: absolute;
