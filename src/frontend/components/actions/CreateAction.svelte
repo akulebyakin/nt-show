@@ -169,7 +169,9 @@
     }
 
     $: dataInputs = !!(input && actionId && !pickAction && !full)
-    let dataOpened = !Object.keys(actionValue).length || !existingActions?.length // || existingActions.length < 2
+    const openedByDefault = !Object.keys(actionValue).length || !existingActions?.length // || existingActions.length < 2
+    // the chosen music should always be visible
+    $: dataOpened = openedByDefault || getActionTriggerId(actionId) === "start_music"
     let dataMenuOpened = false
 
     // $: isLast = actionNameIndex >= existingActionsFiltered.length

@@ -2166,7 +2166,9 @@
         "macros": "Macros",
         "macro_hint": "Click to run. Drag onto a slide to run it together with the slide.",
         "no_macros": "Create your first macro",
-        "music_file": "Music file",
+        "music_none": "No music chosen",
+        "music_choose": "Choose file",
+        "music_change": "Change",
         "music_not_found": "Music file not found:"
     }
 }
