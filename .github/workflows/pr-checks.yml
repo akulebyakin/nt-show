@@ -1,10 +1,11 @@
 name: pr-checks
 
-# Быстрые проверки каждого PR в main (по образцу ci.yml из Church Planning, без тестов).
+# Быстрые проверки каждого PR в main (по образцу ci.yml из Church Planning).
 # Репозиторий публичный, поэтому GitHub-hosted раннеры бесплатны и без лимита минут.
 # Сборку под Mac проверяем локально перед пушем; здесь собирается то же самое на Linux.
 #   - secrets: запрещённые файлы (.env, ключи, сертификаты) и gitleaks по коммитам PR;
 #   - build: npm run build (фронтенд, серверы, electron) и npm audit на critical в зависимостях приложения;
+#   - unit: npm run test:unit (vitest);
 #   - workflows: actionlint, если PR меняет .github/workflows;
 #   - ci-ok: единственная обязательная проверка в защите main, auto-merge ждёт именно её.
 on:
@@ -54,6 +55,19 @@ jobs:
       - name: Build
         run: npm run build
 
+  unit:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v5
+      - uses: actions/setup-node@v5
+        with:
+          node-version: 22
+          cache: npm
+      - run: npm ci --ignore-scripts
+      - name: Unit tests
+        run: npm run test:unit
+
   # NT Cloud (cloud/): типы и сквозные тесты сервера на локальном wrangler dev (D1, R2, Durable Objects)
   cloud:
     runs-on: ubuntu-latest
@@ -89,7 +103,7 @@ jobs:
   # Новая задача добавляется в needs.
   ci-ok:
     if: always()
-    needs: [secrets, build, cloud, workflows]
+    needs: [secrets, build, unit, cloud, workflows]
     runs-on: ubuntu-latest
     timeout-minutes: 2
     steps:

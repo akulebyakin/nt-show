@@ -1,0 +1,28 @@
+# Walk through the iPhone/iPad app on a simulator (Maestro) against the pretend Mac (mock-mac.mjs), announced over Bonjour.
+# Run by .github/workflows/mobile-ios.yml
+appId: app.ntshow.mobile
+---
+- launchApp:
+      clearState: true
+# the native part finds the Mac on the network by itself
+- extendedWaitUntil:
+      visible: ".*Test Mac.*"
+      # on GitHub's busy Macs the page can be on screen a minute or more before the simulator lets the test read it
+      timeout: 240000
+- takeScreenshot: 01-connect
+- tapOn: ".*Test Mac.*"
+- extendedWaitUntil:
+      visible: "Войти"
+      timeout: 20000
+- tapOn: "Пароль пульта"
+- inputText: "2468"
+- takeScreenshot: 02-password
+- tapOn: "Войти"
+- extendedWaitUntil:
+      visible: "Только три слайда"
+      timeout: 20000
+- takeScreenshot: 03-remote
+- tapOn: "Далее.*"
+- tapOn: "Только три слайда"
+- waitForAnimationToEnd
+- takeScreenshot: 04-three-slides

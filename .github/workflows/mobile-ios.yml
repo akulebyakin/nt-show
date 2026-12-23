@@ -1,0 +1,165 @@
+name: mobile-ios
+
+# iPhone/iPad-версия мобильного приложения (mobile/).
+#   - simulator: собирает приложение без подписи, запускает на симуляторах iPhone и iPad и проходит по нему
+#     против «пробного Mac» (mobile/e2e/ios.yaml), снимки экранов в артефакте ios-screens;
+#   - testflight (только вручную, «Run workflow» с галочкой «testflight»): подписывает и отправляет сборку в TestFlight.
+#     Нужны секреты: APPSTORE_API_KEY_BASE64 (файл AuthKey_….p8 в base64), APPSTORE_API_KEY_ID, APPSTORE_API_ISSUER_ID.
+#     Ключ App Store Connect нужен с ролью Admin: с другой ролью Apple не даёт подписать сборку на сервере.
+on:
+  pull_request:
+    branches: [main]
+    paths: ["mobile/**", ".github/workflows/mobile-ios.yml"]
+  push:
+    branches: [main]
+    paths: ["mobile/**", ".github/workflows/mobile-ios.yml"]
+  workflow_dispatch:
+    inputs:
+      testflight:
+        description: "Отправить сборку в TestFlight"
+        type: boolean
+        default: false
+
+permissions:
+  contents: read
+
+concurrency:
+  group: mobile-ios-${{ github.ref }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+
+jobs:
+  simulator:
+    runs-on: macos-latest
+    timeout-minutes: 45
+    defaults:
+      run:
+        working-directory: mobile
+    steps:
+      - uses: actions/checkout@v5
+      - uses: actions/setup-node@v5
+        with:
+          node-version: 24
+          cache: npm
+          cache-dependency-path: mobile/package-lock.json
+      - uses: actions/setup-java@v5
+        with:
+          distribution: temurin
+          java-version: 21
+      - name: Web part
+        run: |
+          npm ci
+          npm run build
+          npx cap sync ios
+      - name: Build for the simulator
+        working-directory: mobile/ios/App
+        run: |
+          xcodebuild -version
+          xcodebuild -project App.xcodeproj -scheme App -configuration Debug -sdk iphonesimulator \
+            -destination "generic/platform=iOS Simulator" -derivedDataPath build/sim ARCHS=arm64 CODE_SIGNING_ALLOWED=NO -quiet build
+      # the App Store build is a different one (device, Release): check that it compiles too
+      - name: Build for a real device (unsigned)
+        working-directory: mobile/ios/App
+        run: |
+          xcodebuild -project App.xcodeproj -scheme App -configuration Release -sdk iphoneos \
+            -destination "generic/platform=iOS" -derivedDataPath build/device CODE_SIGNING_ALLOWED=NO -quiet build
+          plutil -p build/device/Build/Products/Release-iphoneos/App.app/Info.plist | grep -E "ShortVersion|UIDeviceFamily|MinimumOS" -A 3
+      - name: Pretend Mac
+        working-directory: mobile/e2e
+        run: |
+          npm ci --no-audit --no-fund
+          nohup node mock-mac.mjs > "$RUNNER_TEMP/mock-mac.log" 2>&1 &
+          nohup dns-sd -R "Test REMOTE" _freeshow._udp local 5510 ip=127.0.0.1 "name=Test Mac" > "$RUNNER_TEMP/dns-sd.log" 2>&1 &
+          curl -fsSL "https://get.maestro.mobile.dev" | bash
+          echo "$HOME/.maestro/bin" >> "$GITHUB_PATH"
+      - name: Walk through the app on iPhone and iPad
+        env:
+          MAESTRO_CLI_NO_ANALYTICS: "1"
+          MAESTRO_DRIVER_STARTUP_TIMEOUT: "180000"
+        run: |
+          app=ios/App/build/sim/Build/Products/Debug-iphonesimulator/App.app
+          failed=0
+          for kind in iPhone iPad; do
+            id=$(xcrun simctl list devices available --json | jq -r --arg k "$kind" '[.devices | to_entries[] | select(.key | contains("iOS")) | .value[] | select(.name | startswith($k))] | last | .udid')
+            echo "== $kind: $(xcrun simctl list devices | grep "$id")"
+            xcrun simctl bootstatus "$id" -b > /dev/null
+            # a fresh simulator keeps the machine busy for a while: wait until it calms down (3 minutes at most)
+            for _ in $(seq 18); do
+              load=$(sysctl -n vm.loadavg | awk '{print int($2)}')
+              [ "$load" -le "$(sysctl -n hw.ncpu)" ] && break
+              sleep 10
+            done
+            echo "load $load"
+            xcrun simctl install "$id" "$app"
+            mkdir -p "$RUNNER_TEMP/shots/$kind"
+            before=$(curl -s localhost:5510/calls | jq length)
+            maestro --device "$id" test e2e/ios.yaml --test-output-dir "$RUNNER_TEMP/shots/$kind" || failed=1
+            xcrun simctl io "$id" screenshot "$RUNNER_TEMP/shots/$kind/last.png"
+            # the tap on "next" reached the Mac
+            curl -s localhost:5510/calls | jq -e --argjson n "$before" '.[$n:] | any(.channel == "API:next_slide" or .channel == "API:index_select_slide")' || failed=1
+            xcrun simctl shutdown "$id"
+          done
+          exit $failed
+      - name: Pretend Mac log
+        if: always()
+        run: cat "$RUNNER_TEMP/mock-mac.log" "$RUNNER_TEMP/dns-sd.log" || true
+      - name: Screens in the log (base64)
+        # for reading the screens where the artifact can't be downloaded
+        if: always()
+        run: |
+          find "$RUNNER_TEMP/shots" -name "*.png" | while read -r f; do
+            sips -Z 900 -s format jpeg -s formatOptions 60 "$f" --out "$RUNNER_TEMP/small.jpg" > /dev/null
+            echo "=== ${f#"$RUNNER_TEMP"/}"
+            base64 -i "$RUNNER_TEMP/small.jpg" | tr -d '\n'
+            echo
+          done
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: ios-screens
+          path: ${{ runner.temp }}/shots/
+          retention-days: 30
+
+  testflight:
+    needs: simulator
+    if: github.event_name == 'workflow_dispatch' && inputs.testflight
+    runs-on: macos-latest
+    timeout-minutes: 45
+    defaults:
+      run:
+        working-directory: mobile
+    steps:
+      - uses: actions/checkout@v5
+      - uses: actions/setup-node@v5
+        with:
+          node-version: 24
+          cache: npm
+          cache-dependency-path: mobile/package-lock.json
+      - name: App Store Connect key
+        env:
+          KEY_BASE64: ${{ secrets.APPSTORE_API_KEY_BASE64 }}
+        run: |
+          if [ -z "$KEY_BASE64" ]; then
+            echo "::error::Add the secrets APPSTORE_API_KEY_BASE64, APPSTORE_API_KEY_ID and APPSTORE_API_ISSUER_ID (see mobile/README.md)"
+            exit 1
+          fi
+          echo "$KEY_BASE64" | base64 -d > "$RUNNER_TEMP/AuthKey.p8"
+      - name: Web part
+        run: |
+          npm ci
+          npm run build
+          npx cap sync ios
+      - name: Archive and upload
+        working-directory: mobile/ios/App
+        env:
+          KEY_ID: ${{ secrets.APPSTORE_API_KEY_ID }}
+          ISSUER_ID: ${{ secrets.APPSTORE_API_ISSUER_ID }}
+        run: |
+          auth=(-allowProvisioningUpdates -authenticationKeyPath "$RUNNER_TEMP/AuthKey.p8" -authenticationKeyID "$KEY_ID" -authenticationKeyIssuerID "$ISSUER_ID")
+          # every upload needs a higher build number: the date and time always grow
+          xcodebuild -project App.xcodeproj -scheme App -configuration Release -destination "generic/platform=iOS" \
+            -archivePath build/App.xcarchive "MARKETING_VERSION=$(node -p "require('../../package.json').version")" \
+            "CURRENT_PROJECT_VERSION=$(date -u +%Y%m%d%H%M)" "${auth[@]}" archive
+          xcodebuild -exportArchive -archivePath build/App.xcarchive -exportOptionsPlist ExportOptions.plist -exportPath build/export "${auth[@]}"
+      - name: Remove the key
+        if: always()
+        run: rm -f "$RUNNER_TEMP/AuthKey.p8"

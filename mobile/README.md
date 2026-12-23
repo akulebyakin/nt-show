@@ -50,7 +50,19 @@ Locally: Android Studio (or the SDK command-line tools) and Java 21, then `npm r
 Check against the pretend Mac in a browser: `node e2e/mock-mac.mjs`, `npm run dev`, then
 `cd e2e && npm ci && node check.mjs --web http://localhost:5173` (password 2468).
 
+## iPhone and iPad
+
+GitHub Actions builds it (`.github/workflows/mobile-ios.yml`) on every PR that touches `mobile/`: the unsigned app for a
+real device (to see that it compiles) and the app for the simulator, which then walks through `e2e/ios.yaml` on an iPhone
+and an iPad against the pretend Mac.
+
 ## TestFlight
+
+From GitHub: run the `mobile-ios` workflow by hand with «testflight» ticked. It needs the repository secrets
+`APPSTORE_API_KEY_BASE64` (the `AuthKey_….p8` file in base64), `APPSTORE_API_KEY_ID` and `APPSTORE_API_ISSUER_ID`;
+the App Store Connect key must have the Admin role, or Apple refuses to sign on a server. The build number is the date and time.
+
+From a Mac:
 
 ```sh
 npm run build && npx cap sync ios
