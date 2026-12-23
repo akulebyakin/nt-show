@@ -1,7 +1,7 @@
 name: Desktop builds
 # NT Show: установщики для Mac (Apple Silicon, без сертификата Apple), Windows (x64, без подписи)
 # и Linux (Ubuntu/Debian .deb и AppImage, x64). Версия для Mac после сборки запускается и проверяется (scripts/ci/check-app.js).
-# - push в ветку claude/** с изменением этого файла: тестовые сборки в пре-релиз «preview»
+# - push в ветку claude/** с изменением этого файла или scripts/ci/check-app.js: тестовые сборки в пре-релиз «preview»
 #   (не трогает «последний релиз», ссылки сайта releases/latest не меняются);
 # - ручной запуск с тегом: установщики добавляются в этот релиз (например, v0.1.2).
 on:
@@ -10,6 +10,7 @@ on:
             - "claude/**"
         paths:
             - ".github/workflows/desktop-builds.yml"
+            - "scripts/ci/check-app.js"
     workflow_dispatch:
         inputs:
             tag:

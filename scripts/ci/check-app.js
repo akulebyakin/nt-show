@@ -36,6 +36,9 @@ async function main() {
         if (!page) throw new Error("The main window did not open")
         page.setDefaultTimeout(20000)
         page.on("pageerror", (err) => errors.push(err.message))
+        // GitHub's Macs have no video decoder and the app warns about it
+        const warning = page.locator(".popup", { hasText: "Hardware video decoding is unavailable" })
+        await page.addLocatorHandler(warning, () => warning.locator("button").last().click())
         console.log("App:", await app.evaluate(({ app }) => `${app.getName()}, packaged: ${app.isPackaged}, ${process.platform} ${process.arch}`))
 
         await page.getByText("Macros", { exact: true }).first().waitFor()
@@ -52,7 +55,8 @@ async function main() {
         console.log("✓ new song")
         await page.screenshot({ path: join(out, "main.png") })
 
-        await page.locator(".top").getByText("Editor", { exact: true }).click()
+        // on a small screen the button is only an icon
+        await page.locator('.top button.mode[data-title^="Editor"]').click()
         await page.getByText("Edit all slides at once").first().click()
         console.log("✓ editor, all slides selected")
 
