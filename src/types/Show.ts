@@ -1,5 +1,6 @@
 import type { AutosizeTypes } from "../frontend/components/edit/scripts/autosize"
 import type { Input } from "./Input"
+import type { MediaSettings, PlacedMediaRef } from "./Main"
 import type { Animation } from "./Output"
 import type { Cropping, Resolution } from "./Settings"
 
@@ -97,6 +98,7 @@ export interface Slide {
         background?: boolean
         color?: string
         backgroundImage?: string
+        backgroundSettings?: MediaSettings
         resolution?: Resolution
     }
     children?: string[]
@@ -467,6 +469,7 @@ export interface Media {
     filters?: string
     base64?: string // saving media data
     cloud?: { [key: string]: string }
+    settings?: MediaSettings // volume, speed, filters... from when it was added
 }
 
 export interface Action {
@@ -580,6 +583,7 @@ export interface TemplateSettings {
     resolution?: Resolution
     backgroundColor?: string
     backgroundPath?: string
+    backgroundSettings?: MediaSettings
     overlayId?: string
     firstSlideTemplate?: string
     createFirstSlide?: boolean
@@ -632,6 +636,9 @@ export interface OutBackground {
     folderPath?: string // project media folder
 
     isStandalone?: boolean // standalone background type
+
+    settings?: MediaSettings // from the place it was started from, the library settings are used if not set
+    placed?: PlacedMediaRef
 }
 
 export interface OutSlide {

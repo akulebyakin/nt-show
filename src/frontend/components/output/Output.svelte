@@ -1,6 +1,7 @@
 <!-- Used in output window, and currently in draw! -->
 
 <script lang="ts">
+    import { resolveSettings } from "../helpers/placedMediaData"
     import { onDestroy } from "svelte"
     import { compositedOutputs } from "../drawer/live/streamLayer"
     import { mediaFill, mediaLayered } from "./layers/mediaLayers"
@@ -347,8 +348,8 @@
     $: if (!mirror && outputId && $mediaFill[outputId] !== opaqueBackground) mediaFill.update((a) => ({ ...a, [outputId]: opaqueBackground }))
     // background image
     $: styleBackground = currentStyle?.clearStyleBackgroundOnText && (slide || background) ? "" : currentStyle?.backgroundImage || ""
-    $: styleBackgroundData = { path: styleBackground, ...($media[styleBackground] || {}), loop: true }
-    $: templateBackgroundData = { path: templateBackground, ...($media[templateBackground] || {}), loop: resolveRepeat($media[templateBackground]?.loop, true, $special.backgroundVideoEnd) }
+    $: styleBackgroundData = { path: styleBackground, ...($media[styleBackground] || {}), loop: true, settings: resolveSettings($media[styleBackground], currentStyle?.backgroundSettings) }
+    $: templateBackgroundData = { path: templateBackground, ...($media[templateBackground] || {}), loop: resolveRepeat($media[templateBackground]?.loop, true, $special.backgroundVideoEnd), settings: resolveSettings($media[templateBackground], styleTemplate?.settings?.backgroundSettings) }
     $: backgroundData = templateBackground ? templateBackgroundData : background
 
     // remove slide transition when replaced by "standalone" media (drawn below slide)

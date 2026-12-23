@@ -1,3 +1,5 @@
+import { withPlaceSettings } from "./placedMedia"
+import { isSameSettings } from "./placedMediaData"
 import { get } from "svelte/store"
 import type { History, HistoryNew, HistoryTypes } from "../../../types/History"
 import { activePage, activeProject, activeShow, contextActive, historyCacheCount, isDev, outputs, projects, undoHistory } from "../../stores"
@@ -128,12 +130,13 @@ export function history(obj: History, shouldUndo: null | boolean = null) {
                     const layoutRefSlide = _show(showID).layouts([obj.location.layout!]).ref()[0]?.[obj.location.layoutSlide!]
                     if (layoutRefSlide) {
                         // look for existing media
+                        const newMedia = withPlaceSettings(obj.newData, obj.newData.path)
                         const existing = _show(showID)
                             .media()
                             .get()
-                            .find((a) => a.path === obj.newData.path && (a.repeat ?? null) === (obj.newData.repeat ?? null))
+                            .find((a) => a.path === newMedia.path && isSameSettings(a.settings, newMedia.settings) && (a.repeat ?? null) === (newMedia.repeat ?? null))
                         if (existing) bgid = existing.key
-                        if (!bgid) bgid = _show(showID).media().add(obj.newData)
+                        if (!bgid) bgid = _show(showID).media().add(newMedia)
 
                         // let layoutSlide = _show(showIDs).layouts([obj.location!.layout!]).slides([ref.index]).get()[0]
                         if (layoutRefSlide.type === "parent") _show(showID).layouts([obj.location.layout!]).slides([layoutRefSlide.index]).set({ key: "background", value: bgid })

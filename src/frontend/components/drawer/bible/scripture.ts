@@ -1,3 +1,5 @@
+import { getPlaceSettings } from "../../helpers/placedMedia"
+import { isSameSettings } from "../../helpers/placedMediaData"
 import JsonBible from "json-bible"
 import { ApiBiblesList, ApiBible as JsonBibleApi } from "json-bible/lib/api"
 import type { CustomBibleListContent } from "json-bible/lib/api/ApiBible"
@@ -381,8 +383,9 @@ export async function playScripture() {
 
     const currentStyle = get(styles)[currentOutput?.style || ""] || {}
 
-    const mediaStyle = getMediaStyle(get(media)[templateBackground], currentStyle)
-    setOutput("background", { path: templateBackground, loop: true, muted: true, ...mediaStyle })
+    const mediaSettings = getPlaceSettings(templateBackground, _template.getSetting("backgroundSettings"))
+    const mediaStyle = getMediaStyle(mediaSettings, currentStyle)
+    setOutput("background", { path: templateBackground, loop: true, muted: true, ...mediaStyle, settings: mediaSettings })
 
     ///
 
@@ -1880,9 +1883,10 @@ export async function getScriptureShow(biblesContent: BibleContent[] | null) {
     const _template = new TemplateHelper(scriptureTemplateId)
     const backgroundColor = _template.getSetting("backgroundColor")
     const backgroundPath = _template.getSetting("backgroundPath")
+    const backgroundSettings = _template.getSetting("backgroundSettings")
     const media = {}
     const backgroundId = uid(5)
-    if (backgroundPath) media[backgroundId] = { path: backgroundPath, loop: true, muted: true }
+    if (backgroundPath) media[backgroundId] = { path: backgroundPath, loop: true, muted: true, ...(backgroundSettings ? { settings: clone(backgroundSettings) } : {}) }
 
     const slides2: any = {}
     const layouts: any[] = []
@@ -1914,9 +1918,9 @@ export async function getScriptureShow(biblesContent: BibleContent[] | null) {
             slides2[firstLayoutId].settings = { ...(slides2[firstLayoutId].settings || {}), template: firstSlideTemplateId }
             if (firstTemplateSettings?.backgroundColor) slides2[firstLayoutId].color = firstTemplateSettings.backgroundColor
             if (firstTemplateSettings?.backgroundPath) {
-                const existingMediaId = Object.entries(media as Record<string, any>).find(([, value]) => value.path === firstTemplateSettings.backgroundPath)?.[0]
+                const existingMediaId = Object.entries(media as Record<string, any>).find(([, value]) => value.path === firstTemplateSettings.backgroundPath && isSameSettings(value.settings, firstTemplateSettings.backgroundSettings))?.[0]
                 const mediaId = existingMediaId || uid(5)
-                media[mediaId] = { path: firstTemplateSettings.backgroundPath, loop: true, muted: true }
+                media[mediaId] = { path: firstTemplateSettings.backgroundPath, loop: true, muted: true, ...(firstTemplateSettings.backgroundSettings ? { settings: firstTemplateSettings.backgroundSettings } : {}) }
                 const firstLayout = layouts.find((layout) => layout.id === firstLayoutId)
                 if (firstLayout) firstLayout.background = mediaId
             }

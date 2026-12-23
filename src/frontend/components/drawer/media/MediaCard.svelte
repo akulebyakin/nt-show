@@ -1,4 +1,5 @@
 <script lang="ts">
+    import { keepPlacedSettings } from "../../helpers/placedMedia"
     import { derived } from "svelte/store"
     import type { ContentFile, ContentProviderId } from "../../../../electron/contentProviders/base/types"
     import type { MediaStyle } from "../../../../types/Main"
@@ -191,6 +192,7 @@
     let iconClicked: NodeJS.Timeout | null = null
     function removeStyle(key: string) {
         iconClicked = setTimeout(() => (iconClicked = null), 50)
+        if (key !== "tags" && key !== "favourite") keepPlacedSettings([path])
 
         media.update((a) => {
             if (!a[path]) return a

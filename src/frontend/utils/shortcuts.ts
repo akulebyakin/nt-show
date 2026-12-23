@@ -1,3 +1,5 @@
+import { getOpenedProjectRef, getOwnSettings } from "../components/helpers/placedMedia"
+import { resolveSettings, withSettings } from "../components/helpers/placedMediaData"
 import { get } from "svelte/store"
 import { OUTPUT } from "../../types/Channels"
 import { Main } from "../../types/IPC/Main"
@@ -540,7 +542,9 @@ export async function togglePlayingMedia(e: Event | null = null, back = false, a
         // const currentStyle = getCurrentStyle(get(styles), currentOutput?.style)
         const outputStyle = get(styles)[currentOutput?.style || ""]
         const mediaData = get(media)[item.id] || {}
-        const mediaStyle = getMediaStyle(mediaData, outputStyle)
+        const placed = getOpenedProjectRef(item)
+        const settings = placed ? resolveSettings(mediaData, getOwnSettings(placed)) : undefined
+        const mediaStyle = getMediaStyle(withSettings(mediaData, settings), outputStyle)
 
         const videoType = getMediaLayerType(item.id, mediaStyle)
         const projectItem = item.index !== undefined ? get(projects)[get(activeProject) || ""]?.shows?.[item.index] : null
@@ -550,7 +554,7 @@ export async function togglePlayingMedia(e: Event | null = null, back = false, a
         const isStandalone = videoType === "foreground" || (videoType !== "background" && (type === "image" || !shouldLoop))
         if (isStandalone) clearSlide(true)
 
-        const bg: any = { type, startAt: 0, muted: shouldBeMuted, loop: shouldLoop, repeat: projectItem ? getPlacedRepeat(projectItem, true) : undefined, ...mediaStyle, isStandalone }
+        const bg: any = { type, startAt: 0, muted: shouldBeMuted, loop: shouldLoop, repeat: projectItem ? getPlacedRepeat(projectItem, true) : undefined, ...mediaStyle, isStandalone, ...(placed ? { settings, placed } : {}) }
 
         if (type === "player") {
             bg.id = item.id

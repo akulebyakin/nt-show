@@ -1,4 +1,6 @@
 <script lang="ts">
+    import { getOpenedProjectRef } from "../helpers/placedMedia"
+    import { resolveSettings, withSettings } from "../helpers/placedMediaData"
     import type { ClickEvent } from "../../../types/Main"
     import { AudioPlayer } from "../../audio/audioPlayer"
     import { activeEdit, activeFocus, activePage, activeProject, activeShow, categories, dictionary, editingProjectTemplate, effects, focusMode, globalTags, media, notFound, outLocked, outputs, overlayCategories, overlays, playerVideos, playingAudio, projects, projectTemplates, refreshEditSlide, shows, showsCache, special, styles, textCache } from "../../stores"
@@ -171,7 +173,8 @@
 
             const outputStyle = $styles[currentOutput.style || ""]
             const mediaData = $media[located.path] || $media[id] || located.data || {}
-            const mediaStyle = getMediaStyle(mediaData, outputStyle)
+            const settings = show.settings || index !== null ? resolveSettings(mediaData, show.settings) : undefined
+            const mediaStyle = getMediaStyle(withSettings(mediaData, settings), outputStyle)
 
             const videoType = getMediaLayerType(located.path, mediaStyle)
             const shouldLoop = typeof show.loop === "boolean" ? show.loop : videoType === "background"
@@ -180,7 +183,7 @@
             const isStandalone = videoType === "foreground" || (videoType !== "background" && (type === "image" || !shouldLoop))
             if (isStandalone) clearSlide(true)
 
-            const out = { path: located.path, muted: shouldBeMuted, loop: shouldLoop, repeat: getPlacedRepeat(show, true), startAt: 0, type, ...mediaStyle, fit: mediaData.fit || "", isStandalone }
+            const out = { path: located.path, muted: shouldBeMuted, loop: shouldLoop, repeat: getPlacedRepeat(show, true), startAt: 0, type, ...mediaStyle, fit: withSettings(mediaData, settings).fit || "", isStandalone, ...(settings ? { settings, placed: getOpenedProjectRef({ id, index: index ?? undefined }) || undefined } : {}) }
 
             setOutput("background", out)
         } else if (type === "pdf") {
@@ -231,7 +234,7 @@
     let thumbnailPath: string | null = null
     let duration = 0
     $: isMedia = type === "image" || type === "video" || type === "player"
-    $: mediaStyle = isMedia ? getMediaStyle($media[id], undefined) : {} // , $styles[getFirstActiveOutput($outputs)?.style || ""]
+    $: mediaStyle = isMedia ? getMediaStyle(resolveSettings($media[id], show?.settings), undefined) : {} // , $styles[getFirstActiveOutput($outputs)?.style || ""]
     $: mediaStyleString = `pointer-events: none;filter: ${mediaStyle.filter || ""};transform: scale(${mediaStyle.flipped ? "-1" : "1"}, ${mediaStyle.flippedY ? "-1" : "1"});`
     $: if (id && isMedia) getThumbnail()
     else {

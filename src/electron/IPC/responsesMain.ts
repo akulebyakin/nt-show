@@ -40,6 +40,7 @@ import { closeMain } from "../utils/close"
 import { addToMediaFolder, bundleMediaFiles, createFolder, getDataFolderPath, getDataFolderRoot, getFileInfo, getMediaCodec, getMediaSyncFolderPath, getMediaTracks, getPaths, getSimularPaths, loadFile, loadShowsAsync, locateMediaFile, openInSystem, readExifData, readFile, readFolder, readFolderContent, selectFiles, selectFilesDialog, selectFolder, setMediaSyncFolderPath, writeFile } from "../utils/files"
 import { listGraphicsDevices } from "../utils/gpu"
 import { getPerformanceMetrics } from "../utils/performance"
+import { listPhoneFiles } from "../utils/phoneFiles"
 import { getMachineId } from "../utils/helpers"
 import { LyricSearch } from "../utils/LyricSearch"
 import { deleteShows, deleteShowsNotIndexed, getAllShows, getEmptyShows, refreshAllShows } from "../utils/shows"
@@ -213,6 +214,7 @@ export const mainResponses: MainResponses = {
     [Main.NT_MEDIA_UPLOAD]: (data) => ntMediaUpload(data),
     [Main.NT_MEDIA_DOWNLOAD]: (data) => ntMediaDownload(data),
     [Main.NT_MEDIA_STATUS]: () => ntMediaStatus(),
+    [Main.NT_PHONE_FILES]: (data) => listPhoneFiles(data),
     [Main.WATCH_FOLDERS]: (data) => watchFolders(data),
     [Main.GOOGLE_DRIVE_FOLDER]: () => getGoogleDriveFolder(),
     // Provider-based routing

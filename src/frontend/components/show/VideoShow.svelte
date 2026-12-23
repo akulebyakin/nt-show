@@ -1,9 +1,10 @@
 <script lang="ts">
+    import { withSettings } from "../helpers/placedMediaData"
     import { onDestroy } from "svelte"
     import type { Unsubscriber } from "svelte/store"
     import { uid } from "uid"
     import { Main } from "../../../types/IPC/Main"
-    import type { MediaStyle } from "../../../types/Main"
+    import type { MediaSettings, MediaStyle, PlacedMediaRef } from "../../../types/Main"
     import { requestMain, sendMain } from "../../IPC/main"
     import { activeProject, activeRename, audioChannelsData, focusMode, media, outLocked, outputs, playingVideos, projects, special, styles, videoMarkers } from "../../stores"
     import { translateText } from "../../utils/language"
@@ -47,6 +48,9 @@
     $: if (type !== "player" && mediaPath && mediaData.tracks === undefined) sendMain(Main.MEDIA_TRACKS, { path: mediaPath })
 
     export let mediaStyle: MediaStyle = {}
+    // set if it's opened from a playlist
+    export let settings: MediaSettings | undefined = undefined
+    export let placed: PlacedMediaRef | null = null
 
     let softLoopVideo: HTMLVideoElement | null = null
     let softLoopOpacity = 0
@@ -210,7 +214,7 @@
 
         if (isStandalone) clearSlide(true)
 
-        let bg: any = { type, startAt, muted, loop, repeat: repeatChoice, ...mediaStyle, fit: mediaData.fit || "", isStandalone }
+        let bg: any = { type, startAt, muted, loop, repeat: repeatChoice, ...mediaStyle, fit: withSettings(mediaData, settings).fit || "", isStandalone, ...(settings ? { settings, placed } : {}) }
 
         if (type === "player") bg.id = mediaPath
         else {

@@ -1,3 +1,5 @@
+import { withPlaceSettings } from "./placedMedia"
+import { isSameSettings } from "./placedMediaData"
 import { get } from "svelte/store"
 import { uid } from "uid"
 import type { Item, Slide, SlideData, Template } from "../../../types/Show"
@@ -525,9 +527,10 @@ function addSlideToLayout(slide, slideId, slideIndex, i, showId, layout, ref, da
     layoutValue.id = slideId
 
     if (data.layout?.backgrounds?.length) {
-        const background = data.layout.backgrounds[i] || data.layout.backgrounds[0]
+        const newBackground = data.layout.backgrounds[i] || data.layout.backgrounds[0]
+        const background = withPlaceSettings(newBackground, newBackground.path)
         const existingBackgrounds = _show(showId).get("media") || {}
-        const existingId = Object.keys(existingBackgrounds).find((mediaId) => existingBackgrounds[mediaId].path === background.path)
+        const existingId = Object.keys(existingBackgrounds).find((mediaId) => existingBackgrounds[mediaId].path === background.path && isSameSettings(existingBackgrounds[mediaId].settings, background.settings))
         const bgId = existingId || _show(showId).media().add(background, "")
         layoutValue.background = bgId
     }

@@ -1,4 +1,5 @@
 <script lang="ts">
+    import { withSettings } from "../../helpers/placedMediaData"
     import type { MediaStyle } from "../../../../types/Main"
     import type { Styles } from "../../../../types/Settings"
     import type { OutBackground, Transition } from "../../../../types/Show"
@@ -36,7 +37,7 @@
     $: layerable = $mediaLayersEnabled && !mirror && !!outputId && fadeOnly && !animationStyle && !$outputs[outputId]?.transparent
 
     let mediaStyle: MediaStyle = {}
-    $: if (data && currentStyle) mediaStyle = getMediaStyle($media[id], currentStyle) // { ...$media[id], ...data }
+    $: if (data && currentStyle) mediaStyle = getMediaStyle(withSettings($media[id], data.settings), currentStyle) // { ...$media[id], ...data }
 </script>
 
 <OutputTransition {transition} inTransition={transition.in} outTransition={transition.out} on:outrostart={() => (fadingOut = true)}>
