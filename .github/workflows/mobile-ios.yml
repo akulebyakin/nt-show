@@ -82,6 +82,13 @@ jobs:
             id=$(xcrun simctl list devices available --json | jq -r --arg k "$kind" '[.devices | to_entries[] | select(.key | contains("iOS")) | .value[] | select(.name | startswith($k))] | last | .udid')
             echo "== $kind: $(xcrun simctl list devices | grep "$id")"
             xcrun simctl bootstatus "$id" -b > /dev/null
+            # a fresh simulator keeps the machine busy for a while: wait until it calms down (3 minutes at most)
+            for _ in $(seq 18); do
+              load=$(sysctl -n vm.loadavg | awk '{print int($2)}')
+              [ "$load" -le "$(sysctl -n hw.ncpu)" ] && break
+              sleep 10
+            done
+            echo "load $load"
             xcrun simctl install "$id" "$app"
             mkdir -p "$RUNNER_TEMP/shots/$kind"
             before=$(curl -s localhost:5510/calls | jq length)

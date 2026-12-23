@@ -7,7 +7,8 @@ appId: app.ntshow.mobile
 # the native part finds the Mac on the network by itself
 - extendedWaitUntil:
       visible: ".*Test Mac.*"
-      timeout: 60000
+      # on GitHub's busy Macs the page can be on screen a minute or more before the simulator lets the test read it
+      timeout: 240000
 - takeScreenshot: 01-connect
 - tapOn: ".*Test Mac.*"
 - extendedWaitUntil:
