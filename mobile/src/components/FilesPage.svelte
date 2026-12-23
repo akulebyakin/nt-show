@@ -1,10 +1,22 @@
 <script lang="ts">
+    import { haptic } from "../lib/native"
+    import { filesView } from "../lib/settings"
     import Files from "./Files.svelte"
+    import Music from "./Music.svelte"
+
+    const VIEWS = [
+        { id: "files", name: "Файлы" },
+        { id: "music", name: "Музыка" }
+    ] as const
 </script>
 
 <div class="screen">
-    <h1>Файлы</h1>
-    <Files />
+    <div class="views">
+        {#each VIEWS as view (view.id)}
+            <button class:on={$filesView === view.id} aria-pressed={$filesView === view.id} on:click={() => (haptic(), ($filesView = view.id))}>{view.name}</button>
+        {/each}
+    </div>
+    {#if $filesView === "music"}<Music />{:else}<Files />{/if}
 </div>
 
 <style>
@@ -18,19 +30,34 @@
         padding: calc(var(--sat) + 13px) 16px 0;
         overflow: hidden;
     }
-    h1 {
-        margin: 0;
+    .views {
+        display: flex;
+        gap: 18px;
+        flex-shrink: 0;
+    }
+    .views button {
+        min-height: 44px;
+        padding: 0;
+        border: none;
+        background: none;
+        color: #66666c;
         font-size: 32px;
         font-weight: 800;
         letter-spacing: -1px;
+        line-height: 1;
+    }
+    .views button.on {
+        color: var(--text);
     }
     /* split screen: the files need the room more than the heading */
     @media (max-height: 560px) {
         .screen {
             padding-top: calc(var(--sat) + 8px);
         }
-        h1 {
-            display: none;
+        .views button {
+            min-height: 34px;
+            font-size: 18px;
+            letter-spacing: -0.3px;
         }
     }
 </style>
