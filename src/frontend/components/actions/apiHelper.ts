@@ -1217,7 +1217,7 @@ export function changeDrawZoom(data: API_draw_zoom) {
     }
 
     // 0-100 %
-    draw.set({ x: 1920 * ((data.x ?? 50) / 100), y: 1080 * ((data.y ?? 50) / 100) })
+    draw.set({ x: 1920 * ((data.x ?? 50) / 100), y: 1080 * ((data.y ?? 50) / 100), resolution: { width: 1920, height: 1080 } })
     drawTool.set("zoom")
 }
 

@@ -1352,12 +1352,14 @@
         "radius": "Radius",
         "glow": "Glow",
         "hollow": "Hollow",
-        "hold": "Hold",
+        "hold": "Only while pressed",
         "straight": "Straight",
         "rainbow": "Rainbow",
         "threed": "3D",
         "dots": "Dots",
-        "link_to_slide": "Link to slide"
+        "link_to_slide": "Link to slide",
+        "zoom_size": "Zoom (%)",
+        "zoom_hint": "Press and hold on the slide to enlarge that place. Release to go back."
     },
     "stage": {
         "stage_layout": "Stage layout",

@@ -32,6 +32,7 @@
 </script>
 
 <script lang="ts">
+    import { onDestroy } from "svelte"
     import type { Cropping, Resolution } from "../../../types/Settings"
     import { currentWindow, draw, outputs, styles } from "../../stores"
     import { DEFAULT_BOUNDS, getActiveOutputs, getOutputResolution, getResolution } from "../helpers/output"
@@ -146,8 +147,28 @@
 
     // DRAW
 
-    $: drawX = $draw ? ($draw.x / outputRes.width - 0.5) * (drawZoom - 1) * -1 * 100 : 0
-    $: drawY = $draw ? ($draw.y / outputRes.height - 0.5) * (drawZoom - 1) * -1 * 100 : 0
+    // the point under the mouse stays in place, and the slide never leaves its edges
+    $: drawArea = $draw?.resolution || outputRes
+    $: drawX = $draw ? ($draw.x / drawArea.width - 0.5) * (drawZoom - 1) * -1 * 100 : 0
+    $: drawY = $draw ? ($draw.y / drawArea.height - 0.5) * (drawZoom - 1) * -1 * 100 : 0
+
+    // keep the zoom layout until it has eased back
+    const ZOOM_DURATION = 200
+    let zoomLayout = false
+    let zoomTimeout: NodeJS.Timeout | null = null
+    $: updateZoomLayout(drawZoom !== 1)
+    function updateZoomLayout(active: boolean) {
+        if (zoomTimeout) clearTimeout(zoomTimeout)
+        zoomTimeout = null
+
+        if (active) zoomLayout = true
+        else if (zoomLayout) zoomTimeout = setTimeout(() => (zoomLayout = false), ZOOM_DURATION + 50)
+    }
+    onDestroy(() => {
+        if (zoomTimeout) clearTimeout(zoomTimeout)
+    })
+
+    $: zoomStyle = zoomLayout || drawZoom !== 1 ? `position: absolute;width: 100%;height: 100%;transition: transform ${ZOOM_DURATION}ms ease-out;transform: ${drawZoom === 1 ? "none" : `translate(${drawX}%, ${drawY}%) scale(${drawZoom})`};` : ""
 
     $: canOverflow = false // $special.textCanOverflow !== false
 </script>
@@ -179,7 +200,7 @@
         style="{$$props.style || ''}{typeof background === 'string' && background.includes('-gradient') ? `background-image: ${background};` : `background-color: ${background};`}transition: {backgroundDuration}ms background-color;{aspectRatio ? `aspect-ratio: ${resolution.width}/${resolution.height};${croppedStyle}` : ''};"
     >
         {#if zoom}
-            <span class="zoom" style="zoom: {ratio};{drawZoom === 1 ? '' : `transform: scale(${drawZoom});position: absolute;width: 100%;height: 100%;` + ($draw ? `inset-inline-start: ${drawX}%;top: ${drawY}%;` : '')}">
+            <span class="zoom" style="zoom: {ratio};{zoomStyle}">
                 <slot {ratio} />
             </span>
         {:else}
@@ -242,10 +263,4 @@
         margin: auto;
         flex: 0 0 auto;
     }
-
-    /* .zoom {
-        transition:
-            0.2s inset-inline-start,
-            0.2s top;
-    } */
 </style>
