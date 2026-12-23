@@ -33,6 +33,8 @@ const telegramApi = createServer((req, res) => {
         tgCalls.push({ method, params })
         let result = true
         if (method === "sendMessage") result = { message_id: ++tgMessageId, chat: { id: params.chat_id }, text: params.text }
+        if (method === "getMe") result = { id: 1, username: "nt_test_bot" }
+        if (method === "copyMessages") result = params.message_ids.map((message_id) => ({ message_id }))
         if (method === "getFile") result = { file_id: params.file_id, file_path: "documents/" + params.file_id }
         res.writeHead(200, { "content-type": "application/json" })
         res.end(JSON.stringify({ ok: true, result }))
@@ -648,7 +650,12 @@ test("Telegram bot: link with an invite code, then send pictures and lyrics into
     assert.equal(videoHead.status, 200)
     assert.equal(videoHead.headers.get("content-length"), String(video.length))
     const videoBack = await fetch(`${BASE}/api/media/${videoSha}`, { headers: { authorization: `Bearer ${owner}` } })
-    assert.equal(createHash("sha256").update(Buffer.from(await videoBack.arrayBuffer())).digest("hex"), videoSha)
+    assert.equal(
+        createHash("sha256")
+            .update(Buffer.from(await videoBack.arrayBuffer()))
+            .digest("hex"),
+        videoSha
+    )
 
     // a file bigger than Telegram allows is stopped while it streams, even when its size was not given
     tgFiles["documents/v2"] = Buffer.alloc(21e6, 1)
@@ -735,4 +742,198 @@ test("Telegram bot: link with an invite code, then send pictures and lyrics into
     for (let i = 0; i < 10; i++) assert.match(sent(await say({ text: "ZZZZ-ZZZ" + ((i % 8) + 2) })).text, /не подошёл/)
     const right = await api("/api/invites", { token: owner, method: "POST", body: { role: "editor" } })
     assert.match(sent(await say({ text: right.data.code })).text, /Слишком много неверных кодов/)
+})
+
+test("Telegram bot: suggestion box, access requests and rights", { skip: !!process.env.NT_CLOUD_URL }, async () => {
+    let updateId = 50000
+    const person = (id, first_name) => ({ id, first_name, chat: { id, type: "private" } })
+    const base = 200000 + Math.floor(Math.random() * 1e6) * 10
+    const admin = person(base + 1, "Админ")
+    const admin2 = person(base + 2, "Второй")
+    const guest = person(base + 3, "Гость")
+    const hook = async (update) => {
+        tgCalls.length = 0
+        const res = await fetch(BASE + "/telegram", { method: "POST", headers: { "content-type": "application/json", "x-telegram-bot-api-secret-token": TG_SECRET }, body: JSON.stringify({ update_id: updateId++, ...update }) })
+        assert.equal(res.status, 200)
+        return tgCalls.slice()
+    }
+    const from = ({ chat, ...user }) => user
+    const say = (who, message) => hook({ message: { message_id: updateId, from: from(who), chat: who.chat, date: 1766246400, ...message } })
+    // presses a button of a message the bot sent: `card` is { id, buttons }
+    const press = (who, card, label) => {
+        const button = card.buttons.find((b) => (label instanceof RegExp ? label.test(b.text) : b.text === label))
+        assert.ok(button, `${label} in ${JSON.stringify(card.buttons)}`)
+        assert.ok(Buffer.byteLength(button.callback_data) <= 64, button.callback_data)
+        return hook({ callback_query: { id: "cb" + updateId, from: from(who), data: button.callback_data, message: { message_id: card.id, chat: who.chat, date: 0, text: card.text } } })
+    }
+    const texts = (calls, who, method = "sendMessage") => calls.filter((c) => c.method === method && Number(c.params.chat_id) === who.id).map((c) => c.params.text)
+    // the last message (new or edited) of a chat that has buttons; the stand-in API numbers new messages one by one
+    const card = (calls, who) => {
+        let id = tgMessageId - calls.filter((c) => c.method === "sendMessage").length
+        let found = null
+        for (const c of calls) {
+            if (c.method === "sendMessage") id++
+            if (Number(c.params?.chat_id) !== who.id || !c.params.reply_markup) continue
+            found = { id: c.method === "sendMessage" ? id : c.params.message_id, text: c.params.text, buttons: c.params.reply_markup.inline_keyboard.flat() }
+        }
+        assert.ok(found, JSON.stringify(calls))
+        return found
+    }
+    const boxFile = async (who, name, extra = {}) => {
+        tgFiles["documents/" + name] = Buffer.from(name + Math.random())
+        return say(who, { document: { file_id: name, file_name: name, file_size: 50 }, ...extra })
+    }
+
+    // two administrators join with editor codes, as before
+    const code = (await api("/api/invites", { token: owner, method: "POST", body: { role: "editor" } })).data.code
+    const joined = await say(admin, { text: code })
+    assert.match(texts(joined, admin)[0], /Вы администратор бота/)
+    const menu = joined.find((c) => c.method === "setMyCommands").params
+    assert.equal(menu.scope.chat_id, admin.id)
+    assert.ok(menu.commands.some((c) => c.command === "box"))
+    await say(admin2, { text: code })
+
+    // a stranger: nothing about the church, only a button to ask; then a request to both administrators
+    const hello = await say(guest, { text: "/start" })
+    assert.doesNotMatch(texts(hello, guest)[0], /Новый Завет/)
+    let calls = await press(guest, card(hello, guest), "Попросить доступ")
+    assert.match(texts(calls, guest)[0], /Заявка отправлена/)
+    assert.match(texts(calls, admin2)[0], /Гость просит доступ/)
+    const request = card(calls, admin)
+    // still nothing works, and asking again does not bother anyone
+    assert.match(texts(await boxFile(guest, "рано.png"), guest)[0], /нужен доступ/)
+    const link = texts(await say(admin, { text: "/invite" }), admin)[0].match(/https:\/\/t\.me\/nt_test_bot\?start=(r_[a-f0-9]{16})/)
+    assert.ok(link)
+    calls = await say(guest, { text: "/start " + link[1] })
+    assert.match(texts(calls, guest)[0], /уже отправлена/)
+    assert.equal(texts(calls, admin).length, 0)
+    // a guest can't approve themselves
+    calls = await press(guest, { ...request, id: 5 }, /Сделать администратором/)
+    assert.match(texts(calls, guest, "editMessageText")[0], /только администратор/)
+
+    calls = await press(admin, request, "Разрешить: только предложка")
+    assert.match(texts(calls, guest)[0], /Доступ открыт/)
+    assert.match(texts(calls, admin2, "editMessageText")[0], /доступ открыт \(Админ\)/)
+    const approved = card(calls, admin)
+    const guestMember = (await api("/api/members", { token: owner })).data.members.find((m) => m.name === "Telegram: Гость")
+    assert.equal(guestMember.role, "viewer")
+    assert.match(texts(await press(admin2, request, "Сделать администратором"), admin2, "editMessageText")[0], /уже ответили/)
+
+    // a file of a guest goes to the box without questions; administrators get it with the comment
+    const cloudFiles = async () => (await api("/api/docs", { token: owner })).data.docs.length
+    calls = await boxFile(guest, "Проповедь.png", { caption: "для воскресенья" })
+    assert.match(texts(calls, guest)[0], /теперь в предложке.*Администратор решит/)
+    assert.equal(card(calls, admin).text, "Предложка, от: Гость\nКартинка «Проповедь.png»\nКомментарий: для воскресенья")
+    const first = card(calls, admin)
+    const second = card(calls, admin2)
+    calls = await press(admin, first, "Посмотреть")
+    const copied = calls.find((c) => c.method === "copyMessages").params
+    assert.equal(copied.from_chat_id, guest.id)
+    assert.equal(copied.message_ids.length, 1)
+
+    // the administrator picks any playlist from the full list; the others see it is settled, the guest is told
+    calls = await press(admin, first, "Другой плейлист…")
+    calls = await press(admin, card(calls, admin), /^В плейлист «Воскресенье 20/)
+    assert.match(texts(calls, admin, "editMessageText").at(-1), /Добавлен в конец плейлиста «Воскресенье 20[^]*от: Гость/)
+    assert.match(texts(calls, admin2, "editMessageText")[0], /Уже разобрано \(Админ\): плейлист/)
+    assert.match(texts(calls, guest)[0], /принято, спасибо! Куда: плейлист «Воскресенье 20/)
+    assert.match(texts(await press(admin2, second, "Только в медиатеку облака"), admin2, "editMessageText")[0], /уже разобрали/)
+
+    // a failure keeps the suggestion; declining asks once more and tells the guest
+    calls = await boxFile(guest, "Сломан.png")
+    delete tgFiles["documents/Сломан.png"]
+    const broken = card(calls, admin)
+    calls = await press(admin, broken, "Только в медиатеку облака")
+    assert.match(texts(calls, admin, "editMessageText").at(-1), /Не получилось/)
+    assert.equal(texts(calls, guest).length, 0)
+    assert.match(texts(await say(admin, { text: "/box" }), admin)[0], /В предложке: 1\./)
+    calls = await press(admin, broken, "Отклонить")
+    assert.equal(texts(calls, guest).length, 0)
+    calls = await press(admin, card(calls, admin), "Да, отклонить")
+    assert.match(texts(calls, guest)[0], /решил не добавлять/)
+    assert.match(texts(await say(admin, { text: "/box" }), admin)[0], /пуста/)
+
+    // an album is one suggestion
+    calls = []
+    for (const name of ["А1.png", "А2.png"]) await boxFile(guest, name, { media_group_id: "box" + base })
+    for (let i = 0; i < 40 && tgCalls.filter((c) => c.method === "sendMessage").length < 3; i++) await sleep(250)
+    const albumCard = card(tgCalls.slice(), admin)
+    assert.match(albumCard.text, /2 файла \(2 картинки\)/)
+    calls = await press(admin, albumCard, "Все только в медиатеку облака")
+    assert.match(texts(calls, guest)[0], /принято/)
+
+    // lyrics of a guest are confirmed first, and nothing is created until an administrator agrees
+    const before = await cloudFiles()
+    calls = await say(guest, { text: "Песня гостя\nСтрока один\nСтрока два" })
+    assert.deepEqual(
+        card(calls, guest).buttons.map((b) => b.text),
+        ["В предложку", "Отмена"]
+    )
+    calls = await press(guest, card(calls, guest), "В предложку")
+    assert.equal(await cloudFiles(), before)
+    calls = await press(admin2, card(calls, admin2), "Создать песню")
+    assert.match(texts(calls, admin2, "editMessageText").at(-1), /Песня «Песня гостя» создана/)
+    assert.equal(await cloudFiles(), before + 1)
+
+    // the administrator opens one playlist for the guest: now the guest is asked, and only about that one
+    calls = await press(admin, approved, "Разрешить ещё и плейлисты")
+    const grants = card(calls, admin)
+    calls = await press(admin, grants, "«Воскресенье 20 декабря»")
+    assert.ok(card(calls, admin).buttons.some((b) => b.text === "✅ «Воскресенье 20 декабря»"))
+    calls = await boxFile(guest, "Сразу.png")
+    const direct = card(calls, guest)
+    assert.deepEqual(
+        direct.buttons.map((b) => b.text),
+        ["В плейлист «Воскресенье 20 декабря»", "В предложку", "Отмена"]
+    )
+    calls = await press(guest, direct, /^В плейлист/)
+    assert.match(texts(calls, guest, "editMessageText").at(-1), /Добавлен в конец плейлиста/)
+    // forbidden again: a question asked before that does not help, neither does the library
+    const late = card(await boxFile(guest, "Поздно.png"), guest)
+    await press(admin, grants, "«Воскресенье 20 декабря»")
+    assert.match(texts(await press(guest, late, /^В плейлист/), guest, "editMessageText")[0], /добавлять нельзя/)
+
+    // a folder opens the playlists in it, also the ones added later
+    const socketMac = socket(owner, "Mac для папок")
+    await socketMac.opened
+    await socketMac.next((m) => m.type === "hello")
+    const folder = "f" + base
+    socketMac.send({ type: "put", reqId: "f1", kind: "folder", id: folder, base: 0, doc: { name: "Проповеди" + base, parent: "/" } })
+    await socketMac.next((m) => m.type === "ack" && m.reqId === "f1")
+    const addPlaylist = async (id, name) => {
+        socketMac.send({ type: "put", reqId: id, kind: "project", id, base: 0, doc: { name, parent: folder, created: 1, shows: [] } })
+        await socketMac.next((m) => m.type === "ack" && m.reqId === id)
+    }
+    await addPlaylist("p1" + base, "Первая неделя")
+    const list = card(await press(admin, approved, "Разрешить ещё и плейлисты"), admin)
+    await press(admin, list, /^Папка «Проповеди/)
+    await addPlaylist("p2" + base, "Вторая неделя")
+    socketMac.ws.close()
+    const inFolder = card(await boxFile(guest, "Папка.png"), guest).buttons.map((b) => b.text)
+    assert.deepEqual(inFolder.slice(0, 2).sort(), ["В плейлист «Вторая неделя»", "В плейлист «Первая неделя»"])
+
+    // administrators can use the box too, and manage people; nobody changes their own rights
+    calls = await press(admin, card(await boxFile(admin, "Не знаю куда.png"), admin), "В предложку")
+    assert.match(texts(calls, admin, "editMessageText")[0], /\/box/)
+    assert.match(card(calls, admin2).text, /от: Админ/)
+    const people = card(await say(admin, { text: "/people" }), admin)
+    assert.equal(people.buttons.length, 3)
+    assert.equal(card(await press(admin, people, /^Админ ·/), admin).buttons.length, 1)
+    calls = await press(admin, people, /^Гость ·/)
+    calls = await press(admin, card(calls, admin), "Сделать администратором")
+    assert.match(texts(calls, guest)[0], /Теперь вы администратор/)
+    assert.match(texts(await say(guest, { text: "/box" }), guest)[0], /В предложке: 1/)
+    const own = { id: 9, buttons: [{ text: "x", callback_data: `u:${guestMember.id}:viewer` }] }
+    await press(guest, own, "x")
+    assert.equal((await api("/api/members", { token: owner })).data.members.find((m) => m.id === guestMember.id).role, "editor")
+
+    // disconnected: the bot does not know the person any more
+    calls = await press(admin, card(await press(admin, people, /^Гость ·/), admin), "Отключить от бота")
+    calls = await press(admin, card(calls, admin), "Да, отключить")
+    assert.match(texts(calls, guest)[0], /отключил вас/)
+    assert.match(texts(await boxFile(guest, "После.png"), guest)[0], /нужен доступ/)
+    assert.equal(
+        (await api("/api/members", { token: owner })).data.members.some((m) => m.id === guestMember.id),
+        false
+    )
 })
