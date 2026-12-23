@@ -185,7 +185,7 @@ jobs:
                   else
                     gh release create preview --prerelease --target "$GITHUB_REF_NAME" --title "$title" --notes-file notes.md
                   fi
-                  find out -name "*.dmg" -o -name "*.exe" -o -name "*.deb" -o -name "*.AppImage" | xargs gh release upload preview --clobber
+                  find out \( -name "*.dmg" -o -name "*.exe" -o -name "*.deb" -o -name "*.AppImage" \) -exec gh release upload preview --clobber {} +
                   gh release edit preview --title "$title" --notes-file notes.md
             - name: Attach to release
               if: github.event_name == 'workflow_dispatch'
