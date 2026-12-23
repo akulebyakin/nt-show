@@ -1,7 +1,7 @@
 <script lang="ts">
     import { createEventDispatcher } from "svelte"
     import type { Condition } from "../../../types/Show"
-    import { actionRevealUsed, actions, activePopup, ai, audioPlaylists, audioStreams, categories, effects, emitters, obsData, outputs, overlays, popupData, projects, scenes, shows, stageShows, styles, templates, timers, variables } from "../../stores"
+    import { actionRevealUsed, actions, activePopup, ai, audioPlaylists, audioStreams, categories, effects, emitters, obsData, outputs, overlays, popupData, projects, scenes, shows, special, stageShows, styles, templates, timers, variables } from "../../stores"
     import { translateText } from "../../utils/language"
     import { formatSearch } from "../../utils/search"
     import { isConditionMet } from "../edit/scripts/itemHelpers"
@@ -18,6 +18,8 @@
     import MaterialTextInput from "../inputs/MaterialTextInput.svelte"
     import MaterialToggleSwitch from "../inputs/MaterialToggleSwitch.svelte"
     import { spotifyState } from "../output/preview/SpotifyManager"
+    import { getSceneName } from "../light/light"
+    import { toLevel } from "../light/lightData"
     import { getModeName } from "../outputs/screenModes"
     import { getMessageName } from "../stage/message/screenMessage"
     import { getGlobalGroupName } from "../show/tools/groups"
@@ -66,6 +68,9 @@
         "change_output_style",
         "change_stage_output_layout",
         "show_stage_message",
+        "light_scene",
+        "light_brightness",
+        "light_blackout",
         "send_midi",
         "run_action"
     ]
@@ -244,6 +249,8 @@
         if (id.includes("index")) return actionValue.index || "0"
         if (id.includes("name")) return actionValue.value || ""
         if (id === "change_stage_output_layout") return `${actionValue.outputId ? ($outputs[actionValue.outputId]?.name || "—") + ": " : ""}${getModeName(actionValue.stageLayoutId, $stageShows)}`
+        if (id === "light_scene") return getSceneName(actionValue.id, $special.lightkey)
+        if (id === "light_brightness") return Math.round(toLevel(actionValue.value) * 100) + "%"
         if (id === "show_stage_message") return getMessageName(actionValue)
         if (id === "change_output_style") return `${actionValue.outputId ? ($outputs[actionValue.outputId]?.name || "—") + ": " : ""}${actionValue.styleId ? $styles[actionValue.styleId]?.name || "" : translateText("main.none")}`
         if (id === "set_next_slide_timer") return Number(actionValue.value) + "s"
