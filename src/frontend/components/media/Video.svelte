@@ -117,7 +117,9 @@
     // ensure that video state matches the store state
     $: if (video && !pauseCenter) {
         const isFading = fadingOut || isFadingOutState
-        if (!videoData.paused && video.paused && !video.error) {
+        // an ended video stays on its last frame (videoSync starts it again when it's played again)
+        const hasEnded = video.ended && !videoData.loop
+        if (!videoData.paused && video.paused && !video.error && !hasEnded) {
             video.play().catch((err) => {
                 if (err.name !== "AbortError") {
                     console.warn("[Video.svelte] Play failed:", err)
