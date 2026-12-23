@@ -8,7 +8,7 @@
     import type { OutData } from "../../../types/Output"
     import type { Styles } from "../../../types/Settings"
     import type { AnimationData, Item, LayoutRef, OutBackground, OutScene, OutSlide, Slide, SlideData, Template, Overlays as TOverlays, Transition } from "../../../types/Show"
-    import { allOutputs, colorbars, currentWindow, drawSettings, drawTool, effects, media, outputs, overlays, showsCache, special, styles, templates, transitionData } from "../../stores"
+    import { allOutputs, colorbars, currentWindow, draw, drawSettings, drawTool, effects, media, outputs, overlays, showsCache, special, styles, templates, transitionData } from "../../stores"
     import { wait } from "../../utils/common"
     import { custom } from "../../utils/transitions"
     import Draw from "../draw/Draw.svelte"
@@ -360,9 +360,9 @@
     $: overlaysActive = !!((scene === null ? layers.includes("overlays") : true) && clonedOverlays)
     // $: effectsActive = !!(layers.includes("overlays") && effectIds.length)
 
-    // draw zoom
+    // draw zoom, only while there is a point to enlarge
     $: zoomActive = currentOutput.active || (mirror && !preview)
-    $: drawZoom = $drawTool === "zoom" && zoomActive ? ($drawSettings.zoom?.size || 200) / 100 : 1
+    $: drawZoom = $drawTool === "zoom" && zoomActive && $draw !== null ? ($drawSettings.zoom?.size || 200) / 100 : 1
 
     // CLEARING
     $: if (slide !== undefined || currentStyle || layers || sceneHideLayers !== undefined) updateSlide()

@@ -4,6 +4,7 @@
     import { draw, drawSettings, outputs, paintCache, paintCacheSlide, styles } from "../../stores"
     import { clone } from "../helpers/array"
     import { getFirstActiveOutput, getOutputResolution } from "../helpers/output"
+    import { drawStroke, splitStrokes } from "./paintStrokes"
 
     export let settings: { [key: string]: any } = {}
 
@@ -30,7 +31,6 @@
 
         paintCache.set(clone($paintCacheSlide[outSlideId] || []))
         lines = $paintCache
-        ctx?.clearRect(0, 0, resolution.width, resolution.height)
         redraw()
 
         previousOutSlideId = outSlideId
@@ -41,29 +41,34 @@
         if (canvas) ctx = canvas.getContext("2d")
         if ($paintCache) {
             lines = clone(linkToSlide ? $paintCacheSlide[outSlideId] || [] : $paintCache)
-            redraw()
         }
+        redraw()
         mounted = true
     })
 
+    // finished strokes are kept on their own canvas, only the current one is drawn again when it changes
+    let finished: HTMLCanvasElement | null = null
+    let stroke: Exclude<DrawLine, "mouseup">[] = []
+
     function redraw() {
-        if (!ctx) return
+        if (!canvas || !ctx) return
 
-        for (var i = 1; i < lines.length; i++) {
-            let previous = lines[i - 1]
-            let current = lines[i]
-            if (current !== "mouseup") {
-                if (previous === "mouseup") previous = current
+        finished = document.createElement("canvas")
+        finished.width = canvas.width
+        finished.height = canvas.height
+        const finishedCtx = finished.getContext("2d")
+        if (finishedCtx) splitStrokes(lines).forEach((points) => drawStroke(finishedCtx, points))
 
-                ctx.beginPath()
-                ctx.moveTo(previous.x, previous.y)
-                ctx.lineWidth = current.size
-                ctx.lineCap = "round"
-                ctx.strokeStyle = current.color
-                ctx.lineTo(current.x, current.y)
-                ctx.stroke()
-            }
-        }
+        stroke = []
+        render()
+    }
+
+    function render() {
+        if (!canvas || !ctx) return
+
+        ctx.clearRect(0, 0, canvas.width, canvas.height)
+        if (finished) ctx.drawImage(finished, 0, 0)
+        if (stroke.length) drawStroke(ctx, stroke)
     }
 
     // TODO: history!
@@ -72,9 +77,9 @@
     function clear() {
         if (!ctx) return
 
-        ctx.clearRect(0, 0, resolution.width, resolution.height)
         lines = []
         paintCache.set([])
+        redraw()
 
         setTimeout(() => {
             drawSettings.update((a) => {
@@ -84,62 +89,34 @@
         }, 100)
     }
 
-    let drawStop = false
-    let timeout: NodeJS.Timeout | null = null
-    $: if (settings.dots) startTimeout()
-    function startTimeout() {
-        drawStop = false
-        if (timeout || !settings.dots) return
-        timeout = setTimeout(() => {
-            drawStop = true
-            setTimeout(() => {
-                timeout = null
-                startTimeout()
-            }, 20)
-        }, 1)
-    }
-
-    $: if (mouseDown && $draw && !drawStop) drawLine()
-    function drawLine() {
-        if (!$draw || !previousPos || !ctx) return
-
-        // ctx.beginPath()
-        ctx.moveTo(previousPos.x, previousPos.y)
-        let d = $draw
-        if (settings.threed) d = { x: d.x / 1.1, y: d.y / 1.1 }
-        ctx.lineTo(d.x, d.y)
-        ctx.stroke()
-
-        store(d.x, d.y)
-    }
-
-    function store(x: number, y: number) {
-        let line = {
-            x: x,
-            y: y,
-            size: settings.size || 10,
-            color: settings.color || "#ffffff"
+    $: if (mounted) paint($draw)
+    function paint(pos: Draw | null) {
+        if (!pos) {
+            finishStroke()
+            return
         }
-        lines.push(line)
+
+        const point = {
+            x: pos.x,
+            y: pos.y,
+            size: settings.size || 10,
+            color: settings.color || "#ffffff",
+            ...(settings.dots ? { dots: true } : {}),
+            ...(settings.threed ? { threed: true } : {})
+        }
+        stroke.push(point)
+        lines.push(point)
         paintCache.set(lines)
+        render()
     }
 
-    let previousPos: Draw | null = null
-    let mouseDown = false
-    $: {
-        if ($draw !== null && !mouseDown) mouseDown = true
-        else if ($draw === null) mouseDown = false
-    }
-    $: if (mouseDown && ctx) {
-        ctx.beginPath()
-        previousPos = $draw
-        // ctx.moveTo(previousPos.x, previousPos.y)
-        ctx.lineWidth = settings.size || 10
-        ctx.lineCap = "round"
-        ctx.strokeStyle = settings.color || "#ffffff"
-    } else {
-        previousPos = null
+    function finishStroke() {
         if (lines.length && lines[lines.length - 1] !== "mouseup") lines.push("mouseup")
+        if (!stroke.length) return
+
+        const finishedCtx = finished?.getContext("2d")
+        if (finishedCtx) drawStroke(finishedCtx, stroke)
+        stroke = []
     }
 </script>
 
