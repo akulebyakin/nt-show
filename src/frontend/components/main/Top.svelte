@@ -1,5 +1,5 @@
 <script lang="ts">
-    import { activeEdit, activePage, activeProfile, activeProject, activeShow, cloudUsers, dictionary, drawSettings, drawTool, labelsDisabled, os, paintCache, profiles, quickSearchActive, saved, shows, special } from "../../stores"
+    import { activeEdit, activePage, activeProfile, activeProject, activeShow, cloudUsers, dictionary, draw, drawTool, labelsDisabled, os, paintCache, profiles, quickSearchActive, saved, shows, special } from "../../stores"
     import { getCloudUsers } from "../../utils/cloudSync"
     import { translateText } from "../../utils/language"
     import { getAccess } from "../../utils/profile"
@@ -95,7 +95,7 @@
             {#if !settingsDisabled}
                 <span class="screens"><TopButton id="outputs" icon="screen" hideLabel={false} /></span>
             {/if}
-            <TopButton id="draw" red={$drawTool === "fill" || ($drawTool === "zoom" && $drawSettings.zoom?.size !== 100) || !!($drawTool === "paint" && $paintCache?.length)} hideLabel={false} />
+            <TopButton id="draw" red={$drawTool === "fill" || ($drawTool === "zoom" && $draw !== null) || !!($drawTool === "paint" && $paintCache?.length)} hideLabel={false} />
             {#if !settingsDisabled}
                 <TopButton id="settings" hideLabel={false} />
             {/if}
