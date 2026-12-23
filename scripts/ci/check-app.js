@@ -5,6 +5,7 @@ const { _electron: electron } = require("playwright")
 const { mkdirSync, mkdtempSync, writeFileSync } = require("fs")
 const { tmpdir } = require("os")
 const { join } = require("path")
+const { checkMidi } = require("./check-midi")
 
 const args = process.argv.slice(2)
 const outIndex = args.indexOf("--out")
@@ -84,10 +85,13 @@ async function main() {
     }
 }
 
-main().then(
-    () => process.exit(0),
-    (err) => {
-        console.error("✗", err)
-        process.exit(1)
-    }
-)
+// GitHub checks the Mac app, and there the MIDI device can be a real one
+main()
+    .then(() => (process.platform === "darwin" && executablePath ? checkMidi(executablePath, out) : null))
+    .then(
+        () => process.exit(0),
+        (err) => {
+            console.error("✗", err)
+            process.exit(1)
+        }
+    )
