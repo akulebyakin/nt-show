@@ -1,3 +1,4 @@
+import { keepPlacedSettings } from "./placedMedia"
 import { get } from "svelte/store"
 import { uid } from "uid"
 import { Main } from "../../../types/IPC/Main"
@@ -1419,6 +1420,7 @@ function mediaPaste(data: any) {
 
     const selectedMedia = get(selected).data || []
     const multipleTypes = new Set(selectedMedia.map((a) => a.type)).size > 1
+    keepPlacedSettings(selectedMedia.map(({ path }) => path))
 
     media.update((a) => {
         selectedMedia.forEach(({ path, type }) => {

@@ -60,11 +60,31 @@ const project = {
     shows: [{ id: "psalm23" }, { id: "psalm100" }, { id: "/media/welcome.jpg", type: "image", name: "Приветствие" }, { id: "pdf" }, { id: "psalm117" }]
 }
 
+// a PDF that was not opened yet: every slide is only a background (like NT Show imports it)
+shows.sermon = song("sermon", "Проповедь", [
+    [".", ""],
+    [".", ""]
+])
+Object.values(shows.sermon.slides).forEach((slide) => (slide.items = []))
+shows.sermon.layouts.main.slides.forEach((slide, i) => {
+    slide.background = `bg${i}`
+    shows.sermon.media[`bg${i}`] = { path: `/media/page${i + 1}.png` }
+})
+let sermonOpened = false
+const files = [
+    { path: "/downloads/Проповедь.pdf", name: "Проповедь.pdf", folder: "Загрузки", type: "presentation" },
+    { path: "/downloads/Сломанный.pdf", name: "Сломанный.pdf", folder: "Загрузки", type: "presentation" },
+    { path: "/media/Волны.mp4", name: "Волны.mp4", folder: "Фоны", type: "video" },
+    { path: "/media/welcome.jpg", name: "Приветствие.jpg", folder: "Картинки", type: "image" },
+    { path: "/media/sunrise.jpg", name: "Рассвет.jpg", folder: "Картинки", type: "image" }
+].map((file, i) => ({ ...file, modified: Date.now() - i * 1000 }))
+const videoState = { duration: 95, time: 12, paused: false, loop: true, muted: true }
+
 let out = { id: null, index: null, layout: "main" }
 let background = null
 // pretend thumbnails: a plain gradient each
 const gradient = (from, to) => `data:image/svg+xml,${encodeURIComponent(`<svg xmlns="http://www.w3.org/2000/svg" width="320" height="180"><linearGradient id="g" x2="0" y2="1"><stop stop-color="${from}"/><stop offset="1" stop-color="${to}"/></linearGradient><rect width="320" height="180" fill="url(#g)"/></svg>`)}`
-const PICTURES = { "/media/welcome.jpg": gradient("#123a5c", "#0a1420"), "/media/sunrise.jpg": gradient("#3a2459", "#c4622d") }
+const PICTURES = { "/media/welcome.jpg": gradient("#123a5c", "#0a1420"), "/media/sunrise.jpg": gradient("#3a2459", "#c4622d"), "/media/Волны.mp4": gradient("#0b5a6e", "#061a2b") }
 for (const n of [1, 2, 3]) PICTURES[`/media/page${n}.png`] = `data:image/svg+xml,${encodeURIComponent(`<svg xmlns="http://www.w3.org/2000/svg" width="320" height="180"><rect width="320" height="180" fill="#fff"/><rect x="24" y="24" width="272" height="56" fill="#4c8dff"/><text x="40" y="62" font-size="30" font-family="sans-serif" fill="#fff">Страница ${n}</text><rect x="24" y="100" width="200" height="10" fill="#bbb"/><rect x="24" y="124" width="240" height="10" fill="#bbb"/></svg>`)}`
 const macros = [
     { id: "m1", name: "Текущий и следующий текст" },
@@ -93,7 +113,7 @@ function list() {
     return Object.fromEntries(Object.entries(shows).map(([id, s]) => [id, { name: s.name, category: s.category, timestamps: s.timestamps }]))
 }
 function outData() {
-    return { slide: out.id ? { id: out.id, index: out.index, layout: out.layout } : null, background: background && { path: background } }
+    return { slide: out.id ? { id: out.id, index: out.index, layout: out.layout } : null, background: background && { path: background, type: background.endsWith(".mp4") ? "video" : "image" } }
 }
 
 io.on("connection", (socket) => {
@@ -152,6 +172,25 @@ io.on("connection", (socket) => {
             case "API:play_media":
                 background = data.path
                 return all("OUT_DATA", outData())
+            case "GET_PHONE_FILES":
+                return reply("GET_PHONE_FILES", sermonOpened ? [{ ...files[0], showId: "sermon" }, ...files.slice(1)] : files)
+            case "OPEN_PRESENTATION":
+                sermonOpened = sermonOpened || data.path === files[0].path
+                return setTimeout(() => reply("OPEN_PRESENTATION", { path: data.path, showId: data.path === files[0].path ? "sermon" : "" }), 1200)
+            case "API:get_playing_video_state":
+                return reply("API:get_playing_video_state", videoState)
+            case "API:toggle_playing_video":
+                videoState.paused = !videoState.paused
+                return
+            case "API:toggle_media_mute":
+                videoState.muted = !videoState.muted
+                return
+            case "API:toggle_media_loop":
+                videoState.loop = !videoState.loop
+                return
+            case "API:video_seekto":
+                videoState.time = data.seconds
+                return
             case "API:clear_background":
                 background = null
                 return all("OUT_DATA", outData())
