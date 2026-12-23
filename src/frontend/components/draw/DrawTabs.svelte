@@ -1,11 +1,17 @@
 <script lang="ts">
     import type { DrawTools } from "../../../types/Draw"
-    import { drawTool } from "../../stores"
+    import { draw, drawTool } from "../../stores"
     import Icon from "../helpers/Icon.svelte"
     import T from "../helpers/T.svelte"
     import Button from "../inputs/Button.svelte"
 
     const tools: DrawTools[] = ["focus", "pointer", "particles", "zoom", "fill", "paint"]
+
+    function selectTool(tool: DrawTools) {
+        // a new tool starts idle, instead of continuing where the previous one was
+        draw.set(null)
+        drawTool.set(tool)
+    }
 
     function keydown(e: KeyboardEvent) {
         if (e.target?.closest?.(".edit") || e.ctrlKey || e.metaKey) return
@@ -20,7 +26,7 @@
         }
 
         if (nextTab < 0) return
-        drawTool.set(tools[nextTab])
+        if (tools[nextTab] !== $drawTool) selectTool(tools[nextTab])
     }
 </script>
 
@@ -28,7 +34,7 @@
 
 <div class="main">
     {#each tools as tool}
-        <Button id="button" on:click={() => drawTool.set(tool)} active={$drawTool === tool} bold={false}>
+        <Button id="button" on:click={() => selectTool(tool)} active={$drawTool === tool} bold={false}>
             <Icon id={tool} right white={$drawTool === tool} />
             <p style="margin: 5px;"><T id="draw.{tool}" /></p>
         </Button>
