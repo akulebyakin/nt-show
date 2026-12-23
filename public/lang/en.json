@@ -2187,6 +2187,18 @@
         "music_none": "No music chosen",
         "music_choose": "Choose file",
         "music_change": "Change",
-        "music_not_found": "Music file not found:"
+        "music_not_found": "Music file not found:",
+        "quick_actions": "Quick actions",
+        "quick_all_macros": "All macros…",
+        "quick_background": "Switch the video or background…",
+        "quick_music": "Start music…",
+        "quick_light": "Change the lighting…",
+        "quick_light_name": "Lighting",
+        "quick_light_tip": "Sends a MIDI, OSC or HTTP command to your lighting desk or program",
+        "quick_stage": "Switch the stage screen…",
+        "quick_timer": "Start a timer…",
+        "quick_other": "Another action…",
+        "quick_loop": "This macro opens the same slide, so it would run forever. It was not added.",
+        "no_emitters_tip": "Add your lighting desk or program first: open the list and press \"Create\". It needs MIDI, OSC or HTTP control."
     }
 }

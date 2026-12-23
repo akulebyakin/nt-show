@@ -89,7 +89,7 @@
     </span>
 
     {#if open}
-        <div class="submenu" style="{side}: 0; transform: translate({transform}, {translate ? `calc(-${translate}% + 32px)` : '-14px'});">
+        <div class="submenu" class:tall={id === "quick_actions"} style="{side}: 0; transform: translate({transform}, {translate ? `calc(-${translate}% + 32px)` : '-14px'});">
             {#if menu?.items?.length}
                 {#each menu.items as itemId}
                     {#if itemId === "SEPARATOR"}
@@ -162,5 +162,9 @@
 
         /* this does not work here */
         /* backdrop-filter: blur(8px); */
+    }
+    /* NT Show: all quick actions are visible without scrolling */
+    .submenu.tall {
+        max-height: min(520px, 80vh);
     }
 </style>
