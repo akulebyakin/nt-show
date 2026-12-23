@@ -1,3 +1,4 @@
+import { isSameSettings } from "./placedMediaData"
 import { get } from "svelte/store"
 import { uid } from "uid"
 import { OUTPUT } from "../../../types/Channels"
@@ -368,7 +369,7 @@ function checkAudio(type: string, data: any, allOutputIds: string[], outs: strin
                 if (v.path !== newPath) VideoPlayer.stop(v.path)
             })
 
-            VideoPlayer.start(newPath, { loop: data.loop, muted: data.muted, startAt: data.startAt || 0, isOnline: data.type === "player" && get(playerVideos)[newPath]?.type !== "website", hasActiveBg }, allOutputIds)
+            VideoPlayer.start(newPath, { loop: data.loop, muted: data.muted, startAt: data.startAt || 0, settings: data.settings, isOnline: data.type === "player" && get(playerVideos)[newPath]?.type !== "website", hasActiveBg }, allOutputIds)
         } else {
             VideoPlayer.stopByOutputIds(allOutputIds)
         }
@@ -1744,9 +1745,9 @@ export function updateLayoutsFromTemplate(layouts: { [key: string]: Layout }, me
     let bgId = ""
     if (settings.backgroundPath) {
         // find existing
-        const existingId = Object.keys(media).find((id) => (media[id].path || media[id].id) === settings.backgroundPath)
+        const existingId = Object.keys(media).find((id) => (media[id].path || media[id].id) === settings.backgroundPath && isSameSettings(media[id].settings, settings.backgroundSettings))
         bgId = existingId || uid()
-        if (!existingId) media[bgId] = { path: settings.backgroundPath, name: removeExtension(getFileName(settings.backgroundPath)) }
+        if (!existingId) media[bgId] = { path: settings.backgroundPath, name: removeExtension(getFileName(settings.backgroundPath)), ...(settings.backgroundSettings ? { settings: clone(settings.backgroundSettings) } : {}) }
     } else if ((templateMode !== "global" || slideIndex === 0) && oldSettings.backgroundPath && oldSettings.backgroundPath === media[slide.background || ""]?.path) {
         // remove background if previous template has current background
         if (slide.background) slide.background = ""

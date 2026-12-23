@@ -1,4 +1,6 @@
 <script lang="ts">
+    import type { MediaSettings, PlacedMediaRef } from "../../../../types/Main"
+    import { getNewPlaceSettings } from "../../helpers/placedMedia"
     import type { Item } from "../../../../types/Show"
     import { activeDrawerTab, activeEdit, activePage, activeShow, showsCache, templates } from "../../../stores"
     import { mediaExtensions } from "../../../values/extensions"
@@ -22,14 +24,15 @@
     // $: groupData = $groups[globalGroup] || {}
     // $: groupTemplate = groupData.template
 
-    let settings: { template?: string; color?: string; backgroundImage?: string } = {}
+    let settings: { template?: string; color?: string; backgroundImage?: string; backgroundSettings?: MediaSettings } = {}
 
     $: if ($showsCache || editSlide) setValues()
     function setValues() {
         settings = {
             template: editSlide?.settings?.template,
             color: editSlide?.settings?.color || "",
-            backgroundImage: editSlide?.settings?.backgroundImage || ""
+            backgroundImage: editSlide?.settings?.backgroundImage || "",
+            ...(editSlide?.settings?.backgroundSettings ? { backgroundSettings: editSlide.settings.backgroundSettings } : {})
         }
     }
 
@@ -53,10 +56,11 @@
         const showSlides = $showsCache[$activeShow?.id || ""]?.slides || {}
         targets.slice(1).forEach(({ id }) => {
             const style = clone(showSlides[id]?.settings || {})
+            const background = key === "backgroundImage" ? { backgroundSettings: newData.style.backgroundSettings } : {}
             history({
                 id: "slideStyle",
                 oldData: { style },
-                newData: { style: { ...style, [key]: newData.style[key] } },
+                newData: { style: { ...style, [key]: newData.style[key], ...background } },
                 location: { page: "edit", show: $activeShow!, slide: id },
                 group
             })
@@ -71,7 +75,8 @@
 
     $: bgImage = settings.backgroundImage
     function editBackgroundImage() {
-        activeEdit.set({ type: "media", id: bgImage, items: [] })
+        const placed: PlacedMediaRef = { type: "slide", showId: $activeShow?.id || "", slideId }
+        activeEdit.set({ type: "media", id: bgImage, items: [], data: { placed } })
         activePage.set("edit")
     }
 
@@ -100,6 +105,7 @@
                 filter={{ name: "Media files", extensions: mediaExtensions }}
                 on:change={(e) => {
                     settings.backgroundImage = e.detail
+                    settings.backgroundSettings = getNewPlaceSettings(e.detail)
                     update("backgroundImage")
                 }}
                 allowEmpty

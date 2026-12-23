@@ -1,3 +1,4 @@
+import { withPlaceSettings } from "../components/helpers/placedMedia"
 import { get } from "svelte/store"
 import { uid } from "uid"
 import { Main } from "../../types/IPC/Main"
@@ -152,7 +153,7 @@ export function addToProject(type: ShowType | null, filePaths: string[]) {
         const name: string = getFileName(filePath)
         if (!type) type = getMediaType(getExtension(filePath))
 
-        return { name: removeExtension(name), id: filePath, type }
+        return withPlaceSettings({ name: removeExtension(name), id: filePath, type }, filePath)
     })
 
     const project = { key: "shows", data: [...projectShows, ...newProjectItems] }
@@ -164,6 +165,8 @@ export function addToProject(type: ShowType | null, filePaths: string[]) {
 }
 
 export function addProjectItem(data: ProjectShowRef) {
+    if (data.type === "video" || data.type === "image") data = withPlaceSettings(data, data.id)
+
     const isTemplate = !!get(editingProjectTemplate)
     const projectId = isTemplate ? get(editingProjectTemplate) : get(activeProject)
     if (!projectId) return

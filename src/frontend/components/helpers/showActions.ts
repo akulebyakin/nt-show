@@ -1,3 +1,5 @@
+import type { PlacedMediaRef } from "../../../types/Main"
+import { isSameSettings, pickSettings, resolveSettings } from "./placedMediaData"
 import type { ExifData } from "exif"
 import type { ICommonTagsResult } from "music-metadata"
 import { getDocument, GlobalWorkerOptions } from "pdfjs-dist"
@@ -392,12 +394,16 @@ export function updateOut(showId: string, index: number, layout: LayoutRef[], ex
             const type = bg.type || (get(playerVideos)[bgPath] ? "player" : getMediaType(extension))
             const m = type === "video" || type === "image" || type === "media" ? await getMedia(bgPath) : { path: bgPath, data: clone(get(media)[bgPath]) }
 
-            if (bg && m && m.path !== outputBg?.path) {
+            const ownSettings = isSlideBg ? _show(showId).slides([layout[index].id]).get()?.[0]?.settings?.backgroundSettings : bg?.settings
+            const settings = resolveSettings(m?.data, ownSettings)
+            const isPlaying = m?.path === outputBg?.path && isSameSettings(settings, outputBg?.settings || pickSettings(m?.data))
+
+            if (bg && m && !isPlaying) {
                 const name = bg.name || get(playerVideos)[bgPath]?.name || removeExtension(getFileName(m.path))
 
                 const outputStyle = get(styles)[get(outputs)[outputId]?.style || ""]
-                const mediaStyle = getMediaStyle(m.data, outputStyle)
-                mediaStyle.fit = m.data?.fit || ""
+                const mediaStyle = getMediaStyle(settings, outputStyle)
+                mediaStyle.fit = settings.fit || ""
                 delete mediaStyle.fitOptions
 
                 // WIP getMediaLayerType - use what is set in show only
@@ -418,6 +424,8 @@ export function updateOut(showId: string, index: number, layout: LayoutRef[], ex
                     muted,
                     ...mediaStyle,
                     isStandalone,
+                    settings,
+                    placed: (isSlideBg ? { type: "slide", showId, slideId: layout[index].id } : { type: "show", showId, mediaIds: [background] }) as PlacedMediaRef,
                     bindings
                 }
 

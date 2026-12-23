@@ -225,7 +225,14 @@ export interface MediaStyle {
     style?: string // used to transfer styles from main item to cropped part (like border radius)
 
     isStandalone?: boolean // standalone background type
+    placedSettings?: MediaSettings // NT Show: settings before the first change, see placedMediaData.ts
 }
+
+/** NT Show: settings of a background that are kept in the place where it was added */
+export type MediaSettings = Pick<MediaStyle, "filter" | "flipped" | "flippedY" | "blend" | "fit" | "speed" | "volume" | "pitch" | "fromTime" | "toTime" | "softLoop" | "videoType" | "cropping">
+
+/** NT Show: a place where a background was added */
+export type PlacedMediaRef = { type: "project"; projectId: string; index: number; id: string; template?: boolean } | { type: "show"; showId: string; mediaIds: string[] } | { type: "slide"; showId: string; slideId: string } | { type: "style"; id: string }
 
 export type AudioType = "music" | "effect"
 
