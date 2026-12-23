@@ -1,6 +1,6 @@
 <script lang="ts">
     import { createEventDispatcher } from "svelte"
-    import { layoutRefs, nextIndex } from "../lib/groups"
+    import { layoutRefs, nextIndex, textOn } from "../lib/groups"
     import { haptic } from "../lib/native"
     import { cleared, clearLayer, clearScreen, isLive, mediaCache, next, openShow, outBackground, outShow, outShowId, outSlide, previous, showSlide } from "../lib/remote"
     import { around, goTo, goToItem } from "../lib/neighbours"
@@ -111,7 +111,7 @@
                 {#each refs as ref (ref.index)}
                     <button class="slide" class:current={ref.index === liveIndex} class:disabled={ref.disabled} on:click={() => tap(ref.index)}>
                         <span class="art"><SlideRender show={$openShow} slideId={ref.id} background={ref.background || ""} textSize={9.5} /></span>
-                        <span class="plate" style="background:{ref.color}">{ref.group}</span>
+                        <span class="plate" style="background:{ref.color};color:{textOn(ref.color)}">{ref.group}</span>
                     </button>
                 {/each}
             </div>
@@ -136,7 +136,7 @@
                     </button>
                 {/if}
                 {#if buttons.next}
-                    <button class="next" class:end={!upcoming} style={upcoming ? `background:${upcoming.color}` : ""} on:click={goNext}>
+                    <button class="next" class:end={!upcoming} style={upcoming ? `background:${upcoming.color};color:${textOn(upcoming.color)}` : ""} on:click={goNext}>
                         <span class="label">Далее</span>
                         <span class="what">{upcoming ? upcoming.group : "Конец"}</span>
                     </button>

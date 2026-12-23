@@ -3,9 +3,9 @@
 <script lang="ts">
     import { createEventDispatcher } from "svelte"
     import { fade } from "svelte/transition"
-    import { layoutRefs } from "../lib/groups"
+    import { isPictureSlide, layoutRefs, textOn } from "../lib/groups"
     import { haptic } from "../lib/native"
-    import { around, goTo } from "../lib/neighbours"
+    import { around, goTo, type Neighbour } from "../lib/neighbours"
     import { cleared, clearLayer, clearScreen, openShow, outBackground, outShow, showSlideOf } from "../lib/remote"
     import { threeSlidesLayout } from "../lib/settings"
     import NeighbourSlide from "./NeighbourSlide.svelte"
@@ -16,10 +16,17 @@
     export let menu = false
 
     // --- side by side in a split-screen window, one under another in a tall one; the menu can swap it ---
+    const PLATE = 20
     let width = 0
     let height = 0
     $: shape = height > width * 1.2 ? ("tall" as const) : ("wide" as const)
-    $: arrangement = $threeSlidesLayout[shape]
+    $: chosen = $threeSlidesLayout[shape]
+    // words grow to fill a narrow block, a picture can't: then the current one is large on top and the others stand below it
+    $: narrow = width / 3 < (height - PLATE) * 1.25
+    $: arrangement = chosen === "row" && narrow && isPicture($around.current || $around.next) ? ("pyramid" as const) : chosen
+    function isPicture(slide: Neighbour | null) {
+        return !!slide && (slide.kind === "media" || (!!slide.ref && isPictureSlide(slide.show, slide.ref.id)))
+    }
     function swap() {
         threeSlidesLayout.update((l) => ({ ...l, [shape]: l[shape] === "row" ? "column" : "row" }))
     }
@@ -68,7 +75,7 @@
                     <button on:click={() => run(() => current?.ref && dispatch("edit", { slideId: current.ref.id }))}>Править текст</button>
                 {/if}
                 <button on:click={() => run(() => dispatch("service"))}>Служение</button>
-                <button on:click={() => run(swap)}>{arrangement === "row" ? "Друг под другом" : "Слайды рядом"}</button>
+                <button on:click={() => run(swap)}>{chosen === "row" ? "Друг под другом" : "Слайды рядом"}</button>
                 <button on:click={() => run(() => dispatch("remote"))}>Обычный пульт</button>
             </div>
             {#if song?.id && refs.length}
@@ -77,7 +84,7 @@
                     {#each refs as ref (ref.index)}
                         <button class="slide" class:on={$around.live && current?.showId === song.id && current?.ref?.index === ref.index} on:click={() => run(() => showSlideOf(song?.id || "", ref.index))}>
                             <span class="art"><SlideRender show={song} slideId={ref.id} background={ref.background || ""} textSize={9.5} /></span>
-                            <span class="plate" style="background:{ref.color}">{ref.group}</span>
+                            <span class="plate" style="background:{ref.color};color:{textOn(ref.color)}">{ref.group}</span>
                         </button>
                     {/each}
                 </div>
@@ -107,6 +114,9 @@
     }
     .column {
         grid-template: "previous" minmax(0, 1fr) "current" minmax(0, 1fr) "next" minmax(0, 1fr) / minmax(0, 1fr);
+    }
+    .pyramid {
+        grid-template: "current current" minmax(0, 5fr) "previous next" minmax(0, 3fr) / minmax(0, 1fr) minmax(0, 1fr);
     }
     .previous {
         grid-area: previous;

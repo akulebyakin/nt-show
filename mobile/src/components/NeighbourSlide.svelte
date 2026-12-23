@@ -2,7 +2,7 @@
 <script lang="ts">
     import type { Neighbour } from "../lib/neighbours"
     import { mediaCache, requestThumbnail } from "../lib/remote"
-    import { slideWords } from "../lib/groups"
+    import { isPictureSlide, slideWords, textOn } from "../lib/groups"
     import FitText from "./FitText.svelte"
     import SlideRender from "./SlideRender.svelte"
 
@@ -13,14 +13,14 @@
     export let empty = ""
 
     const LABEL = { previous: "Предыдущий слайд", current: "Текущий слайд, открыть меню", next: "Следующий слайд" }
-    // a narrow block: large words over the whole block instead of a tiny slide
+    // a narrow or a tiny block: large words over the whole block instead of a slide too small to read
     let width = 0
     let height = 0
-    $: words = slide?.ref && width / height < 1.25 ? slideWords(slide.show, slide.ref.id) : ""
+    $: words = slide?.ref && (width / height < 1.25 || Math.min(width, (height * 16) / 9) < 220) && !isPictureSlide(slide.show, slide.ref.id) ? slideWords(slide.show, slide.ref.id) : ""
 
     $: if (slide?.kind === "media") requestThumbnail(slide.path)
     // from another song or a picture: say which one
-    $: title = slide ? (slide.item !== null || !slide.ref ? slide.name : slide.ref.group) : ""
+    $: title = slide ? (slide.item !== null || !slide.ref ? slide.name : /[\p{L}\p{N}]/u.test(slide.ref.group) ? slide.ref.group : `Слайд ${slide.ref.index + 1}`) : ""
 </script>
 
 <button class="cell {role}" class:live class:off={role === "current" && !live} disabled={role !== "current" && !slide} aria-label="{LABEL[role]}{title ? `: ${title}` : ''}" on:click>
@@ -34,7 +34,7 @@
         {#if role === "current" && !live}<span class="note">{empty}</span>{/if}
     </span>
     {#if title}
-        <span class="plate" style={slide?.ref ? `background:${slide.ref.color}` : ""}>
+        <span class="plate" style={slide?.ref ? `background:${slide.ref.color};color:${textOn(slide.ref.color)}` : ""}>
             {#if role === "previous"}<span aria-hidden="true">‹</span>{/if}
             <span class="title">{title}</span>
             {#if role === "next"}<span aria-hidden="true">›</span>{/if}

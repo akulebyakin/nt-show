@@ -357,6 +357,17 @@ try {
     await tap(".cell.previous")
     await wait(600)
     check("tapping the previous slide goes back", (await lastSelect())?.index === after?.index - 1)
+    // swapped to narrow blocks and back: the words must be there every time
+    const filled = (inner) => evaluate((s) => [...document.querySelectorAll(".cell .picture")].every((p) => [...p.querySelectorAll(s)].some((w) => w.textContent.trim() && w.getBoundingClientRect().height > 3)), inner)
+    await tap(".cell.current", ".menu")
+    await tap("text=Слайды рядом", ".slides.row .words")
+    await wait(600)
+    check("narrow blocks show large words", await filled(".words"))
+    await shot("15-side-by-side")
+    await tap(".cell.current", ".menu")
+    await tap("text=Друг под другом", ".slides.column .stage")
+    await wait(600)
+    check("wide blocks draw the slides again", await filled(".stage"))
     await tap(".cell.current", ".menu")
     await shot("14-three-slides-menu")
     if (android) {

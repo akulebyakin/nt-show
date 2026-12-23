@@ -1,7 +1,7 @@
 {
     "name": "nt-show-mobile",
     "private": true,
-    "version": "0.2.0",
+    "version": "0.2.1",
     "description": "NT Show for iPhone and Android: switch slides on the Mac, edit text, add songs to the service",
     "license": "GPL-3.0",
     "type": "module",

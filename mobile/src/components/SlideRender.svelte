@@ -22,7 +22,7 @@
     let scale = 0
     let observer: ResizeObserver | null = null
     onMount(() => {
-        if (textSize) return
+        // always on: the same slide can turn from plain words into a drawn one when the window grows
         observer = new ResizeObserver(([entry]) => {
             const { width, height } = entry.contentRect
             scale = Math.min(width / W, height / H)
