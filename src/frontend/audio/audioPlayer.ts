@@ -6,13 +6,14 @@ import { customActionActivation } from "../components/actions/actions"
 import { encodeFilePath, getFileName, isLocalFile, locateMediaFile, removeExtension } from "../components/helpers/media"
 import { checkNextAfterMedia } from "../components/helpers/showActions"
 import { requestMain, sendMain } from "../IPC/main"
-import { activePlaylist, dictionary, media, outLocked, playingAudio, playingAudioPaths, special } from "../stores"
+import { activePlaylist, dictionary, media, playingAudio, playingAudioPaths, special } from "../stores"
 import { addToMediaFolder } from "../utils/cloudSync"
 import { AudioAnalyser } from "./audioAnalyser"
 import { clearAudio, clearing, currentlyCrossfadingIn, fadeInAudio, fadeOutAudio } from "./audioFading"
 import { AudioMultichannel } from "./audioMultichannel"
 import { AudioPlaylist } from "./audioPlaylist"
 import { AudioRoutingManager } from "./routing/audioRoutingManager"
+import { isMainLocked } from "../components/output/mainLock"
 
 type AudioMetadata = {
     name: string
@@ -81,7 +82,7 @@ export class AudioPlayer {
     static async start(path: string, metadata: AudioMetadata, options: AudioOptions = {}): Promise<boolean> {
         if (typeof path !== "string") return false
         const key = AudioPlayer.getKey(path, options.playlistIndex)
-        if (get(outLocked) || clearing.includes(key) || clearing.includes(path) || this.isLoading(key)) return true
+        if (isMainLocked() || clearing.includes(key) || clearing.includes(path) || this.isLoading(key)) return true
         this.setLoading(key)
 
         const isOnline = path.startsWith("http")

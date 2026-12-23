@@ -1,12 +1,11 @@
-import { get } from "svelte/store"
 import { Main } from "../../types/IPC/Main"
 import { sendMain } from "../IPC/main"
-import { outLocked } from "../stores"
 import { AudioAnalyser } from "./audioAnalyser"
 import { clearAudio } from "./audioFading"
 import { AudioPlayer } from "./audioPlayer"
 import { MIN_DB } from "./dBUtils"
 import { AudioInputCapture } from "./routing/audioInputCapture"
+import { isMainLocked } from "../components/output/mainLock"
 
 type AudioMetadata = {
     name: string
@@ -73,7 +72,7 @@ export class AudioMicrophone {
     }
 
     static async start(deviceId: string, metadata: AudioMetadata, options: AudioOptions = {}) {
-        if (get(outLocked)) return
+        if (isMainLocked()) return
 
         const id = "mic_sub_" + deviceId
         if (AudioPlayer.audioExists(id)) {

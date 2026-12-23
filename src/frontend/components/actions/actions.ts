@@ -9,6 +9,7 @@ import { getDynamicValue, isConditionMet } from "../edit/scripts/itemHelpers"
 import { clone, keysToID } from "../helpers/array"
 import { history } from "../helpers/history"
 import { getFirstActiveOutput } from "../helpers/output"
+import { isPassingLock, passLock } from "../output/mainLock"
 import { getLayoutRef } from "../helpers/show"
 import { _show } from "../helpers/shows"
 import { actionData } from "./actionData"
@@ -71,6 +72,9 @@ export async function runAction(action, { midiIndex = -1, slideIndex = -1, outpu
 
     // set to active
     runningActions.set([...get(runningActions), action.id])
+
+    // the whole macro of a slide put on the locked main screen may run
+    const passesLock = isPassingLock()
 
     let stopped = false
     for (const actionId of actionTriggers) {
@@ -138,7 +142,7 @@ export async function runAction(action, { midiIndex = -1, slideIndex = -1, outpu
             await wait(10)
         }
 
-        await API_ACTIONS[actionId](triggerData, { source })
+        await passLock(() => API_ACTIONS[actionId](triggerData, { source }), passesLock)
 
         // add to history
         actionHistory.update((a) => {

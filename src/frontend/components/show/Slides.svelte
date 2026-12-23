@@ -15,6 +15,8 @@
     import T from "../helpers/T.svelte"
     import MaterialButton from "../inputs/MaterialButton.svelte"
     import Loader from "../main/Loader.svelte"
+    import { controlledOutputs, isMainClick, passLock, stageOnly, stageOutputs } from "../output/mainLock"
+    import { followMainScreen, showSlideOnStage } from "../output/stageSlide"
     import SkeletonSlide from "../slide/SkeletonSlide.svelte"
     import Slide from "../slide/Slide.svelte"
     import Autoscroll from "../system/Autoscroll.svelte"
@@ -79,12 +81,12 @@
 
     let scrollElem: HTMLElement | undefined
     let offset = -1
-    $: setTimeout(() => updateOffset({ $outputs, showId }))
+    $: setTimeout(() => updateOffset({ $controlledOutputs, showId }))
     async function updateOffset(_updater: any) {
         if (!scrollElem) return
         if (await hasNewerUpdate("SHOWS_SCROLL_OFFSET", 10)) return
 
-        let output = $outputs[activeOutputs[0]]
+        let output = $controlledOutputs[activeOutputs[0]]
         if (output?.out?.slide && showId === output.out.slide.id && activeLayout === output.out.slide.layout) {
             let columns = mode === "grid" || mode === "grouped" ? ($slidesOptions.columns > 2 ? $slidesOptions.columns : 0) : 1
             let index = Math.max(0, (output.out.slide.index || 0) - columns)
@@ -95,21 +97,28 @@
 
     let nextScrollTimeout: NodeJS.Timeout | null = null
     let disableAutoScroll = false
+    let lastClicked = -1
     function slideClick(e: any, index: number) {
         // TODO: duplicate function of "preview:126 - updateOut"
-        if ($outLocked || e.ctrlKey || e.metaKey || e.shiftKey) return
+        if (e.ctrlKey || e.metaKey || e.shiftKey) return
 
-        customActionActivation("slide_click")
+        // locked: a click changes the stage, a double click or Alt puts the slide on the main screen
+        const locked = $outLocked
+        const toStage = locked && !(e.altKey || (isMainClick(e) && lastClicked === index))
+        const passesLock = locked && !toStage
+        lastClicked = index
+
+        if (!toStage) customActionActivation("slide_click")
 
         let slideRef = _show(showId).layouts([activeLayout]).ref()[0] || []
 
         let data = slideRef[index]?.data
-        checkActionTrigger(data, index)
+        if (!toStage) passLock(() => checkActionTrigger(data, index), passesLock)
         // allow custom actions to trigger first
         setTimeout(() => {
             // get line
             let outputId = getActiveOutputs($outputs, true, true, true)[0]
-            let currentOutput = $outputs[outputId] || {}
+            let currentOutput = (toStage ? $stageOutputs : $outputs)[outputId] || {}
             let outSlide = currentOutput.out?.slide || null
             let amountOfLinesToShow = getFewestOutputLines()
             let showSlide = _show(showId).slides([slideRef[index]?.id]).get()?.[0]
@@ -142,8 +151,17 @@
                 if (revealCount > maxLines) revealCount = 0
             } else revealCount = 0
 
-            setOutput("slide", { id: showId, layout: activeLayout, index, line, revealCount, itemClickReveal })
-            updateOut(showId, index, slideRef, !e.altKey)
+            const newSlide = { id: showId, layout: activeLayout, index, line, revealCount, itemClickReveal }
+            if (toStage) {
+                showSlideOnStage(newSlide)
+                return
+            }
+
+            passLock(() => {
+                setOutput("slide", newSlide)
+                updateOut(showId, index, slideRef, !e.altKey || locked)
+            }, passesLock)
+            if (locked) followMainScreen()
         })
 
         // set to active in focus mode
@@ -340,8 +358,24 @@
         })
     }
 
+    // the slide on the stage, while the main screen is locked and shows something else
+    let stageIndex = -1
+    $: {
+        const outputId = activeOutputs.find((id) => $outputs[id] && !$outputs[id].stageOutput) || ""
+        const slide = $outLocked && $stageOnly[outputId]?.slide
+        const isShown = slide && slide.id === showId && slide.layout === activeLayout && (projectIndex === -1 || slide.projectIndex === undefined || slide.projectIndex === projectIndex)
+        stageIndex = isShown ? (slide.index ?? -1) : -1
+    }
+    $: shownSlides = markStageSlide(activeSlides, stageIndex)
+    function markStageSlide(active: any[], index: number) {
+        if (index < 0 || (active[index] && !active[index].cached)) return active
+        const list = [...active]
+        list[index] = { color: "", stage: true, line: 0, maxLines: 0, cached: false, clickRevealed: true }
+        return list
+    }
+
     // the slide that comes next in the output
-    $: nextIndex = getNextIndex(activeSlides, layoutSlides, endIndex)
+    $: nextIndex = getNextIndex(stageIndex > -1 ? markStageSlide([], stageIndex) : activeSlides, layoutSlides, endIndex)
     function getNextIndex(active: any[], slides: any[], end: null | number) {
         const current = active.findIndex((a) => a && !a.cached)
         if (current < 0 || (end !== null && current >= end)) return -1
@@ -535,10 +569,10 @@
 
                                 {#if hasMounted && (loaded || i < lazyLoader)}
                                     {#if currentSlide && (mode === "grid" || mode === "groups" || mode === "grouped" || !slide.disabled) && (mode !== "groups" || currentSlide.group !== null || activeSlides[i] !== undefined)}
-                                        <Slide {showId} slide={currentSlide} show={currentShow} {layoutSlides} layoutSlide={slide} index={i} color={slide.color} output={activeSlides[i]} active={activeSlides[i] !== undefined} next={nextIndex === i} {endIndex} list={!gridMode} columns={$slidesOptions.columns} icons {altKeyPressed} disableThumbnails={isLessons && !loaded} centerPreview on:click={(e) => slideClick(e, i)} />
+                                        <Slide {showId} slide={currentSlide} show={currentShow} {layoutSlides} layoutSlide={slide} index={i} color={slide.color} output={shownSlides[i]} active={shownSlides[i] !== undefined} next={nextIndex === i} {endIndex} list={!gridMode} columns={$slidesOptions.columns} icons {altKeyPressed} disableThumbnails={isLessons && !loaded} centerPreview on:click={(e) => slideClick(e, i)} />
                                     {/if}
                                 {:else}
-                                    <SkeletonSlide slide={currentSlide} index={i} color={slide.color} columns={$slidesOptions.columns} active={activeSlides[i] !== undefined} on:click={(e) => slideClick(e, i)} />
+                                    <SkeletonSlide slide={currentSlide} index={i} color={slide.color} columns={$slidesOptions.columns} active={shownSlides[i] !== undefined} on:click={(e) => slideClick(e, i)} />
                                 {/if}
                             {/each}
                         {:else if $focusMode}

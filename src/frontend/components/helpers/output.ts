@@ -27,7 +27,6 @@ import {
     focusMode,
     lockedOverlays,
     media,
-    outLocked,
     outputDisplay,
     outputs,
     outputSlideCache,
@@ -66,6 +65,7 @@ import { getItemText, getSlideText } from "../edit/scripts/textStyle"
 import type { EditInput } from "../edit/values/boxes"
 import { VideoPlayer } from "../media/video/videoPlayer"
 import { clearBackground, clearSlide } from "../output/clear"
+import { isMainLocked } from "../output/mainLock"
 import { areObjectsEqual, clone, keysToID, removeDuplicates, sortByName, sortObject } from "./array"
 import { getExtension, getFileName, getMediaLayerType, getMediaType, removeExtension } from "./media"
 import { createDestination, hasStreamableDestination } from "./rtmpDestinations"
@@ -511,7 +511,7 @@ export function startScreen(screen: API_screen) {
 }
 
 export function startScene(id: string, specificOutputIds: string[] | null = null) {
-    if (get(outLocked)) return
+    if (isMainLocked()) return
 
     const scene = get(scenes)[id]
     if (!scene) return

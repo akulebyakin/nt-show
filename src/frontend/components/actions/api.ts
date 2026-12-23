@@ -28,6 +28,8 @@ import { OutputHelper } from "../helpers/OutputHelper"
 import { changeOutputStyle, playSlideTimers, randomSlide, replaceDynamicValues, selectProjectShow, sendMidi, startShow } from "../helpers/showActions"
 import { startTimerById, startTimerByName, stopTimers } from "../helpers/timerTick"
 import { clearAll, clearBackground, clearDrawing, clearOverlay, clearOverlays, clearScene, clearSlide, clearTimers, restoreOutput } from "../output/clear"
+import { isMainLocked } from "../output/mainLock"
+import { clearStageSlide } from "../output/stageSlide"
 import { fadePause, skipNext, skipPrev, spotifyPause, spotifyPlay } from "../output/preview/SpotifyManager"
 import { formatText } from "../show/formatTextEditor"
 import { getPlainEditorText } from "../show/getTextEditor"
@@ -263,7 +265,7 @@ export const API_ACTIONS = {
     clear_background: () => clearBackground(), // BC
     // put a live NDI/OMT source on an output's background
     show_live_source: (data: { id: string; type?: "ndi" | "omt"; outputId?: string }) => setOutput("background", { id: data.id, type: data.type || "omt" }, false, data.outputId || ""),
-    clear_slide: () => clearSlide(), // BC
+    clear_slide: () => (isMainLocked() ? clearStageSlide() : clearSlide()), // BC
     clear_overlays: () => clearOverlays(), // BC
     clear_overlay: (data: API_id) => clearOverlay(data.id),
     clear_audio: () => clearAudio("", { clearPlaylist: true, commonClear: true }), // BC

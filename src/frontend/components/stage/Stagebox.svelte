@@ -3,6 +3,7 @@
     import type { Resolution } from "../../../types/Settings"
     import type { StageItem, StageLayout as TStageLayout } from "../../../types/Stage"
     import { activePopup, activeStage, activeTimers, allOutputs, currentWindow, dictionary, media, outputs, outputSlideCache, refreshEditSlide, stageShows, timers, variables } from "../../stores"
+    import { stageOutputs } from "../output/mainLock"
     import { startResizing } from "../../utils/cursor"
     import { translateText } from "../../utils/language"
     import { sendBackgroundToStage } from "../../utils/stageTalk"
@@ -249,7 +250,7 @@
 
     // SLIDE
     $: sourceOutputId = currentShow?.settings?.output
-    $: outputStores = $currentWindow === "output" ? $allOutputs : $outputs
+    $: outputStores = $currentWindow === "output" ? $allOutputs : $stageOutputs
     $: stageOutputId = sourceOutputId && outputStores[sourceOutputId] ? sourceOutputId : getActiveOutputs(outputStores, false, true, true)[0]
     $: currentOutput = outputStores[stageOutputId] || {}
     $: currentSlide = currentOutput.out?.slide || (slideOffset !== 0 ? $outputSlideCache[stageOutputId] || null : null)
@@ -257,7 +258,7 @@
     $: outputWindowId = item?.currentOutput?.source || stageOutputId
 
     let timeout: NodeJS.Timeout | null = null
-    $: if (stageOutputId && ($allOutputs || $outputs)) startTimeout()
+    $: if (stageOutputId && ($allOutputs || $stageOutputs)) startTimeout()
     function startTimeout() {
         if (timeout) clearTimeout(timeout)
         timeout = setTimeout(getCurrentBackground, 100)
@@ -266,7 +267,7 @@
     async function getCurrentBackground() {
         if (item?.type ? !item.includeMedia : !id.includes("slide")) return
 
-        let currentOutputs = $currentWindow ? $allOutputs : $outputs
+        let currentOutputs = $currentWindow ? $allOutputs : $stageOutputs
         let bg = await sendBackgroundToStage(stageOutputId, currentOutputs, true)
 
         // show thumbnails instead of playing videos when "Slide offset" is not 0
@@ -476,7 +477,7 @@
                             <StageLayout outputId={outputWindowId} stageId={($outputs[outputWindowId] || $allOutputs[outputWindowId])?.stageOutput} edit={false} disableStagePreview={true} />
                         {/if}
                     {:else if ($outputs[outputWindowId] || $allOutputs[outputWindowId])?.enabled !== false}
-                        <Output outputId={outputWindowId} mirror style="width: 100%; height: 100%;" />
+                        <Output outputId={outputWindowId} mirror onStage style="width: 100%; height: 100%;" />
                     {/if}
 
                     {#if item.currentOutput?.showLabel}
@@ -526,7 +527,7 @@
                     <!-- OLD CODE -->
                     <div>
                         {#if id.includes("slide_tracker")}
-                            <SlideProgress tracker={item.tracker || {}} {autoSize} outputId={stageOutputId} />
+                            <SlideProgress tracker={item.tracker || {}} {autoSize} outputId={stageOutputId} onStage />
                         {:else if id.includes("clock")}
                             <Clock style={false} fontStyle="font-size: {edit ? autoSize : fontSize}px;" seconds={item.clock?.seconds ?? true} dateFormat={item.clock?.show_date ? "DD/MM/YYYY" : "none"} />
                         {:else if id.includes("first_active_timer")}

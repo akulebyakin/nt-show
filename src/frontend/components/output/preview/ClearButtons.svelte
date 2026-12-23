@@ -9,6 +9,8 @@
     import { getActiveOutputs, getOutputContent, isOutCleared } from "../../helpers/output"
     import T from "../../helpers/T.svelte"
     import { clearAll, clearBackground, clearOverlays, clearScene, clearSlide, clearTimers, restoreOutput } from "../clear"
+    import { controlledOutputs } from "../mainLock"
+    import { clearStageSlide } from "../stageSlide"
 
     export let autoChange: any
     export let activeClear: any
@@ -42,6 +44,10 @@
     }
 
     function clear(key: string) {
+        if ($outLocked && key === "slide") {
+            clearStageSlide()
+            return
+        }
         if ($outLocked || !clearActions[key]) return
         autoChange = true
 
@@ -73,7 +79,8 @@
     $: isMetronome = $playingMetronome && !Object.keys($playingAudio).length
     $: isTimer = !output.out?.transition && !Object.values($overlayTimers).find((a) => a.outputId === outputId) && Object.keys($activeTimers).length
 
-    $: slideCleared = isOutCleared("slide", $outputs)
+    // only the text on the stage can be cleared while the main screen is locked
+    $: slideCleared = isOutCleared("slide", $controlledOutputs)
 
     $: effectsCleared = isOutCleared("effects", $outputs, true)
     $: overlayCleared = isOutCleared("overlays", $outputs, true)
@@ -129,7 +136,7 @@
         {#each layers as { id, label, shortcut, cleared, hidden } (id)}
             {#if !hidden}
                 <div class="layer">
-                    <button class="clearLayer" class:filled={!cleared} disabled={$outLocked || cleared} data-title={cleared ? "" : `${translateText("clear." + id, $dictionary)} <span style="opacity: 0.7;">[${shortcut}]</span>`} on:click={() => clear(id)}>
+                    <button class="clearLayer" class:filled={!cleared} disabled={($outLocked && id !== "slide") || cleared} data-title={cleared ? "" : `${translateText("clear." + id, $dictionary)} <span style="opacity: 0.7;">[${shortcut}]</span>`} on:click={() => clear(id)}>
                         {#if id === "audio" && $isFadingOut}<Icon id={audioIcon} size={0.9} white />{/if}
                         <span>{translateText(label, $dictionary)}</span>
                     </button>

@@ -9,9 +9,10 @@ import { getLikelyPosition } from "../edit/scripts/autoPosition"
 import { updateSortedStageItems } from "../edit/scripts/itemHelpers"
 import { getItemText } from "../edit/scripts/textStyle"
 import { getActiveOutputs } from "../helpers/output"
+import { stageOutputs } from "../output/mainLock"
 import { getLayoutRef } from "../helpers/show"
 import { STAGE } from "./../../../types/Channels"
-import { activeStage, allOutputs, connections, outputs, outputSlideCache, showsCache, stageShows, timers, variables } from "./../../stores"
+import { activeStage, allOutputs, connections, outputSlideCache, showsCache, stageShows, timers, variables } from "./../../stores"
 
 const resolution = { width: 1920, height: 1080 }
 const halfWidth = resolution.width * 0.5
@@ -150,7 +151,7 @@ export function getSlideTextItems(stageLayout: StageLayout, item: StageItem, _up
     const slideOffset = Number(item.slideOffset || 0)
     const currentShow = stageLayout === null ? (get(activeStage).id ? get(stageShows)[get(activeStage).id!] : null) : stageLayout
     const sourceOutputId = currentShow?.settings?.output
-    const outputStores = isOutputWindow() ? get(allOutputs) : get(outputs)
+    const outputStores = isOutputWindow() ? get(allOutputs) : get(stageOutputs)
     const stageMainOutputId = sourceOutputId && outputStores[sourceOutputId] ? sourceOutputId : getActiveOutputs(outputStores, false, true, true)[0]
     const currentOutput = outputStores[stageMainOutputId] || {}
     const currentSlide = currentOutput.out?.slide || (slideOffset !== 0 ? get(outputSlideCache)[stageMainOutputId] || null : null)

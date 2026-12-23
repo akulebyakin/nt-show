@@ -10,6 +10,7 @@
     import type { Styles } from "../../../types/Settings"
     import type { AnimationData, Item, LayoutRef, OutBackground, OutScene, OutSlide, Slide, SlideData, Template, Overlays as TOverlays, Transition } from "../../../types/Show"
     import { allOutputs, colorbars, currentWindow, draw, drawSettings, drawTool, effects, media, outputs, overlays, showsCache, styles, templates, transitionData } from "../../stores"
+    import { stageOutputs } from "./mainLock"
     import { wait } from "../../utils/common"
     import { custom } from "../../utils/transitions"
     import Draw from "../draw/Draw.svelte"
@@ -33,11 +34,12 @@
     export let style = ""
     export let ratio = 0
     export let mirror = false
+    export let onStage = false // shown inside a stage layout
     export let preview = false
     export let styleIdOverride = ""
     export let outOverride: OutData | null = null
 
-    $: currentOutput = $outputs[outputId] || $allOutputs[outputId] || {}
+    $: currentOutput = (onStage ? $stageOutputs : $outputs)[outputId] || $allOutputs[outputId] || {}
 
     $: styleId = styleIdOverride || sceneStyleId || currentOutput?.style
 

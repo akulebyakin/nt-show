@@ -117,7 +117,7 @@ async function showSlide(number: number): Promise<CueResult> {
 
         // what happens when the output is locked is decided there
         await selectSlideByIndex({ showId: item.id, layoutId, index: number - 1 })
-        return get(outLocked) ? fail("locked") : done
+        return done
     }
 
     if (get(outLocked)) return fail("locked")

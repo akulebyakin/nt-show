@@ -36,7 +36,7 @@
     export let color: string | null = slide.color
     export let index: number
     export let columns = 1
-    export let output: { color: string; line: number; maxLines: number; cached: boolean; clickRevealed?: boolean } | null = null
+    export let output: { color: string; line: number; maxLines: number; cached: boolean; clickRevealed?: boolean; stage?: boolean } | null = null
     export let active = false
     export let next = false
     export let focused = false
@@ -206,9 +206,11 @@
         return color
     }
 
+    // the main screen is locked and this slide is only on the stage
+    const STAGE_RING = "#ffb020"
     // red is always the slide that is on the screen, output colors are only needed to tell several outputs apart
     $: multipleOutputs = getActiveOutputs($outputs, false, true).filter((id) => !$outputs[id]?.stageOutput).length > 1
-    $: activeRing = !output ? "" : multipleOutputs && output.color ? getOutputColor(output.color) : output.cached ? "rgb(255 69 58 / 0.4)" : "var(--live)"
+    $: activeRing = !output ? "" : output.stage ? STAGE_RING : multipleOutputs && output.color ? getOutputColor(output.color) : output.cached ? "rgb(255 69 58 / 0.4)" : "var(--live)"
 
     $: groupShortcut = slide.globalGroup && slide.group !== null ? $groups[slide.globalGroup]?.shortcut || "" : ""
 

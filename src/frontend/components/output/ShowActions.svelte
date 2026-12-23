@@ -9,6 +9,7 @@
     import { checkActionTrigger, updateOut } from "../helpers/showActions"
     import MaterialButton from "../inputs/MaterialButton.svelte"
     import { clearSlide } from "./clear"
+    import { showSlideOnStage, toggleMainLock } from "./stageSlide"
 
     export let currentOutput: Output
     export let ref: (LayoutRef | { temp: boolean; items: any; id: string })[]
@@ -90,6 +91,11 @@
         if (firstEnabledIndex < 0) firstEnabledIndex = 0
         const index = isEdit ? $activeEdit.slide || 0 : firstEnabledIndex
 
+        if ($outLocked) {
+            showSlideOnStage({ id: currentShow.id, layout, index })
+            return
+        }
+
         checkActionTrigger(layoutRef[index]?.data, index)
         setOutput("slide", { id: currentShow.id, layout, index })
 
@@ -98,10 +104,10 @@
 </script>
 
 <span class="group">
-    <MaterialButton title="preview._previous_slide [Arrow Left]" disabled={$outLocked || outSlide?.id === "temp" || (outSlide ? (outSlide.index || 0) < 1 && (linesIndex || 0) < 1 : !layoutLength)} on:click={() => OutputHelper.advanceOutputs("previous")}>
+    <MaterialButton title="preview._previous_slide [Arrow Left]" disabled={outSlide?.id === "temp" || (outSlide ? (outSlide.index || 0) < 1 && (linesIndex || 0) < 1 : !layoutLength)} on:click={() => OutputHelper.advanceOutputs("previous")}>
         <Icon id="previous" size={1.2} />
     </MaterialButton>
-    <MaterialButton title="preview._next_slide [Arrow Right]" disabled={$outLocked || outSlide?.id === "temp" || (outSlide ? (outSlide.index || 0) + 1 >= length && (linesIndex || 0) + 1 >= (maxLines || 0) : !layoutLength)} on:click={() => OutputHelper.advanceOutputs("next")}>
+    <MaterialButton title="preview._next_slide [Arrow Right]" disabled={outSlide?.id === "temp" || (outSlide ? (outSlide.index || 0) + 1 >= length && (linesIndex || 0) + 1 >= (maxLines || 0) : !layoutLength)} on:click={() => OutputHelper.advanceOutputs("next")}>
         <Icon id="next" size={1.2} />
     </MaterialButton>
 
@@ -110,12 +116,12 @@
             <Icon id="refresh" size={1.1} />
         </MaterialButton>
     {:else}
-        <MaterialButton title="preview._start [Space]" disabled={$outLocked || !shouldPlay || ($activePage === "edit" && ($activeEdit.type === "template" || $activeEdit.type === "effect"))} on:click={playCurrent}>
+        <MaterialButton title="preview._start [Space]" disabled={($outLocked && (!currentShow || !!currentOverlay)) || !shouldPlay || ($activePage === "edit" && ($activeEdit.type === "template" || $activeEdit.type === "effect"))} on:click={playCurrent}>
             <Icon id="play" size={1.2} white />
         </MaterialButton>
     {/if}
 
-    <MaterialButton title={($outLocked ? "preview._unlock" : "preview._lock") + " [Ctrl+L]"} on:click={() => outLocked.set(!$outLocked)} red={$outLocked}>
+    <MaterialButton title={($outLocked ? "nt.unlock_main" : "nt.lock_main") + " [Ctrl+L]"} on:click={toggleMainLock} red={$outLocked}>
         <Icon id={$outLocked ? "locked" : "unlocked"} size={1.1} white={$outLocked} />
     </MaterialButton>
     <MaterialButton

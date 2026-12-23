@@ -1,6 +1,7 @@
 <script lang="ts">
     import type { LayoutRef, Show, ShowGroups, Slide } from "../../../../types/Show"
     import { activeProject, activeShow, allOutputs, groups, outputs, projects, showsCache } from "../../../stores"
+    import { stageOutputs } from "../../output/mainLock"
     import { translateText } from "../../../utils/language"
     import { getFirstActiveOutput } from "../../helpers/output"
     import type { ProjectProgressItem } from "../../helpers/projectProgress"
@@ -8,6 +9,7 @@
     import { getGroupName, getLayoutRef } from "../../helpers/show"
 
     export let tracker: any
+    export let onStage = false // shown inside a stage layout
     export let outputId = ""
     export let item: any = {}
     export let autoSize = 0
@@ -53,7 +55,7 @@
     let progressData: ProgressEntry = { layoutGroups: [], slidesLength: 0, layoutSeed: "", groupSeed: "", trackerKey: "" }
 
     $: if (!outputId) outputId = getFirstActiveOutput()?.id || ""
-    $: currentOutput = $outputs[outputId] || $allOutputs[outputId] || {}
+    $: currentOutput = (onStage ? $stageOutputs : $outputs)[outputId] || $allOutputs[outputId] || {}
     $: currentSlideOut = currentOutput?.out?.slide || null
     $: currentShowId = currentSlideOut?.id || ""
     $: currentShowSlide = currentSlideOut?.index ?? -1

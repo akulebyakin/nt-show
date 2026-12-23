@@ -1,4 +1,5 @@
 import { get } from "svelte/store"
+import type { Outputs } from "../../types/Output"
 import { CLOUD, CONTROLLER, NDI, OMT, OUTPUT, OUTPUT_STREAM, REMOTE, STAGE } from "../../types/Channels"
 import type { ClientMessage } from "../../types/Socket"
 import { AudioMicrophone } from "../audio/audioMicrophone"
@@ -6,6 +7,7 @@ import { MIN_DB } from "../audio/dBUtils"
 import { runAction } from "../components/actions/actions"
 import { getDynamicValue } from "../components/edit/scripts/itemHelpers"
 import { clone } from "../components/helpers/array"
+import { withStageOnly, type StageOnly } from "../components/output/mainLock"
 import { receiveMainGlobal } from "../IPC/main"
 import {
     actions,
@@ -173,6 +175,15 @@ const receiveOUTPUTasMAIN: any = {
     }
 }
 
+let receivedOutputs: Outputs = {}
+let receivedStageOnly: StageOnly = {}
+function isStageWindow() {
+    return !!Object.values(get(outputs))[0]?.stageOutput
+}
+function updateAllOutputs() {
+    allOutputs.set(isStageWindow() ? withStageOnly(receivedOutputs, receivedStageOnly) : receivedOutputs)
+}
+
 let previousOutputs = ""
 export const receiveOUTPUTasOUTPUT: any = {
     OUTPUTS: (a: any) => {
@@ -196,7 +207,14 @@ export const receiveOUTPUTasOUTPUT: any = {
     },
     ALL_OUTPUTS: (a: any) => {
         // used for stage mirror data (hacky fix)
-        allOutputs.set(a)
+        receivedOutputs = a
+        updateAllOutputs()
+    },
+    // NT Show: what the stage shows while the main screen is locked
+    STAGE_ONLY: (a: any) => {
+        receivedStageOnly = a || {}
+        // the main screen's own window must not notice this
+        if (isStageWindow()) updateAllOutputs()
     },
     // this window draws a capture's frames instead of rendering the content
     PRESENT: ({ active }: { id: string; active: boolean }) => presenting.set(!!active),

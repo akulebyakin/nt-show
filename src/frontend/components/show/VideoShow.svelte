@@ -23,6 +23,8 @@
     import { syncVideoToAudio, videoSync } from "../media/video/videoSync"
     import VideoSlider from "../output/VideoSlider.svelte"
     import { clearSlide } from "../output/clear"
+    import { isMainClick, isMainLocked } from "../output/mainLock"
+    import { startMediaOnMain } from "../output/stageSlide"
     import MediaControls from "../output/tools/MediaControls.svelte"
     import Player from "../system/Player.svelte"
     import { formatVTT, SRTtoVTT } from "./media/subtitles"
@@ -200,8 +202,13 @@
         return Array.isArray(layers) && !layers.includes("background")
     })
 
+    function clickVideo(e: any) {
+        const startAt = e.ctrlKey || e.metaKey ? videoTime : 0
+        if ($outLocked && !isMainClick(e)) return
+        startMediaOnMain(() => playVideo(startAt))
+    }
     function playVideo(startAt = 0) {
-        if ($outLocked) return
+        if (isMainLocked()) return
 
         let loop = shouldLoop
         let muted = shouldBeMuted
@@ -382,7 +389,7 @@
         {/if}
 
         <!-- TODO: info about: CTRL click to play at current pos -->
-        <HoverButton hide={playingInOutput} icon="play" size={10} on:click={(e) => playVideo(e.ctrlKey || e.metaKey ? videoTime : 0)}>
+        <HoverButton hide={playingInOutput} icon="play" size={10} on:click={clickVideo}>
             {#if type === "player"}
                 <Player id={showId} {outputId} preview bind:videoData bind:videoTime />
             {:else if mediaPath}

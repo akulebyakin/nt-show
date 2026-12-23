@@ -9,6 +9,8 @@ import { setOutput } from "../helpers/output"
 import { loadShows } from "../helpers/setShow"
 import { updateOut } from "../helpers/showActions"
 import { _show } from "../helpers/shows"
+import { isMainLocked } from "../output/mainLock"
+import { showSlideOnStage } from "../output/stageSlide"
 import { runAction } from "./actions"
 
 export function midiInListen() {
@@ -142,6 +144,10 @@ export function receivedMidi(msg) {
 
                 // start slide
                 slidePlayed = true
+                if (isMainLocked()) {
+                    showSlideOnStage({ id, layout: slideRef.layoutId, index: slideRef.layoutIndex, line: 0 })
+                    return
+                }
                 updateOut(id, slideRef.layoutIndex, ref)
                 setOutput("slide", { id, layout: slideRef.layoutId, index: slideRef.layoutIndex, line: 0 })
             })
