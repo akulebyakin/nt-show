@@ -17,6 +17,7 @@ import { actions, actionTags, activePage, activeProject, activeShow, activeTimer
 import { lastClickTime } from "./common"
 import { translateText } from "./language"
 import { getPhoneFiles, openPresentation } from "./phoneFiles"
+import { controlPhoneMusic, getPhoneMusic, getPhoneMusicState } from "./phoneMusic"
 import { getRemoteMediaFolder, getRemoteMediaFolders } from "./remoteMedia"
 import { send } from "./request"
 import { formatSearch, showSearch } from "./search"
@@ -392,6 +393,16 @@ export const receiveREMOTE: any = {
         // phones don't hear about new shows by themselves
         if (showId) send(REMOTE, ["SHOWS"], get(shows))
         msg.data = { path, showId }
+        return msg
+    },
+    GET_PHONE_MUSIC: async (msg: ClientMessage) => {
+        msg.data = await getPhoneMusic()
+        return msg
+    },
+    // answers with what is playing, after doing what was asked (if anything)
+    PHONE_MUSIC: async (msg: ClientMessage) => {
+        await controlPhoneMusic(msg.data)
+        msg.data = getPhoneMusicState()
         return msg
     },
     GET_AUDIO_MIXER: (msg: any) => {

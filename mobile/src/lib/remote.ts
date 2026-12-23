@@ -299,6 +299,47 @@ export function seekVideo(seconds: number) {
     send("API:video_seekto", { seconds })
 }
 
+// --- music ---
+
+export interface Track {
+    path: string
+    name: string
+}
+export interface MusicPlaying {
+    path: string
+    name: string
+    playlistId: string
+    playlist: string
+    index: number
+    paused: boolean
+    time: number
+    duration: number
+    speed: number
+    volume: number
+    loop: boolean
+}
+/** null until the computer answers (an older NT Show never does) */
+export const music = writable<{ songs: Track[]; recent: string[]; playlists: { id: string; name: string; songs: Track[] }[] } | null>(null)
+export const musicState = writable<{ locked: boolean; playing: MusicPlaying | null } | null>(null)
+
+export function loadMusic() {
+    send("GET_PHONE_MUSIC")
+}
+// answers that were on their way must not turn a button back after a tap
+let musicTouched = 0
+let musicTimer: any = null
+export function loadMusicState() {
+    if (Date.now() - musicTouched > 700) send("PHONE_MUSIC")
+}
+/** `change`: what the phone shows until the computer answers */
+export function controlMusic(control: { action: string; [key: string]: any }, change: Partial<MusicPlaying> = {}) {
+    musicTouched = Date.now()
+    musicState.update((s) => s && { ...s, playing: s.playing && { ...s.playing, ...change } })
+    send("PHONE_MUSIC", control)
+    clearTimeout(musicTimer)
+    musicTimer = setTimeout(loadMusicState, 750)
+}
+
 /** ids of songs matching the search, best first (null = no search) */
 export const searchResults = writable<string[] | null>(null)
 
@@ -344,6 +385,12 @@ const receivers: { [channel: string]: (data: any) => void } = {
         openSong(data.showId)
         startWhenLoaded(data.showId, false)
         presentationStarted.update((n) => n + 1)
+    },
+    GET_PHONE_MUSIC: (data) => {
+        if (Array.isArray(data?.songs)) music.set(data)
+    },
+    PHONE_MUSIC: (data) => {
+        if (data && "playing" in data && Date.now() - musicTouched > 700) musicState.set(data)
     },
     "API:get_playing_video_state": (data) => {
         if (data && typeof data === "object") video.set(data)
