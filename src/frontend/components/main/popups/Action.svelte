@@ -1,7 +1,8 @@
 <script lang="ts">
     import { onDestroy, onMount } from "svelte"
     import { uid } from "uid"
-    import { actionMoreOptionsUsed, actions, activePopup, activeShow, drawerTabsData, groups, overlays, popupData, showsCache, templates, timers } from "../../../stores"
+    import { actionMoreOptionsUsed, actions, activePopup, activeShow, drawerTabsData, groups, os, overlays, popupData, showsCache, templates, timers } from "../../../stores"
+    import { formatCombo } from "../../../utils/keybindings/combos"
     import { translateText } from "../../../utils/language"
     import { imageExtensions } from "../../../values/extensions"
     import CreateAction from "../../actions/CreateAction.svelte"
@@ -512,7 +513,7 @@
                 disabled={!action.name}
                 style="margin-top: 10px;"
                 {id}
-                name={typeof action.keypressActivate === "string" ? action.keypressActivate.toUpperCase() : ""}
+                name={typeof action.keypressActivate === "string" ? formatCombo(action.keypressActivate.length === 1 ? action.keypressActivate.toUpperCase() : action.keypressActivate, $os.platform === "darwin") : ""}
                 value={action.keypressActivate}
                 icon="shortcut"
                 popupId="assign_shortcut"

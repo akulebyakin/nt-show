@@ -11,6 +11,7 @@ import { clearAudio } from "../../audio/audioFading"
 import { AudioMicrophone } from "../../audio/audioMicrophone"
 import { AudioPlayer } from "../../audio/audioPlayer"
 import { requestMain, sendMain } from "../../IPC/main"
+import { isShortcutBlocked } from "../../utils/keybindings/bindings"
 import { isMainWindow, isOutputWindow } from "../../utils/common"
 import { convertTXTToString, getTXT } from "../../utils/dynamicTXT"
 import { send } from "../../utils/request"
@@ -88,7 +89,7 @@ const getProjectIndex = {
 }
 
 export function checkInput(e: any) {
-    if (e.target?.closest?.(".edit") || e.ctrlKey || e.metaKey) return
+    if (e.target?.closest?.(".edit") || e.ctrlKey || e.metaKey || isShortcutBlocked(e, "project")) return
     // TODO: combine with ShowButton.svelte click()
 
     if (!["ArrowDown", "ArrowUp"].includes(e.key)) return

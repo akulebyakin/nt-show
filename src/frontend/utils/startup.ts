@@ -21,6 +21,7 @@ import { receiveOUTPUTasOUTPUT, remoteListen, setupMainReceivers } from "./recei
 import { renderSignatureHook } from "./renderSignature"
 import { destroy, receive, send, setBeforeOutputSend } from "./request"
 import { save, unsavedUpdater } from "./save"
+import { initKeybindings } from "./keybindings/listener"
 import { initImeGuards } from "./shortcuts"
 
 let initialized = false
@@ -66,6 +67,7 @@ async function startupMain() {
     setLanguage("", true)
     setupMainReceivers()
     initImeGuards()
+    initKeybindings()
     getMainData()
     getStoredData()
 

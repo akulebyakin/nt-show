@@ -44,6 +44,7 @@
         topContextActive,
         undoHistory
     } from "../../stores"
+    import { updateHint } from "../../utils/keybindings/listener"
     import { translateText } from "../../utils/language"
     import { closeContextMenu } from "../../utils/shortcuts"
     import { isOutputRecording } from "../drawer/live/recorder"
@@ -549,7 +550,7 @@
     function getShortcuts(shortcuts: string[] | undefined) {
         if (!shortcuts?.length) return ""
 
-        let s = shortcuts[0]
+        let s = updateHint(shortcuts[0], translateText(menu?.label || ""))
         if ($os.platform === "darwin") s = s.replaceAll("Ctrl", "Cmd").replaceAll("Alt", "Option")
 
         return s

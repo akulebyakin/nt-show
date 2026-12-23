@@ -73,6 +73,7 @@ import { sendInitialOutputData } from "./listeners"
 import { receive, send } from "./request"
 import { closeApp, save } from "./save"
 import { client } from "./sendData"
+import { runOutputWindowKeys } from "./keybindings/listener"
 import { previewShortcuts } from "./shortcuts"
 import { restartOutputs } from "./updateSettings"
 
@@ -153,7 +154,8 @@ const receiveOUTPUTasMAIN: any = {
         alertMessage.set(data)
         activePopup.set("alert")
     },
-    MAIN_SHORTCUT: (data: { key: string }) => {
+    MAIN_SHORTCUT: (data: { key: string; code: string; ctrlKey: boolean; metaKey: boolean; altKey: boolean; shiftKey: boolean; repeat: boolean }) => {
+        if (runOutputWindowKeys(data)) return
         if (previewShortcuts[data.key]) {
             previewShortcuts[data.key]({ ...data, preventDefault: () => "" })
         }
