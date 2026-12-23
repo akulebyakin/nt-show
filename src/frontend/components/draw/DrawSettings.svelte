@@ -42,8 +42,12 @@
 <Tabs tabs={{ tool: { name: "draw." + tool, icon: tool } }} active="tool" />
 
 <div class="main">
+    {#if tool === "zoom"}
+        <p class="hint"><T id="draw.zoom_hint" /></p>
+    {/if}
+
     {#each Object.entries($drawSettings[tool] || {}) as [key, value]}
-        {@const hidden = key === "hold" && tool === "paint"}
+        {@const hidden = key === "hold" && (tool === "paint" || tool === "zoom")}
 
         {#if !hidden}
             {#if key === "color"}
@@ -53,7 +57,7 @@
             {:else if key === "radius"}
                 <MaterialNumberInput label="draw.radius" value={value * 2} max={100} on:change={(e) => update(e.detail / 2, key)} />
             {:else if key === "size"}
-                <MaterialNumberInput label="edit.size" {value} min={1} max={2000} step={10} defaultValue={tool === "zoom" ? 100 : null} on:change={(e) => update(e.detail, key)} />
+                <MaterialNumberInput label={tool === "zoom" ? "draw.zoom_size" : "edit.size"} {value} min={tool === "zoom" ? 110 : 1} max={tool === "zoom" ? 1000 : 2000} step={10} defaultValue={tool === "zoom" ? 200 : null} on:change={(e) => update(e.detail, key)} />
             {:else if key !== "clear"}
                 <MaterialCheckbox label="draw.{key}" checked={value} on:change={(e) => update(e.detail, key)} />
             {/if}
@@ -82,5 +86,11 @@
         height: 100%;
 
         padding: 10px;
+    }
+
+    .hint {
+        margin-bottom: 10px;
+        opacity: 0.7;
+        white-space: normal;
     }
 </style>
