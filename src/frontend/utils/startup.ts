@@ -1,3 +1,4 @@
+import { startMidiCues } from "../components/actions/midiCues"
 import { get } from "svelte/store"
 import { startNtCloud } from "./ntCloud/client"
 import { startWatchedFolders } from "./watchedFolders"
@@ -77,6 +78,7 @@ async function startupMain() {
     // before storeSubscriber, so the signatures see every message
     setBeforeOutputSend(renderSignatureHook)
     storeSubscriber()
+    startMidiCues()
     remoteListen()
 
     const hasProfiles = Object.keys(get(profiles)).filter((a) => a !== "admin").length > 0

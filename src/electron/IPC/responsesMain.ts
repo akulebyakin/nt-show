@@ -51,6 +51,7 @@ const lazy = {
     presentation: () => require("../output/ppt/presentation") as typeof import("../output/ppt/presentation"),
     servers: () => require("../servers") as typeof import("../servers"),
     midi: () => require("../utils/midi") as typeof import("../utils/midi"),
+    midiCues: () => require("../utils/midiCues") as typeof import("../utils/midiCues"),
     hid: () => require("../utils/hid") as typeof import("../utils/hid"),
     timecode: () => require("../timecode/timecode") as typeof import("../timecode/timecode"),
     spotify: () => require("../utils/spotify") as typeof import("../utils/spotify"),
@@ -175,6 +176,7 @@ export const mainResponses: MainResponses = {
     [Main.SEND_MIDI]: (data) => lazy.midi().sendMidi(data),
     [Main.RECEIVE_MIDI]: (data) => lazy.midi().receiveMidi(data),
     [Main.CLOSE_MIDI]: (data) => lazy.midi().closeMidiInPorts(data.id),
+    [Main.SET_MIDI_CUES]: (data) => lazy.midiCues().setMidiCues(data),
     // HID
     [Main.GET_HID_DEVICES]: () => lazy.hid().getHidDevices(true),
     [Main.RECEIVE_HID]: (data) => lazy.hid().hidAwaitInput(data),

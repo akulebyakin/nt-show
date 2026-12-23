@@ -3,6 +3,7 @@ import { get } from "svelte/store"
 import { STAGE } from "../../../types/Channels"
 import type { History } from "../../../types/History"
 import type { DropData, Selected, Variable } from "../../../types/Main"
+import type { ProjectShowRef } from "../../../types/Projects"
 import { isChannelRecording, startChannelRecording, stopAllChannelRecordings, stopChannelRecording, toggleChannelRecording } from "../../audio/audioChannelRecorder"
 import { clearAudio } from "../../audio/audioFading"
 import { AudioPlayer } from "../../audio/audioPlayer"
@@ -151,7 +152,11 @@ export async function startProjectItemByName(name: string) {
     // open
     selectProjectShow(match)
 
-    // play
+    await playProjectItem(item)
+}
+
+// play an item, a show has to be open already
+export async function playProjectItem(item: ProjectShowRef) {
     let outputId: string = getActiveOutputs(get(outputs), false, true, true)[0]
     let currentOutput = get(outputs)[outputId] || {}
 
