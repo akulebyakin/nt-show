@@ -468,6 +468,7 @@
         "outro": "Концовка"
     },
     "popup": {
+        "choose_music": "Выбрать музыку",
         "show": "Новое шоу",
         "select_show": "Выбрать шоу",
         "select_template": "Выбрать шаблон",
@@ -2092,6 +2093,23 @@
         "music_none": "Музыка не выбрана",
         "music_choose": "Выбрать файл",
         "music_change": "Заменить",
-        "music_not_found": "Файл с музыкой не найден:"
+        "music_not_found": "Файл с музыкой не найден:",
+        "music": "Музыка",
+        "music_repeat": "Повторять эту песню",
+        "music_slower": "Медленнее",
+        "music_faster": "Быстрее",
+        "music_speed_reset": "Вернуть обычную скорость",
+        "music_quieter": "Тише",
+        "music_louder": "Громче",
+        "music_recent": "Недавние",
+        "music_folders": "Папки с музыкой",
+        "music_from_computer": "Файл с компьютера",
+        "music_search": "Поиск по названию",
+        "music_play_playlist": "Включить плейлист",
+        "music_no_playlists": "Плейлистов пока нет. Создать можно внизу, на вкладке «Аудио».",
+        "music_no_folders": "Музыки нет. Добавьте папку внизу, на вкладке «Аудио».",
+        "music_loading": "Загрузка…",
+        "music_not_found_search": "Ничего не найдено",
+        "music_more": "Показаны первые 300. Остальное найдёт поиск."
     }
 }

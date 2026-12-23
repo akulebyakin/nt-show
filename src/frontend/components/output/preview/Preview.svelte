@@ -1,5 +1,7 @@
 <script lang="ts">
-    import { actions, activePage, activePopup, activeShow, activeTimers, contextActive, groups, guideActive, isOptimizedMode, outLocked, outputs, overlayTimers, playingAudio, playingMetronome, resized, slideTimers, special } from "../../../stores"
+    import { AudioPlayer } from "../../../audio/audioPlayer"
+    import { pickMusicKey } from "../../../audio/musicControl"
+    import { actions, activePage, activePlaylist, activePopup, activeShow, activeTimers, contextActive, groups, guideActive, isOptimizedMode, outLocked, outputs, overlayTimers, playingAudio, playingMetronome, resized, slideTimers, special } from "../../../stores"
     import { DEFAULT_WIDTH, isDarkTheme } from "../../../utils/common"
     import { formatSearch } from "../../../utils/search"
     import { getNormalizedKey, previewCtrlShortcuts, previewShortcuts } from "../../../utils/shortcuts"
@@ -24,6 +26,7 @@
     import TimerControls from "../tools/TimerControls.svelte"
     import ClearButtons from "./ClearButtons.svelte"
     import Macros from "./Macros.svelte"
+    import Music from "./Music.svelte"
     import IcecastStatus from "./IcecastStatus.svelte"
     import MultiOutputs from "./MultiOutputs.svelte"
     import StageMonitor from "./StageMonitor.svelte"
@@ -213,6 +216,10 @@
         return null
     }
 
+    // NT Show: the "Music" section has the controls, so don't show them twice (other audio and the metronome are still shown here)
+    $: musicKey = pickMusicKey($playingAudio, $activePlaylist?.activeKey || "", (path) => AudioPlayer.getAudioType(path, AudioPlayer.getDurationSync(path)) === "effect")
+    $: musicSectionHasAll = !!musicKey && $special.ntSections?.music !== false && Object.keys($playingAudio).length === 1
+
     // slide timer
     let timer: any = {}
     $: timer = outputId && $slideTimers[outputId] ? $slideTimers[outputId] : {}
@@ -293,7 +300,7 @@
                         <Show {currentOutput} {ref} {linesIndex} {maxLines} />
                     {:else if updatedActiveClear === "overlays"}
                         <Overlay {currentOutput} />
-                    {:else if updatedActiveClear === "audio"}
+                    {:else if updatedActiveClear === "audio" && !musicSectionHasAll}
                         <Audio />
                     {:else if updatedActiveClear === "nextTimer"}
                         {#if Object.keys($overlayTimers).length}
@@ -309,6 +316,7 @@
         </div>
 
         {#if $activePage === "show"}
+            <Music key={musicKey} playing={$playingAudio[musicKey]} />
             <Macros />
             <StageMonitor />
             <TimersMessages />

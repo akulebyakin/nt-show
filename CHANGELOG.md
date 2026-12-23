@@ -4,6 +4,8 @@ A short summary of what changes in each NT Show version. The same text goes into
 
 ## Next version
 
+- **Music on the main screen.** A new "Music" section on the right: play and pause, 10 seconds back or forward, a slider to jump to any place, repeat, speed in small steps without changing the pitch, and volume. A song remembers its speed. In a playlist there are also buttons for the previous and next song, and the volume applies to the whole playlist.
+- **Choose any music in one window.** "Choose music" shows your playlists, music folders, favorites and recent files with a search, and "File from the computer" opens any other file. Clicking a song in a shuffled playlist now plays exactly that song, and a playlist with the volume at zero stays silent.
 - **Set up your screens in one place.** Press "Screens" at the top: for every screen choose the connected display it goes to and what it shows (background and video, slides, overlays). "Show display numbers" helps to tell the displays apart, and NT Show warns you when two screens are on the same display.
 - **Stage screen modes.** "Add a stage screen" makes a screen for the musicians with a choice of modes: current text with the next slide below it in smaller letters, current text only, or the same picture as the main screen, including photos and videos. Your own stage layouts are in the same list, and the mode can also be changed under the stage monitor on the right.
 - **Switch the stage screen with a macro.** Press "Create a macro" next to a mode and drag the macro onto a slide. For example, the first slide of a song turns on the current and next text, and the first slide of a presentation shows the same picture on both screens.
