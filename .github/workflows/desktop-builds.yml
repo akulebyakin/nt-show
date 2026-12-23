@@ -142,6 +142,8 @@ jobs:
     publish:
         name: "Publish"
         needs: [build_windows, build_linux, build_mac]
+        # GitHub is short of Macs at times and cancels the Mac job: Windows and Linux come out without it
+        if: always() && needs.build_windows.result == 'success' && needs.build_linux.result == 'success'
         runs-on: ubuntu-latest
         steps:
             - uses: actions/download-artifact@v4
@@ -164,16 +166,27 @@ jobs:
                     echo "::warning::The branch is $behind commit(s) behind main: the preview release is left as it is"
                     exit 0
                   fi
-                  gh release delete preview --yes --cleanup-tag || true
-                  gh release create preview out/*.dmg out/*.exe out/*.deb out/*.AppImage --prerelease --target "$GITHUB_SHA" \
-                    --title "NT Show for Mac, Windows and Linux (test build)" \
-                    --notes "Test builds from branch ${GITHUB_REF_NAME} (${GITHUB_SHA::7}).
+                  title="NT Show for Mac, Windows and Linux (test build)"
+                  cat > notes.md <<NOTES
+                  Test builds from branch ${GITHUB_REF_NAME} (${GITHUB_SHA::7}).
 
-                  Mac with Apple Silicon (M1 and newer): NTShow-arm64.dmg. Not signed with an Apple certificate: after the first try to open it, go to System Settings → Privacy & Security and click 'Open Anyway'. If macOS says the app is damaged, run in Terminal: xattr -cr '/Applications/NT Show.app'
+                  Mac with Apple Silicon (M1 and newer): NTShow-arm64.dmg. Not signed with an Apple certificate: after the first try to open it, go to System Settings → Privacy & Security and click "Open Anyway". If macOS says the app is damaged, run in Terminal: xattr -cr "/Applications/NT Show.app"
 
-                  Windows 10/11 (64-bit): NTShow-x64.exe. Not digitally signed: Windows shows SmartScreen, click 'More info' → 'Run anyway'.
+                  Windows 10/11 (64-bit): NTShow-x64.exe. Not digitally signed: Windows shows SmartScreen, click "More info" → "Run anyway".
 
-                  Ubuntu/Debian (64-bit): install the .deb with sudo apt install ./file-name.deb. The AppImage runs without installing: chmod +x the file, then double-click it."
+                  Ubuntu/Debian (64-bit): install the .deb with sudo apt install ./file-name.deb. The AppImage runs without installing: chmod +x the file, then double-click it.
+                  NOTES
+                  if [ ! -f out/NTShow-arm64.dmg ]; then
+                    sed -i 's/^Mac with Apple Silicon.*/Mac: this build could not be made this time./' notes.md
+                  fi
+                  # the release is updated in place: it is never missing, even if this step fails
+                  if gh release view preview > /dev/null 2>&1; then
+                    [ -f out/NTShow-arm64.dmg ] || gh release delete-asset preview NTShow-arm64.dmg --yes || true
+                  else
+                    gh release create preview --prerelease --target "$GITHUB_REF_NAME" --title "$title" --notes-file notes.md
+                  fi
+                  find out -name "*.dmg" -o -name "*.exe" -o -name "*.deb" -o -name "*.AppImage" | xargs gh release upload preview --clobber
+                  gh release edit preview --title "$title" --notes-file notes.md
             - name: Attach to release
               if: github.event_name == 'workflow_dispatch'
               env:
