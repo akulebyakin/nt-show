@@ -50,6 +50,9 @@ let insertText
 let closePage = async () => {}
 
 async function openAndroid() {
+    // the emulator's own launcher can stop answering on a slow machine: its dialog would cover the app
+    adb("shell", "settings", "put", "global", "hide_error_dialogs", "1")
+    adb("shell", "am", "broadcast", "-a", "android.intent.action.CLOSE_SYSTEM_DIALOGS")
     adb("shell", "am", "force-stop", PACKAGE)
     adb("shell", "pm", "clear", PACKAGE)
     adb("shell", "am", "start", "-n", `${PACKAGE}/.MainActivity`)
