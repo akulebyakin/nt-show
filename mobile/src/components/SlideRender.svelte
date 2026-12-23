@@ -3,7 +3,7 @@
 <script lang="ts">
     import { onDestroy, onMount } from "svelte"
     import { slidePlainText } from "../lib/groups"
-    import { mediaCache, outBackground } from "../lib/remote"
+    import { cleared, mediaCache, outBackground } from "../lib/remote"
     import type { Show } from "../lib/types"
     import Textbox from "./Textbox.svelte"
 
@@ -12,6 +12,8 @@
     export let background: string = "" // layout background id
     export let hideText = false
     export let textSize = 0
+    /** this slide is on the Mac's screen now: show the background that really plays, not the one saved in the song */
+    export let onScreen = false
 
     const W = 1920
     const H = 1080
@@ -20,7 +22,7 @@
     let scale = 0
     let observer: ResizeObserver | null = null
     onMount(() => {
-        if (textSize) return
+        // always on: the same slide can turn from plain words into a drawn one when the window grows
         observer = new ResizeObserver(([entry]) => {
             const { width, height } = entry.contentRect
             scale = Math.min(width / W, height / H)
@@ -32,7 +34,8 @@
     $: slide = show?.slides?.[slideId] || null
     $: media = background ? show?.media?.[background] : null
     // a slide without its own background shows over whatever plays on the Mac's screen now
-    $: path = media?.path || media?.id || $outBackground
+    $: ownPath = media?.path || media?.id || ""
+    $: path = onScreen ? $outBackground || ($cleared.background ? "" : ownPath) : ownPath || $outBackground
     $: bgSrc = path ? $mediaCache[path] || (/^(data:|https?:)/.test(path) ? path : "") : ""
 </script>
 

@@ -1,4 +1,5 @@
 <script lang="ts">
+    import { version } from "../../package.json"
     import { onDestroy, onMount } from "svelte"
     import { discover, type FoundMac } from "../lib/native"
     import { connect, DEFAULT_PORT, errorText, host, sendPassword, status } from "../lib/remote"
@@ -74,6 +75,7 @@
             {/if}
             {#if $errorText}<p class="error">{$errorText}</p>{/if}
             <button class="link" on:click={() => (manual = !manual)}>{manual ? "Найти Mac рядом" : "Ввести адрес"}</button>
+            <p class="version">Версия {version}</p>
         </div>
     </main>
 </div>
@@ -145,6 +147,12 @@
             animation: none;
         }
     }
+    .version {
+        margin: 0;
+        font-size: 13px;
+        text-align: center;
+        color: var(--muted);
+    }
     main {
         position: relative;
         flex: 1;
@@ -176,7 +184,9 @@
     }
     .front {
         background: var(--slide-bg);
-        box-shadow: 0 0 0 1px rgba(255, 255, 255, 0.12), 0 20px 40px rgba(0, 0, 0, 0.5);
+        box-shadow:
+            0 0 0 1px rgba(255, 255, 255, 0.12),
+            0 20px 40px rgba(0, 0, 0, 0.5);
         display: flex;
         align-items: center;
         justify-content: center;

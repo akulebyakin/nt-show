@@ -56,7 +56,8 @@ async function openAndroid() {
     let socket = ""
     for (let i = 0; i < 60 && !socket; i++) {
         await wait(1000)
-        const pid = adb("shell", "pidof", PACKAGE).toString().trim()
+        // pidof fails while the app is still starting
+        const pid = adb("shell", `pidof ${PACKAGE} || true`).toString().trim()
         if (pid && adb("shell", "cat", "/proc/net/unix").toString().includes(`webview_devtools_remote_${pid}`)) socket = `webview_devtools_remote_${pid}`
     }
     if (!socket) throw new Error("the app's WebView DevTools socket did not appear: is this a debug build?")
@@ -152,6 +153,15 @@ async function waitFor(selector, timeout = 15000) {
     }
     return false
 }
+/** closing animations take longer on a slow emulator than any fixed pause */
+async function waitGone(css, timeout = 5000) {
+    const end = Date.now() + timeout
+    while (Date.now() < end) {
+        if ((await count(css)) === 0) return true
+        await wait(200)
+    }
+    return false
+}
 async function mustSee(selector, timeout = 15000, why = "not on screen") {
     if (!(await waitFor(selector, timeout))) throw new Error(`${why}: ${selector}`)
 }
@@ -167,6 +177,14 @@ function focused() {
     }
 }
 
+/** The emulator's own launcher can stop answering on a slow machine, and its dialog covers the app: close that launcher. */
+function closeForeignDialog() {
+    const stuck = (focused().match(/Application Not Responding: ([\w.]+)/) || [])[1]
+    if (!stuck || stuck === PACKAGE) return
+    console.log(`  ${stuck} stopped answering, closing it`)
+    adb("shell", "am", "force-stop", stuck)
+}
+
 let dpr = 1
 let webviewTop = 0
 let screenHeight = 2400
@@ -176,6 +194,7 @@ const innerHeightPx = () => screenHeight
  * On a slow emulator the page can still be moving (keyboard opening) or a tap gets lost: then look again and tap again. */
 async function tap(selector, then = "") {
     for (let attempt = 1; attempt <= 3; attempt++) {
+        if (android) closeForeignDialog()
         await mustSee(selector)
         await wait(300)
         const b = await box(selector)
@@ -198,6 +217,25 @@ async function type(text) {
     while (Date.now() < end && !(await evaluate(() => ["INPUT", "TEXTAREA"].includes(document.activeElement?.tagName || "")))) await wait(200)
     await wait(500)
     await insertText(text)
+}
+/** Taps a field and types into it; on a slow emulator the field can move or lose the focus while the keyboard opens, then again. */
+async function fill(selector, text) {
+    for (let attempt = 1; attempt <= 3; attempt++) {
+        await tap(selector)
+        await type(text)
+        await wait(300)
+        if ((await evaluate((s) => document.querySelector(s)?.value, selector)) === text) return
+        console.log(`  ${selector} was not filled in (${attempt})`)
+        await evaluate((s) => {
+            const field = document.querySelector(s)
+            if (!field) return
+            field.value = ""
+            field.dispatchEvent(new Event("input", { bubbles: true }))
+            field.blur()
+        }, selector)
+        await wait(1000)
+    }
+    throw new Error(`could not type into ${selector}`)
 }
 async function back() {
     adb("shell", "input", "keyevent", "4")
@@ -227,6 +265,7 @@ try {
             window.__touchY = null
             addEventListener("touchstart", (e) => (window.__touchY = e.touches[0].clientY), { once: true, capture: true })
         })
+        closeForeignDialog()
         const probeY = Math.round(innerHeightPx() / 5)
         adb("shell", "input", "tap", "20", String(probeY))
         let felt = null
@@ -242,13 +281,11 @@ try {
 
     // 1. connect by address, then the remote password
     await tap("button.link", "input[inputmode=url]")
-    await tap("input[inputmode=url]")
-    await type(`${host}:5510`)
+    await fill("input[inputmode=url]", `${host}:5510`)
     await shot("02-address-keyboard")
     await tap("button.go", "input[type=password]")
     check("Mac asks for the password", true)
-    await tap("input[type=password]")
-    await type("2468")
+    await fill("input[type=password]", "2468")
     await tap("button.go", ".grid .slide")
     check("connected, slides of the first song shown", (await count(".grid .slide")) === 4)
     if (android) adb("shell", "input", "keyevent", "111") // hide the keyboard if still up
@@ -283,8 +320,7 @@ try {
     await shot("06-add")
     if (android) {
         await back()
-        await wait(800)
-        check("Back closes the add sheet", (await count(".dim")) === 0)
+        check("Back closes the add sheet", await waitGone(".dim"))
     } else {
         await tap("button.close")
         await wait(400)
@@ -305,7 +341,72 @@ try {
     check("edited text is saved to the Mac", !!saved && saved.data.value.includes("ok"))
     await shot("08-after-edit")
 
-    // 6. Back with nothing open puts the app in the background, it does not quit
+    // 6. a background goes on the screen at once, the service stays as it was
+    await tap("nav button.add", ".chips")
+    await tap(".chips button@1", ".media .tile")
+    await tap("text=Рассвет", ".tile.live")
+    const played = (await calls()).filter((c) => c.channel === "API:play_media").pop()
+    check("a tapped background goes on the screen at once", played?.data?.path === "/media/sunrise.jpg", JSON.stringify(played?.data))
+    check("and is not added to the service", !(await calls()).some((c) => c.channel === "API:add_to_project"))
+    await shot("10-background")
+    await tap("button.close")
+    await wait(600)
+
+    // the clear button: the words first, then the background
+    await tap("button.clear")
+    await wait(600)
+    const cleared = async () => (await calls()).filter((c) => /^API:clear_/.test(c.channel)).map((c) => c.channel)
+    check("the clear button hides the words first", (await cleared()).join() === "API:clear_slide", (await cleared()).join())
+    await tap("button.clear")
+    await wait(600)
+    check("and the background with the second tap", (await cleared()).join() === "API:clear_slide,API:clear_background", (await cleared()).join())
+    await tap(".grid .slide@2", ".grid .slide.current")
+
+    // 7. choose what the remote shows
+    await tap(".tools button@1", ".row")
+    await shot("11-settings")
+    await tap(".row@2")
+    await tap(".row@1")
+    await tap("button.close", ".neighbours")
+    await wait(600)
+    check("the slide list can be switched off", (await count(".grid")) === 0)
+    await shot("12-custom-remote")
+
+    // 8. only three slides: the pictures are the buttons
+    const lastSelect = async () => (await calls()).filter((c) => c.channel === "API:index_select_slide").pop()?.data
+    await tap(".tools button@0", ".slides .cell.next")
+    const before = (await lastSelect())?.index
+    await shot("13-three-slides")
+    await tap(".cell.next")
+    await wait(600)
+    const after = await lastSelect()
+    check("tapping the next slide puts it on the screen", after?.showId === "psalm23" && after?.index > before, `${before} -> ${after?.index}`)
+    await tap(".cell.previous")
+    await wait(600)
+    check("tapping the previous slide goes back", (await lastSelect())?.index === after?.index - 1)
+    // swapped to narrow blocks and back: the words must be there every time
+    const filled = (inner) => evaluate((s) => [...document.querySelectorAll(".cell .picture")].every((p) => [...p.querySelectorAll(s)].some((w) => w.textContent.trim() && w.getBoundingClientRect().height > 3)), inner)
+    await tap(".cell.current", ".menu")
+    await tap("text=Слайды рядом", ".slides.row .words")
+    await wait(600)
+    check("narrow blocks show large words", await filled(".words"))
+    await shot("15-side-by-side")
+    await tap(".cell.current", ".menu")
+    await tap("text=Друг под другом", ".slides.column .stage")
+    await wait(600)
+    check("wide blocks draw the slides again", await filled(".stage"))
+    await tap(".cell.current", ".menu")
+    await shot("14-three-slides-menu")
+    if (android) {
+        await back()
+        check("Back closes the menu, not the three slides", (await waitGone(".menu")) && (await count(".slides")) === 1)
+        await back()
+        check("Back returns to the usual remote", await waitFor(".tools", 5000))
+    } else {
+        await tap("text=Обычный пульт", ".tools")
+    }
+
+    // 9. Back with nothing open puts the app in the background, it does not quit
     if (android) {
         await back()
         await wait(1500)
@@ -315,11 +416,21 @@ try {
         adb("shell", "am", "start", "-n", `${PACKAGE}/.MainActivity`)
         await wait(2000)
         await shot("09-reopened")
-        check("reopened app is still connected", (await count(".grid .slide")) > 0)
+        check("reopened app is still connected", (await count(".neighbours .cell")) > 0)
     }
 } catch (e) {
     check("walkthrough finished", false, String(e?.message || e).split("\n")[0])
-    if (android) console.log("  on top: " + focused())
+    if (android) {
+        console.log("  on top: " + focused())
+        // did the app crash, or did the system close it?
+        const log = adb("logcat", "-d", "-t", "4000").toString().split("\n")
+        console.log(
+            log
+                .filter((l) => /FATAL|AndroidRuntime|ANR in|am_kill|lowmemorykiller|Killing|has died|Fatal signal/.test(l))
+                .slice(-30)
+                .join("\n")
+        )
+    }
     await shot("99-failure").catch(() => {})
 } finally {
     writeFileSync(join(out, "results.json"), JSON.stringify(results, null, 2))

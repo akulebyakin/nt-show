@@ -35,6 +35,15 @@ export const outShow = derived([showCache, outShowId], ([$cache, $id]) => ($id ?
 export const openShow = derived([showCache, openShowId], ([$cache, $id]) => ($id ? $cache[$id] || null : null))
 export const isLive = derived([outShowId, openShowId, outSlide, cleared], ([$out, $open, $slide, $cleared]) => !!$out && $out === $open && $slide !== null && !$cleared.slide)
 
+/** place in the service of the item started last from this phone (the same song can be there twice) */
+export const startedItem = writable<number>(-1)
+
+/** The song slide that is on screen, or was there last: "next" and "previous" count from it even after the screen is cleared. */
+export const lastSlide = writable<{ id: string; index: number; layout: string; behind: string } | null>(null) // behind: the background it had
+derived([outShowId, outSlide, outLayout, cleared, outBackground], (values) => values).subscribe(([id, index, layout, $cleared, behind]) => {
+    if (id && index !== null && !$cleared.slide) lastSlide.set({ id, index, layout, behind })
+})
+
 let socket: Socket | null = null
 let clientId = ""
 
@@ -123,10 +132,15 @@ export function openSong(id: string) {
 
 /** Put slide `index` of the open song on the screen. */
 export function showSlide(index: number) {
-    const id = get(openShowId)
+    showSlideOf(get(openShowId), index)
+}
+/** Put slide `index` of any loaded song on the screen, and open that song here. */
+export function showSlideOf(id: string, index: number, layoutId = "") {
     const show = get(showCache)[id]
     if (!id || !show) return
-    const layout = show.settings?.activeLayout
+    const layout = layoutId || show.settings?.activeLayout
+    openShowId.set(id)
+    if (get(activeProject)?.shows[get(startedItem)]?.id !== id) startedItem.set(-1)
     // optimistic: the screen answers with OUT a moment later
     outShowId.set(id)
     outSlide.set(index)
@@ -153,27 +167,47 @@ export function clearScreen() {
     send("API:clear_slide")
 }
 
-/** Start a service item on the screen (songs from the first slide). */
-export function startItem(index: number) {
+/** Takes one layer off the screen, or all of them. */
+export function clearLayer(layer: "background" | "overlays" | "audio" | "all") {
+    if (layer === "all") cleared.set({ all: true, slide: true, background: true, overlays: true, audio: true })
+    else cleared.update((c) => ({ ...c, [layer]: true }))
+    if (layer === "all" || layer === "background") outBackground.set("")
+    send(`API:clear_${layer}`)
+    send("API:get_cleared")
+}
+
+/** Puts a picture or a video behind the words right away (sound files just start playing). Nothing is added to the service. */
+export function playMediaNow(path: string, type: string) {
+    if (type === "audio") return send("API:play_audio", { path })
+    outBackground.set(path)
+    cleared.update((c) => ({ ...c, background: false, all: false }))
+    requestThumbnail(path)
+    send("API:play_media", { path, data: { type } })
+}
+
+/** Start a service item on the screen: songs from the first slide, or from the last one when going back. */
+export function startItem(index: number, fromEnd = false) {
     const project = get(activeProject)
     const item = project?.shows[index]
     if (!project || !item) return
+    startedItem.set(index)
     send("API:index_select_project_item", { index })
     if (!item.type || item.type === "show") {
         openSong(item.id)
-        startWhenLoaded(item.id)
+        startWhenLoaded(item.id, fromEnd)
     } else if (["video", "image", "audio", "player"].includes(item.type)) {
         send("API:play_media", { path: item.id, index })
     }
 }
-function startWhenLoaded(id: string, tries = 0) {
+function startWhenLoaded(id: string, fromEnd: boolean, tries = 0) {
     const show = get(showCache)[id]
     if (!show) {
-        if (tries < 30) setTimeout(() => startWhenLoaded(id, tries + 1), 100)
+        if (tries < 30) setTimeout(() => startWhenLoaded(id, fromEnd, tries + 1), 100)
         return
     }
-    const first = layoutRefs(show).findIndex((r) => !r.disabled)
-    if (first >= 0 && get(openShowId) === id) showSlide(first)
+    const playable = layoutRefs(show).filter((r) => !r.disabled)
+    const ref = playable[fromEnd ? playable.length - 1 : 0]
+    if (ref && get(openShowId) === id) showSlide(ref.index)
 }
 
 export function saveShow(id: string, show: Show) {

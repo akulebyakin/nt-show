@@ -5,12 +5,18 @@
     import Edit from "./components/Edit.svelte"
     import Remote from "./components/Remote.svelte"
     import Service from "./components/Service.svelte"
+    import Settings from "./components/Settings.svelte"
     import TabBar from "./components/TabBar.svelte"
+    import ThreeSlides from "./components/ThreeSlides.svelte"
     import { setupBackButton, setupKeyboard, setupStatusBar } from "./lib/native"
-    import { connect, openShow, status } from "./lib/remote"
+    import { connect, openShow, outShow, status } from "./lib/remote"
+    import { threeSlides } from "./lib/settings"
 
     let tab: "remote" | "service" = "remote"
     let adding = false
+    let addingMedia = false
+    let settings = false
+    let menu = false
     let editing: string | null = null
     let everConnected = false
     $: if ($status === "connected") everConnected = true
@@ -31,10 +37,25 @@
     function back() {
         if (editing) editing = null
         else if (adding) adding = false
+        else if (settings) settings = false
+        else if (showApp && $threeSlides && menu) menu = false
+        else if (showApp && $threeSlides) $threeSlides = false
         else if (showApp && tab === "service") tab = "remote"
         else return false
         return true
     }
+
+    function add(media = false) {
+        addingMedia = media
+        adding = true
+    }
+    function openTab(name: typeof tab) {
+        $threeSlides = false
+        tab = name
+    }
+
+    // the slide being edited belongs to the song on screen or to the one open here
+    $: editShow = editing && $outShow?.slides?.[editing] ? $outShow : $openShow
 
     // keep the remote on screen while the connection comes back by itself
     $: showApp = $status === "connected" || ($status === "lost" && everConnected)
@@ -42,15 +63,20 @@
 
 {#if showApp}
     <div class="app">
-        {#if tab === "remote"}
-            <Remote on:service={() => (tab = "service")} on:edit={(e) => (editing = e.detail.slideId)} />
+        {#if $threeSlides}
+            <ThreeSlides bind:menu on:service={() => openTab("service")} on:remote={() => openTab("remote")} on:edit={(e) => (editing = e.detail.slideId)} on:media={() => add(true)} on:settings={() => (settings = true)} />
         {:else}
-            <Service on:started={() => (tab = "remote")} />
+            {#if tab === "remote"}
+                <Remote on:service={() => (tab = "service")} on:edit={(e) => (editing = e.detail.slideId)} on:settings={() => (settings = true)} />
+            {:else}
+                <Service on:started={() => (tab = "remote")} />
+            {/if}
+            <TabBar bind:tab on:add={() => add()} />
         {/if}
-        <TabBar bind:tab on:add={() => (adding = true)} />
         {#if $status === "lost"}<div class="lost">Нет связи с Mac. Переподключаюсь…</div>{/if}
-        {#if adding}<AddSheet on:close={() => (adding = false)} />{/if}
-        {#if editing && $openShow}<Edit show={$openShow} slideId={editing} on:close={() => (editing = null)} />{/if}
+        {#if settings}<Settings on:close={() => (settings = false)} />{/if}
+        {#if adding}<AddSheet kind={addingMedia ? "media" : "song"} on:close={() => (adding = false)} />{/if}
+        {#if editing && editShow}<Edit show={editShow} slideId={editing} on:close={() => (editing = null)} />{/if}
     </div>
 {:else}
     <Connect />

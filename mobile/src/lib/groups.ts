@@ -39,6 +39,14 @@ export function groupColor(color: string | null | undefined, group: string | nul
     return match ? DEFAULT_GROUP_COLORS[match[1]] : "#5b9bff"
 }
 
+/** Dark or white letters, whichever can be read on this group colour. */
+export function textOn(color: string): string {
+    const hex = /^#([0-9a-f]{2})([0-9a-f]{2})([0-9a-f]{2})/i.exec(color)
+    if (!hex) return "#0c0c0d"
+    const [r, g, b] = hex.slice(1).map((v) => parseInt(v, 16))
+    return r * 0.299 + g * 0.587 + b * 0.114 < 110 ? "#fff" : "#0c0c0d"
+}
+
 export function groupName(group: string | null | undefined, globalGroup?: string): string {
     // standard groups are stored in English in the cloud: show them in Russian
     if (group !== null && globalGroup && GLOBAL_NAMES[globalGroup]) return GLOBAL_NAMES[globalGroup]
@@ -96,6 +104,21 @@ export function slidePlainText(show: Show, slideId: string): string {
     const item = textItem(show, slideId)
     if (!item) return ""
     return (item.lines || []).map((line) => (line.text || []).map((t) => (t.value || "").replace(/<br\s*\/?>/gi, "\n")).join("")).join("\n")
+}
+
+/** The slide is a picture (PDF, PowerPoint, a photo) and not just words: it has to be drawn as it is. */
+export function isPictureSlide(show: Show | null, slideId: string): boolean {
+    const items = show?.slides?.[slideId]?.items || []
+    return items.some((item) => (item.type || "text") !== "text") || (items.length > 0 && !slideWords(show, slideId))
+}
+
+/** All the words of a slide, also from several text boxes. */
+export function slideWords(show: Show | null, slideId: string): string {
+    return (show?.slides?.[slideId]?.items || [])
+        .filter((item) => (item.type || "text") === "text" && Array.isArray(item.lines))
+        .map((item) => (item.lines || []).map((line) => (line.text || []).map((t) => (t.value || "").replace(/<br\s*\/?>/gi, "\n")).join("")).join("\n"))
+        .join("\n")
+        .trim()
 }
 
 export function textItem(show: Show, slideId: string) {

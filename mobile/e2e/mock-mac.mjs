@@ -35,15 +35,37 @@ const shows = {
         ["Куплет 2", "Входите во врата Его со славословием\nво дворы Его с хвалою"]
     ])
 }
+// an imported PDF: every slide is a picture without words
+shows.pdf = song("pdf", "Объявления", [
+    [".", ""],
+    [".", ""],
+    [".", ""]
+])
+Object.values(shows.pdf.slides).forEach((slide, i) => (slide.items = [{ type: "media", src: `/media/page${i + 1}.png`, fit: "contain", style: "left:0px;top:0px;width:1920px;height:1080px;" }]))
+// an imported song: its text box shrinks the text to fit
+shows.psalm117 = song("psalm117", "Хвалите Господа", [
+    ["Verse 1", "Хвалите Господа, все народы\nпрославляйте Его, все племена"],
+    ["Coda", "Ибо велика милость Его к нам\nи истина Господня вовек"]
+])
+Object.values(shows.psalm117.slides).forEach((slide) => {
+    Object.assign(slide, { color: "#5527e8" })
+    Object.assign(slide.items[0], { style: "left:100px;top:90px;width:1720px;height:900px;", textFit: "shrinkToFit" })
+    slide.items[0].lines.forEach((line) => (line.text[0].style = "font-family: 'Montserrat';font-weight: 600;font-size: 100px;color: #ffffff;"))
+})
 const project = {
     id: "service",
     name: "Воскресное служение",
     created: Date.now(),
     used: Date.now(),
-    shows: [{ id: "psalm23" }, { id: "psalm100" }, { id: "/media/welcome.jpg", type: "image", name: "Приветствие" }]
+    shows: [{ id: "psalm23" }, { id: "psalm100" }, { id: "/media/welcome.jpg", type: "image", name: "Приветствие" }, { id: "pdf" }, { id: "psalm117" }]
 }
 
 let out = { id: null, index: null, layout: "main" }
+let background = null
+// pretend thumbnails: a plain gradient each
+const gradient = (from, to) => `data:image/svg+xml,${encodeURIComponent(`<svg xmlns="http://www.w3.org/2000/svg" width="320" height="180"><linearGradient id="g" x2="0" y2="1"><stop stop-color="${from}"/><stop offset="1" stop-color="${to}"/></linearGradient><rect width="320" height="180" fill="url(#g)"/></svg>`)}`
+const PICTURES = { "/media/welcome.jpg": gradient("#123a5c", "#0a1420"), "/media/sunrise.jpg": gradient("#3a2459", "#c4622d") }
+for (const n of [1, 2, 3]) PICTURES[`/media/page${n}.png`] = `data:image/svg+xml,${encodeURIComponent(`<svg xmlns="http://www.w3.org/2000/svg" width="320" height="180"><rect width="320" height="180" fill="#fff"/><rect x="24" y="24" width="272" height="56" fill="#4c8dff"/><text x="40" y="62" font-size="30" font-family="sans-serif" fill="#fff">Страница ${n}</text><rect x="24" y="100" width="200" height="10" fill="#bbb"/><rect x="24" y="124" width="240" height="10" fill="#bbb"/></svg>`)}`
 const log = (...a) => console.log(new Date().toISOString().slice(11, 19), ...a)
 
 const http = createServer((req, res) => {
@@ -61,7 +83,7 @@ function list() {
     return Object.fromEntries(Object.entries(shows).map(([id, s]) => [id, { name: s.name, category: s.category, timestamps: s.timestamps }]))
 }
 function outData() {
-    return out.id ? { slide: { id: out.id, index: out.index, layout: out.layout }, background: null } : { slide: null }
+    return { slide: out.id ? { id: out.id, index: out.index, layout: out.layout } : null, background: background && { path: background } }
 }
 
 io.on("connection", (socket) => {
@@ -85,7 +107,7 @@ io.on("connection", (socket) => {
             case "API:get_output":
                 return reply("API:get_output", outData())
             case "API:get_cleared":
-                return reply("API:get_cleared", { all: !out.id, slide: !out.id, background: true, overlays: true, audio: true })
+                return reply("API:get_cleared", { all: !out.id && !background, slide: !out.id, background: !background, overlays: true, audio: true })
             case "API:get_show":
                 return reply("API:get_show", { ...shows[data.id], id: data.id })
             case "API:index_select_slide":
@@ -101,6 +123,18 @@ io.on("connection", (socket) => {
             case "API:clear_slide":
                 out = { id: null, index: null, layout: "main" }
                 return all("OUT_DATA", outData())
+            case "API:play_media":
+                background = data.path
+                return all("OUT_DATA", outData())
+            case "API:clear_background":
+                background = null
+                return all("OUT_DATA", outData())
+            case "API:clear_all":
+                out = { id: null, index: null, layout: "main" }
+                background = null
+                return all("OUT_DATA", outData())
+            case "API:get_thumbnail":
+                return reply("API:get_thumbnail", { path: data.path, thumbnail: PICTURES[data.path] || PICTURES["/media/welcome.jpg"] })
             case "API:set_show":
                 shows[data.id] = { ...JSON.parse(data.value) }
                 return all("SHOW", { ...shows[data.id], id: data.id })
@@ -124,7 +158,16 @@ io.on("connection", (socket) => {
             case "GET_MEDIA_FOLDERS":
                 return reply("GET_MEDIA_FOLDERS", [{ id: "pictures", name: "Картинки" }])
             case "GET_MEDIA_FOLDER":
-                return reply("GET_MEDIA_FOLDER", { id: "pictures", path: "/media", parent: null, folders: [], files: [{ path: "/media/welcome.jpg", name: "Приветствие", type: "image" }] })
+                return reply("GET_MEDIA_FOLDER", {
+                    id: "pictures",
+                    path: "/media",
+                    parent: null,
+                    folders: [],
+                    files: [
+                        { path: "/media/welcome.jpg", name: "Приветствие", type: "image" },
+                        { path: "/media/sunrise.jpg", name: "Рассвет", type: "image" }
+                    ]
+                })
         }
     })
 })
