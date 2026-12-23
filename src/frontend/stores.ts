@@ -1,6 +1,7 @@
 // ----- FreeShow -----
 // Here are all the global app variables
 
+import type { ScreenMessage } from "./components/stage/message/screenMessage"
 import type { Bible } from "json-bible/lib/Bible"
 import type { ICommonTagsResult } from "music-metadata"
 import { type Writable, writable } from "svelte/store"
@@ -158,6 +159,7 @@ export const presentationData: Writable<any> = writable({})
 export const presentationApps: Writable<null | string[]> = writable(null)
 export const colorbars: Writable<{ [key: string]: string }> = writable({})
 export const livePrepare: Writable<{ [key: string]: boolean }> = writable({})
+export const stageMessage: Writable<ScreenMessage | null> = writable(null) // NT Show
 export const overlayTimers: Writable<{ [key: string]: { outputId: string; overlayId: string; timer: NodeJS.Timeout } }> = writable({})
 export const slideTimelineSpeedMultiplier: Writable<number> = writable(1)
 

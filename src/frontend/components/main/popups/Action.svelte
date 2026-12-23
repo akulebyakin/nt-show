@@ -73,7 +73,8 @@
             clearTimeout(saveTimeout)
             saveTimeout = null
             stopUpdate = false
-            saveAction()
+            // NT Show: the emitter window has opened and "popupData" is already about the emitter, saving would create an extra macro
+            if (!$popupData.actionData) saveAction()
         }
         removeEmptyAction()
     })
@@ -91,7 +92,9 @@
             let existingActionIndex = slideActions.findIndex((a) => a.id === (actionId || id))
 
             // if actionId is set remove action regardless, else remove if empty
-            if (existingActionIndex < 0 || (!actionId && slideActions[existingActionIndex].triggers?.[0])) {
+            // NT Show: opened from "Quick actions" and closed without choosing anything
+            const isUnset = $popupData.removeIfEmpty && slideActions[existingActionIndex]?.triggers?.[0] === $popupData.removeIfEmpty && !Object.keys(slideActions[existingActionIndex].actionValues || {}).length
+            if (existingActionIndex < 0 || (!actionId && !isUnset && slideActions[existingActionIndex].triggers?.[0])) {
                 newActions.push(slideDataActions)
                 return
             }

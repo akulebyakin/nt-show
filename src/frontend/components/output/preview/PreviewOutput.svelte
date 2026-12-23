@@ -1,7 +1,7 @@
 <script lang="ts">
     import { onDestroy } from "svelte"
     import { OUTPUT } from "../../../../types/Channels"
-    import { capturedOutputs, livePrepare, outputs, styles } from "../../../stores"
+    import { capturedOutputs, livePrepare, outputs, stageMessage, styles } from "../../../stores"
     import { onStreamFrame } from "../../../utils/streamPort"
     import { send } from "../../../utils/request"
     import { StreamCanvasRenderer } from "../../drawer/live/streamCanvas"
@@ -9,6 +9,7 @@
     //import { currentWindow, outputs, styles } from "../../../stores"
     import { getResolution } from "../../helpers/output"
     import { getStyleResolution } from "../../slide/getStyleResolution"
+    import ScreenMessage from "../../stage/message/ScreenMessage.svelte"
     import StageLayout from "../../stage/StageLayout.svelte"
     import Output from "../Output.svelte"
 
@@ -91,6 +92,7 @@
         {/if}
         {#if !captured || !hadFrame}
             <div class="mirror" use:mirrorOutput={{ outputId, style: getStyleResolution(resolution, fullscreen ? width : resolution.width, fullscreen ? height : resolution.height, "fit"), preview: !disableTransitions }} />
+            <ScreenMessage message={$stageMessage?.main ? $stageMessage : null} />
         {/if}
     {/if}
 
