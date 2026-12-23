@@ -277,6 +277,9 @@
         if (e.ctrlKey || e.metaKey || !remainSelected(e)) return
         if (e.target.closest(".menus") || e.target.closest(".selectElem") || e.target.closest(".popup") || e.target.closest(".edit") || e.target.closest(".contextMenu") || e.target.closest(".editTools")) return
 
+        // keep the slides selected while changing an item, so all of them can be changed
+        if (id === "slide" && e.target.closest(".editItem")) return
+
         selected.set({ id: null, data: [] })
     }
 

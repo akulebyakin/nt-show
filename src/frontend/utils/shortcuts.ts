@@ -1,6 +1,7 @@
 import { get } from "svelte/store"
 import { OUTPUT } from "../../types/Channels"
 import { Main } from "../../types/IPC/Main"
+import type { Clipboard } from "../../types/Main"
 import type { ShowType } from "../../types/Show"
 import type { TopViews } from "../../types/Tabs"
 import { clearAudio } from "../audio/audioFading"
@@ -30,18 +31,18 @@ import { getAccess } from "./profile"
 import { triggerPopupSubmit } from "./popup"
 import { send } from "./request"
 import { save } from "./save"
-import { isTypingTarget } from "./shortcutsHelper"
+import { isFormField, isTypingTarget } from "./shortcutsHelper"
 
 const menus: TopViews[] = ["show", "edit", "stage", "draw", "settings"]
 
 const ctrlKeys = {
     a: () => selectAll(),
-    c: () => copy(),
+    c: () => copy(getEditedItem()),
     f: () => (shouldOpenReplace() ? activePopup.set("find_replace") : null),
     v: () => paste(),
     // give time for drawer to not toggle
-    d: () => setTimeout(() => duplicate(get(selected))),
-    x: () => cut(),
+    d: () => setTimeout(() => duplicate(getEditedItem() || get(selected))),
+    x: () => cut(getEditedItem()),
     e: () => activePopup.set("export"),
     k: () => quickSearchActive.set(true),
     i: (e: KeyboardEvent) => (e.altKey ? importFromClipboard() : activePopup.set("import")),
@@ -134,12 +135,20 @@ const keys = {
             if (lastUsedProject) openProject(lastUsedProject.id)
         }
     },
-    Delete: () => (get(contextActive) ? null : deleteAction(get(selected), "remove")),
+    // an item is deleted by Editbox.svelte
+    Delete: () => (get(contextActive) || getEditedItem() ? null : deleteAction(get(selected), "remove")),
     Backspace: () => keys.Delete(),
     // give time so it don't clear slide
     F2: () => (get(focusMode) ? null : setTimeout(() => menuClick("rename", true, null, null, null, get(selected)))),
     // default menu "togglefullscreen" role not working in production on Windows/Linux
     F11: () => (get(os).platform !== "darwin" ? sendMain(Main.FULLSCREEN) : null)
+}
+
+// slides stay selected while editing an item on them: then copy, cut, duplicate & delete are for the item, not the slides
+function getEditedItem(): Clipboard | null {
+    if (get(activePage) !== "edit" || get(selected).id !== "slide" || !get(activeEdit).items?.length) return null
+    if (isFormField(document.activeElement)) return null
+    return { id: "item", data: get(activeEdit) }
 }
 
 export function shouldOpenReplace() {
