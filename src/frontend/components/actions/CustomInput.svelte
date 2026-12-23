@@ -18,6 +18,7 @@
     import MaterialNumberInput from "../inputs/MaterialNumberInput.svelte"
     import MaterialTextInput from "../inputs/MaterialTextInput.svelte"
     import { getModes } from "../outputs/screenModes"
+    import MessageInputs from "../stage/message/MessageInputs.svelte"
     import { getGlobalGroupName } from "../show/tools/groups"
     import ChooseEmitter from "./ChooseEmitter.svelte"
     import MidiValues from "./MidiValues.svelte"
@@ -166,6 +167,9 @@
     {#if !Object.values($outputs).some((a) => a.stageOutput)}
         <Tip value="nt.no_stage_screen_tip" />
     {/if}
+{:else if inputId === "stage_message"}
+    <MaterialTextInput label="nt.message_text" value={value?.text || ""} on:change={(e) => updateValue("text", e)} />
+    <MessageInputs value={value || {}} on:change={(e) => updateValue(e.detail.key, { detail: e.detail.value })} />
 {:else if inputId === "camera"}
     <MaterialDropdown
         label="items.camera"

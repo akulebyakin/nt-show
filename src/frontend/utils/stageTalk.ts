@@ -8,8 +8,9 @@ import { checkWindowCapture, getFirstOutput } from "../components/helpers/output
 import { getCurrentProjectIndexes, getProjectItems } from "../components/helpers/projectProgress"
 import { getGroupName, getLayoutRef } from "../components/helpers/show"
 import { _show } from "../components/helpers/shows"
+import { toClient } from "../components/stage/message/screenMessage"
 import { getCustomStageLabel } from "../components/stage/stage"
-import { actions, activeProject, activeShow, events, groups, media, metronome, metronomeTimer, outputs, projects, showsCache, stageShows, timeFormat, timers, variables } from "../stores"
+import { actions, activeProject, activeShow, events, groups, media, metronome, metronomeTimer, outputs, projects, showsCache, stageMessage, stageShows, timeFormat, timers, variables } from "../stores"
 import { connections } from "./../stores"
 import { chatMessages, receiveChatMessage } from "../components/chat/chat"
 import { translateText } from "./language"
@@ -107,6 +108,7 @@ export const receiveSTAGE = {
         window.api.send(STAGE, { id: connectionId, channel: "METRONOME", data: get(metronome) })
         window.api.send(STAGE, { id: connectionId, channel: "METRONOME_TIMER", data: get(metronomeTimer) })
         window.api.send(STAGE, { id: connectionId, channel: "CHAT", data: get(chatMessages) })
+        window.api.send(STAGE, { id: connectionId, channel: "STAGE_MESSAGE", data: toClient(get(stageMessage), Date.now()) })
         send(STAGE, ["DATA"], { timeFormat: get(timeFormat) })
 
         // send media items

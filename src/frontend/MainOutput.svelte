@@ -6,8 +6,9 @@
     import { getResolution } from "./components/helpers/output"
     import Output from "./components/output/Output.svelte"
     import { getStyleResolution } from "./components/slide/getStyleResolution"
+    import ScreenMessage from "./components/stage/message/ScreenMessage.svelte"
     import StageLayout from "./components/stage/StageLayout.svelte"
-    import { currentWindow, livePrepare, outputs, presenting, special, styles } from "./stores"
+    import { currentWindow, livePrepare, outputs, presenting, special, stageMessage, styles } from "./stores"
     import { onStreamFrame } from "./utils/streamPort"
     import { StreamCanvasRenderer } from "./components/drawer/live/streamCanvas"
     import { hideDisplay } from "./utils/common"
@@ -151,6 +152,7 @@
             <StageLayout {outputId} stageId={$outputs[outputId].stageOutput} edit={false} />
         {:else if loaded}
             <Output {outputId} style={getStyleResolution(resolution, width, height, "fit")} />
+            <ScreenMessage message={$stageMessage?.main ? $stageMessage : null} />
         {/if}
     {/if}
 

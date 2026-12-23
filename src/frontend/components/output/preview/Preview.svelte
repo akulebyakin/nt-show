@@ -26,6 +26,7 @@
     import Macros from "./Macros.svelte"
     import IcecastStatus from "./IcecastStatus.svelte"
     import MultiOutputs from "./MultiOutputs.svelte"
+    import StageMessages from "./StageMessages.svelte"
     import StageMonitor from "./StageMonitor.svelte"
     import StreamStatus from "./StreamStatus.svelte"
     import TimersMessages from "./TimersMessages.svelte"
@@ -311,6 +312,7 @@
         {#if $activePage === "show"}
             <Macros />
             <StageMonitor />
+            <StageMessages />
             <TimersMessages />
 
             <IcecastStatus />
