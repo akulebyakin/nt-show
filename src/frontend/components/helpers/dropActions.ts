@@ -27,6 +27,7 @@ import { updateActiveSceneOutputs } from "./output"
 import { getLayoutRef } from "./show"
 import { getVariableNameId } from "./showActions"
 import { _show } from "./shows"
+import { copyFileRepeat } from "../media/video/videoRepeat"
 
 function getId(drag: Selected): string {
     const id = ""
@@ -242,6 +243,8 @@ export const dropActions = {
             history({ id: "UPDATE", newData: { data: show, remember: { project: projectId, index, replacePlaceholder: isReplacing } }, location: { page: "show", id: "show" } })
             return
         }
+
+        if (drag.id !== "show") data = data.map((a) => ({ ...a, ...copyFileRepeat(a?.path || a?.id, a?.type) }))
 
         h.newData = { key: "shows", data: [] }
         const activeShowObj = get(activeShow)
@@ -779,7 +782,7 @@ const slideDrop = {
                 }
             }
 
-            return { ...a, path, ...(a.type === "video" || a.type === "player" ? backgroundData : backgroundData.videoType === "foreground" ? { videoType: "foreground" } : {}) }
+            return { ...copyFileRepeat(path, a.type), ...a, path, ...(a.type === "video" || a.type === "player" ? backgroundData : backgroundData.videoType === "foreground" ? { videoType: "foreground" } : {}) }
         })
 
         if (center) {

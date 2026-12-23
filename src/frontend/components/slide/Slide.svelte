@@ -70,9 +70,6 @@
         })
     }
 
-    // show loop icon if many backgrounds
-    $: backgroundCount = layoutSlides.reduce((count, layoutRef) => (count += layoutRef.background ? 1 : 0), 0)
-
     let duration = 0
 
     // LOAD BACKGROUND
@@ -284,7 +281,7 @@
 <div class="main" class:active class:next class:focused style="{activeRing ? `--ring: ${activeRing.replace(';', '')};` : ''}width: {viewMode === 'grid' || viewMode === 'simple' || viewMode === 'groups' || viewMode === 'grouped' || noQuickEdit ? 100 / columns : 100}%;">
     <!-- icons -->
     {#if icons && !altKeyPressed && viewMode !== "simple" && !$focusMode}
-        <Icons {slide} {timer} {layoutSlide} {background} {backgroundCount} {duration} {columns} {index} style={viewMode === "lyrics" ? "padding-top: 23px;" : ""} />
+        <Icons {slide} {timer} {layoutSlide} {background} {duration} {columns} {index} style={viewMode === "lyrics" ? "padding-top: 23px;" : ""} />
         <Actions {slide} {columns} {index} actions={layoutSlide.actions || {}} />
     {/if}
     <!-- content -->

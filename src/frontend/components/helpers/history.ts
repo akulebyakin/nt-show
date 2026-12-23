@@ -131,7 +131,7 @@ export function history(obj: History, shouldUndo: null | boolean = null) {
                         const existing = _show(showID)
                             .media()
                             .get()
-                            .find((a) => a.path === obj.newData.path)
+                            .find((a) => a.path === obj.newData.path && (a.repeat ?? null) === (obj.newData.repeat ?? null))
                         if (existing) bgid = existing.key
                         if (!bgid) bgid = _show(showID).media().add(obj.newData)
 

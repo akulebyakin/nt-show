@@ -4,6 +4,9 @@ A short summary of what changes in each NT Show version. The same text goes into
 
 ## Next version
 
+- **Background videos no longer repeat by themselves.** A background video plays once and stays on its last frame, also when you go to the next slide of the song. In Settings → General → Media you can choose to remove the background or start it again instead. This also applies to backgrounds that are already in your songs.
+- **Choose which videos repeat.** Use the repeat button next to a video in the song's Media tab, or on the page of a video in the playlist. Right-click a video in the media library and choose "Repeat the video" to set it for the places you add it to from now on; the ones you added before stay as they are. A slide with a repeating video has a small repeat icon.
+- **The repeat button on the phone works.** It now switches repeating on or off for the video that is on the screen.
 - **Set up your screens in one place.** Press "Screens" at the top: for every screen choose the connected display it goes to and what it shows (background and video, slides, overlays). "Show display numbers" helps to tell the displays apart, and NT Show warns you when two screens are on the same display.
 - **Stage screen modes.** "Add a stage screen" makes a screen for the musicians with a choice of modes: current text with the next slide below it in smaller letters, current text only, or the same picture as the main screen, including photos and videos. Your own stage layouts are in the same list, and the mode can also be changed under the stage monitor on the right.
 - **Switch the stage screen with a macro.** Press "Create a macro" next to a mode and drag the macro onto a slide. For example, the first slide of a song turns on the current and next text, and the first slide of a presentation shows the same picture on both screens.

@@ -18,6 +18,7 @@
     import { getTextSnippet, highlightText } from "../quicksearch/searchHighlight"
     import HiddenInput from "./HiddenInput.svelte"
     import MaterialButton from "./MaterialButton.svelte"
+    import { getPlacedRepeat } from "../media/video/videoRepeatData"
 
     export let id: string
     export let show: any // ShowList | ShowRef
@@ -179,7 +180,7 @@
             const isStandalone = videoType === "foreground" || (videoType !== "background" && (type === "image" || !shouldLoop))
             if (isStandalone) clearSlide(true)
 
-            const out = { path: located.path, muted: shouldBeMuted, loop: shouldLoop, startAt: 0, type, ...mediaStyle, fit: mediaData.fit || "", isStandalone }
+            const out = { path: located.path, muted: shouldBeMuted, loop: shouldLoop, repeat: getPlacedRepeat(show, true), startAt: 0, type, ...mediaStyle, fit: mediaData.fit || "", isStandalone }
 
             setOutput("background", out)
         } else if (type === "pdf") {

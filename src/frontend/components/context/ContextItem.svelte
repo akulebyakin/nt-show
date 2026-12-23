@@ -50,6 +50,7 @@
     import { keysToID } from "../helpers/array"
     import Icon from "../helpers/Icon.svelte"
     import { getExtension, getMediaType } from "../helpers/media"
+    import { resolveRepeat } from "../media/video/videoRepeatData"
     import { getLayoutRef, getSlideHighlightIndexes } from "../helpers/show"
     import { _show } from "../helpers/shows"
     import T from "../helpers/T.svelte"
@@ -314,6 +315,11 @@
                 let path = $selected.data[0]?.path || $selected.data[0]?.id
                 enabled = !!$media[path]?.favourite
             }
+        },
+        repeat_video: () => {
+            const path = $selected.data[0]?.path || $selected.data[0]?.id || ""
+            if (getMediaType(getExtension(path)) !== "video") hide = true
+            enabled = resolveRepeat($media[path]?.loop, true, $special.backgroundVideoEnd)
         },
         effects_library_add: () => {
             let path = $selected.data[0]?.path || $selected.data[0]?.id

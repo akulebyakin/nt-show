@@ -463,6 +463,7 @@ export interface Media {
     videoType?: "foreground" | "background" // currently used for images, videos are determined by the set "loop" state
     muted?: boolean
     loop?: boolean
+    repeat?: boolean // repeat button ("loop" is also the default for backgrounds, and "false" is a normal video)
     filters?: string
     base64?: string // saving media data
     cloud?: { [key: string]: string }
@@ -619,6 +620,7 @@ export interface OutBackground {
     startAt?: number
     muted?: boolean
     loop?: boolean
+    repeat?: boolean | null // the repeat choice of the place it is played from (null = none)
     softLoop?: number
     // media
     filter?: string

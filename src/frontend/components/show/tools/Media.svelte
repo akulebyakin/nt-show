@@ -5,7 +5,7 @@
     import { requestMain } from "../../../IPC/main"
     import { AudioMicrophone } from "../../../audio/audioMicrophone"
     import { AudioPlayer } from "../../../audio/audioPlayer"
-    import { activePopup, activeShow, alertMessage, media, outLocked, outputs, overlays, playingAudio, showsCache, styles } from "../../../stores"
+    import { activePopup, activeShow, alertMessage, media, outLocked, outputs, overlays, playingAudio, showsCache, special, styles } from "../../../stores"
     import { translateText } from "../../../utils/language"
     import { getAccess } from "../../../utils/profile"
     import { actionData } from "../../actions/actionData"
@@ -19,6 +19,7 @@
     import { _show, touchShowModified } from "../../helpers/shows"
     import Button from "../../inputs/Button.svelte"
     import HoverButton from "../../inputs/HoverButton.svelte"
+    import { getPlacedRepeat, resolveRepeat } from "../../media/video/videoRepeatData"
     import Textbox from "../../slide/Textbox.svelte"
     import Zoomed from "../../slide/Zoomed.svelte"
     import Center from "../../system/Center.svelte"
@@ -152,6 +153,16 @@
         _show().media([id]).set({ key, value })
     }
 
+    function toggleRepeat(background: Media, repeats: boolean) {
+        // the list shows each file once, but its slides can have their own entries
+        const ids = Object.keys(show.media || {}).filter((id) => layoutBackgrounds.includes(id) && (show.media[id].path || show.media[id].id) === background.path)
+        ids.forEach((id) => {
+            // a normal video becomes a background when it should repeat
+            if (!repeats && show.media[id].loop === false) setBG(id, "loop", undefined)
+            setBG(id, "repeat", !repeats)
+        })
+    }
+
     let actions: SlideAction[] = []
     $: if (layoutActions.length) {
         actions = []
@@ -207,7 +218,7 @@
                                     style.fit = media.data?.fit || ""
                                     delete style.fitOptions
 
-                                    setOutput("background", { path: media.path, type: background.type, loop: background.loop !== false, muted: background.muted !== false, ...style })
+                                    setOutput("background", { path: media.path, type: background.type, loop: background.loop !== false, repeat: getPlacedRepeat(background), muted: background.muted !== false, ...style })
                                 }
                             }}
                         >
@@ -221,8 +232,9 @@
                         {/if}
 
                         {#if background.type === "video"}
-                            <Button style="flex: 0;padding: 14px 5px;" center title={translateText("media._loop" + (background.loop !== false ? ": settings.enabled" : ""))} on:click={() => setBG(background.id || "", "loop", background.loop === false ? undefined : false)} dark>
-                                <Icon id="loop" white={background.loop === false} size={1.2} />
+                            {@const repeats = resolveRepeat(getPlacedRepeat(background), background.loop !== false, $special.backgroundVideoEnd)}
+                            <Button style="flex: 0;padding: 14px 5px;" center title={translateText(repeats ? "nt.repeat_on" : "nt.repeat_off")} on:click={() => toggleRepeat(background, repeats)} dark>
+                                <Icon id="loop" white={!repeats} size={1.2} />
                             </Button>
                             <Button style="flex: 0;padding: 14px 5px;" center title={translateText(background.muted !== false ? "actions.unmute" : "actions.mute")} on:click={() => setBG(background.id || "", "muted", background.muted === false ? undefined : false)} dark>
                                 <Icon id={background.muted !== false ? "muted" : "volume"} white={background.muted !== false} size={1.2} />

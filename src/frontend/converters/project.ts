@@ -13,6 +13,7 @@ import { newToast } from "../utils/common"
 import { translateText } from "../utils/language"
 import { confirmCustom } from "../utils/popup"
 import { audioExtensions, mediaExtensions } from "../values/extensions"
+import { copyFileRepeat } from "../components/media/video/videoRepeat"
 
 export function importProject(files: { content: string; path?: string; name?: string; extension?: string }[]) {
     files.forEach(({ content, path }) => {
@@ -171,6 +172,7 @@ export function addProjectItem(data: ProjectShowRef) {
     const currentProject = isTemplate ? get(projectTemplates)[projectId] : get(projects)[projectId]
     const projectShows = currentProject?.shows || []
 
+    data = { ...data, ...copyFileRepeat(data.id, data.type) }
     const project = { key: "shows", data: [...projectShows, data] }
     history({ id: "UPDATE", newData: project, oldData: { id: projectId }, location: { page: "show", id: isTemplate ? "project_template" : "project_ref" } })
 

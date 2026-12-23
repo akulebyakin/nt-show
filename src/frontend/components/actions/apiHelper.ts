@@ -32,6 +32,7 @@ import { getPlainEditorText } from "../show/getTextEditor"
 import { getSlideGroups } from "../show/tools/groups"
 import type { API_add_to_project, API_create_project, API_create_show, API_disable_slide, API_draw_zoom, API_edit_timer, API_group, API_id_index, API_id_value, API_layout, API_media, API_move_project_item, API_output_lock, API_rearrange, API_scripture, API_seek, API_slide_index, API_toggle_id, API_toggle_specific, API_variable, API_volume } from "./api"
 import { convertText } from "../../converters/txt"
+import { getPlacedRepeat } from "../media/video/videoRepeatData"
 
 export function selectShowById(id: string) {
     if (typeof id !== "string" || !id) return
@@ -177,7 +178,7 @@ export async function startProjectItemByName(name: string) {
         const isStandalone = videoType === "foreground" || (videoType !== "background" && (item.type === "image" || !shouldLoop))
         if (isStandalone) clearSlide(true)
 
-        let out = { path: item.id, muted: shouldBeMuted, loop: shouldLoop, startAt: 0, type: item.type, ...mediaStyle, isStandalone }
+        let out = { path: item.id, muted: shouldBeMuted, loop: shouldLoop, repeat: getPlacedRepeat(item, true), startAt: 0, type: item.type, ...mediaStyle, isStandalone }
 
         setOutput("background", out)
     } else if (item.type === "pdf") {
@@ -784,7 +785,7 @@ export function playMedia(data: API_media) {
         setOutput("background", { type: "player", id: data.path, loop, muted, ...mediaStyle })
     } else {
         const type = mediaType || extension || "video"
-        setOutput("background", { type, path: data.path, loop, muted, ...mediaStyle })
+        setOutput("background", { type, path: data.path, loop, repeat: data.data?.loop, muted, ...mediaStyle })
     }
 }
 
@@ -808,8 +809,7 @@ export function toggleMediaLoop() {
     const currentBg = get(outputs)[activeOutput.id]?.out?.background
     if (!currentBg) return
 
-    const isLooping = currentBg.loop !== false
-    setOutput("background", { ...currentBg, loop: !isLooping })
+    VideoPlayer.toggleLoop(currentBg.path || currentBg.id || "", activeOutput.id)
 }
 
 export function getMediaLoopState(): boolean {

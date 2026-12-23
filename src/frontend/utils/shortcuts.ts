@@ -32,6 +32,7 @@ import { triggerPopupSubmit } from "./popup"
 import { send } from "./request"
 import { save } from "./save"
 import { isFormField, isTypingTarget } from "./shortcutsHelper"
+import { getPlacedRepeat } from "../components/media/video/videoRepeatData"
 
 const menus: TopViews[] = ["show", "edit", "stage", "draw", "settings"]
 
@@ -549,7 +550,7 @@ export async function togglePlayingMedia(e: Event | null = null, back = false, a
         const isStandalone = videoType === "foreground" || (videoType !== "background" && (type === "image" || !shouldLoop))
         if (isStandalone) clearSlide(true)
 
-        const bg: any = { type, startAt: 0, muted: shouldBeMuted, loop: shouldLoop, ...mediaStyle, isStandalone }
+        const bg: any = { type, startAt: 0, muted: shouldBeMuted, loop: shouldLoop, repeat: projectItem ? getPlacedRepeat(projectItem, true) : undefined, ...mediaStyle, isStandalone }
 
         if (type === "player") {
             bg.id = item.id

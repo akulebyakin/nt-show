@@ -26,6 +26,7 @@ export interface ProjectShowRef extends ShowRef {
     layoutInfo?: { [key: string]: any }
     muted?: boolean
     loop?: boolean
+    repeat?: boolean
     filter?: any[]
     notes?: string
     color?: string // section color

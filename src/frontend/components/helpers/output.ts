@@ -64,6 +64,7 @@ import type { API_camera, API_screen, API_stage_output_layout } from "../actions
 import { getItemText, getSlideText } from "../edit/scripts/textStyle"
 import type { EditInput } from "../edit/values/boxes"
 import { VideoPlayer } from "../media/video/videoPlayer"
+import { shouldRepeat } from "../media/video/videoRepeat"
 import { clearBackground, clearSlide } from "../output/clear"
 import { areObjectsEqual, clone, keysToID, removeDuplicates, sortByName, sortObject } from "./array"
 import { getExtension, getFileName, getMediaLayerType, getMediaType, removeExtension } from "./media"
@@ -368,7 +369,9 @@ function checkAudio(type: string, data: any, allOutputIds: string[], outs: strin
                 if (v.path !== newPath) VideoPlayer.stop(v.path)
             })
 
-            VideoPlayer.start(newPath, { loop: data.loop, muted: data.muted, startAt: data.startAt || 0, isOnline: data.type === "player" && get(playerVideos)[newPath]?.type !== "website", hasActiveBg }, allOutputIds)
+            const isPlayer = data.type === "player"
+            const loop = isPlayer ? data.loop : shouldRepeat(newPath, !!data.loop, data.repeat)
+            VideoPlayer.start(newPath, { loop, isBackdrop: !isPlayer && !!data.loop, muted: data.muted, startAt: data.startAt || 0, isOnline: isPlayer && get(playerVideos)[newPath]?.type !== "website", hasActiveBg }, allOutputIds)
         } else {
             VideoPlayer.stopByOutputIds(allOutputIds)
         }
