@@ -212,6 +212,25 @@ async function type(text) {
     await wait(500)
     await insertText(text)
 }
+/** Taps a field and types into it; on a slow emulator the field can move or lose the focus while the keyboard opens, then again. */
+async function fill(selector, text) {
+    for (let attempt = 1; attempt <= 3; attempt++) {
+        await tap(selector)
+        await type(text)
+        await wait(300)
+        if ((await evaluate((s) => document.querySelector(s)?.value, selector)) === text) return
+        console.log(`  ${selector} was not filled in (${attempt})`)
+        await evaluate((s) => {
+            const field = document.querySelector(s)
+            if (!field) return
+            field.value = ""
+            field.dispatchEvent(new Event("input", { bubbles: true }))
+            field.blur()
+        }, selector)
+        await wait(1000)
+    }
+    throw new Error(`could not type into ${selector}`)
+}
 async function back() {
     adb("shell", "input", "keyevent", "4")
 }
@@ -255,13 +274,11 @@ try {
 
     // 1. connect by address, then the remote password
     await tap("button.link", "input[inputmode=url]")
-    await tap("input[inputmode=url]")
-    await type(`${host}:5510`)
+    await fill("input[inputmode=url]", `${host}:5510`)
     await shot("02-address-keyboard")
     await tap("button.go", "input[type=password]")
     check("Mac asks for the password", true)
-    await tap("input[type=password]")
-    await type("2468")
+    await fill("input[type=password]", "2468")
     await tap("button.go", ".grid .slide")
     check("connected, slides of the first song shown", (await count(".grid .slide")) === 4)
     if (android) adb("shell", "input", "keyevent", "111") // hide the keyboard if still up
