@@ -20,15 +20,14 @@ export const DEFAULT_DRAW_SETTINGS: { [key: string]: any } = {
         hold: false
     },
     zoom: {
-        size: 200,
-        hold: false
+        size: 200 // only while the mouse is pressed
     },
     particles: {
-        color: "#1e1eb4",
+        color: "#4c8dff",
         opacity: 0.8,
-        size: 20,
-        radius: 25,
-        glow: false,
+        size: 40,
+        radius: 50,
+        glow: true,
         hollow: false,
         hold: false
     },
