@@ -29,6 +29,7 @@
     import Music from "./Music.svelte"
     import IcecastStatus from "./IcecastStatus.svelte"
     import MultiOutputs from "./MultiOutputs.svelte"
+    import StageMessages from "./StageMessages.svelte"
     import StageMonitor from "./StageMonitor.svelte"
     import StreamStatus from "./StreamStatus.svelte"
     import TimersMessages from "./TimersMessages.svelte"
@@ -319,6 +320,7 @@
             <Music key={musicKey} playing={$playingAudio[musicKey]} />
             <Macros />
             <StageMonitor />
+            <StageMessages />
             <TimersMessages />
 
             <IcecastStatus />
