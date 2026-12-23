@@ -372,6 +372,22 @@ try {
     check("the slide list can be switched off", (await count(".grid")) === 0)
     await shot("12-custom-remote")
 
+    // macros and what the stage screen shows
+    const mode = () => evaluate(() => document.querySelector("[role=radio][aria-checked=true]")?.textContent.trim())
+    await tap(".tools button@2", ".mode")
+    check("the stage screen's mode is shown", (await mode()) === "Текущий и следующий текст", await mode())
+    await tap(".macro@1")
+    await wait(1500)
+    const ran = (await calls()).filter((c) => c.channel === "API:run_action").pop()
+    check("a macro runs and the switched screen is seen", ran?.data?.id === "m2" && (await mode()) === "Как на основном экране", await mode())
+    await tap(".mode@1")
+    await wait(600)
+    const switched = (await calls()).filter((c) => c.channel === "API:change_stage_output_layout").pop()
+    check("a mode is chosen from the phone", switched?.data?.outputId === "stage" && switched?.data?.stageLayoutId === "nt_current", JSON.stringify(switched?.data))
+    await shot("16-macros")
+    await tap("button.close")
+    check("the macros sheet closes", await waitGone(".dim"))
+
     // 8. only three slides: the pictures are the buttons
     const lastSelect = async () => (await calls()).filter((c) => c.channel === "API:index_select_slide").pop()?.data
     await tap(".tools button@0", ".slides .cell.next")

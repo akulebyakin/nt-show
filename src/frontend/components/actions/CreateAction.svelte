@@ -18,6 +18,7 @@
     import MaterialTextInput from "../inputs/MaterialTextInput.svelte"
     import MaterialToggleSwitch from "../inputs/MaterialToggleSwitch.svelte"
     import { spotifyState } from "../output/preview/SpotifyManager"
+    import { getModeName } from "../outputs/screenModes"
     import { getGlobalGroupName } from "../show/tools/groups"
     import Center from "../system/Center.svelte"
     import CustomInput from "./CustomInput.svelte"
@@ -169,7 +170,9 @@
     }
 
     $: dataInputs = !!(input && actionId && !pickAction && !full)
-    let dataOpened = !Object.keys(actionValue).length || !existingActions?.length // || existingActions.length < 2
+    const openedByDefault = !Object.keys(actionValue).length || !existingActions?.length // || existingActions.length < 2
+    // the chosen music should always be visible
+    $: dataOpened = openedByDefault || getActionTriggerId(actionId) === "start_music"
     let dataMenuOpened = false
 
     // $: isLast = actionNameIndex >= existingActionsFiltered.length
@@ -236,7 +239,7 @@
         if (id === "change_volume" || id === "mute" || id === "start_music") return getActionName(id, actionValue)
         if (id.includes("index")) return actionValue.index || "0"
         if (id.includes("name")) return actionValue.value || ""
-        if (id === "change_stage_output_layout") return `${actionValue.outputId ? ($outputs[actionValue.outputId]?.name || "—") + ": " : ""}${$stageShows[actionValue.stageLayoutId]?.name || ""}`
+        if (id === "change_stage_output_layout") return `${actionValue.outputId ? ($outputs[actionValue.outputId]?.name || "—") + ": " : ""}${getModeName(actionValue.stageLayoutId, $stageShows)}`
         if (id === "change_output_style") return `${actionValue.outputId ? ($outputs[actionValue.outputId]?.name || "—") + ": " : ""}${actionValue.styleId ? $styles[actionValue.styleId]?.name || "" : translateText("main.none")}`
         if (id === "set_next_slide_timer") return Number(actionValue.value) + "s"
         if (id === "disable_slide") {

@@ -66,6 +66,16 @@ let background = null
 const gradient = (from, to) => `data:image/svg+xml,${encodeURIComponent(`<svg xmlns="http://www.w3.org/2000/svg" width="320" height="180"><linearGradient id="g" x2="0" y2="1"><stop stop-color="${from}"/><stop offset="1" stop-color="${to}"/></linearGradient><rect width="320" height="180" fill="url(#g)"/></svg>`)}`
 const PICTURES = { "/media/welcome.jpg": gradient("#123a5c", "#0a1420"), "/media/sunrise.jpg": gradient("#3a2459", "#c4622d") }
 for (const n of [1, 2, 3]) PICTURES[`/media/page${n}.png`] = `data:image/svg+xml,${encodeURIComponent(`<svg xmlns="http://www.w3.org/2000/svg" width="320" height="180"><rect width="320" height="180" fill="#fff"/><rect x="24" y="24" width="272" height="56" fill="#4c8dff"/><text x="40" y="62" font-size="30" font-family="sans-serif" fill="#fff">Страница ${n}</text><rect x="24" y="100" width="200" height="10" fill="#bbb"/><rect x="24" y="124" width="240" height="10" fill="#bbb"/></svg>`)}`
+const macros = [
+    { id: "m1", name: "Текущий и следующий текст" },
+    { id: "m2", name: "Как на основном экране" }
+]
+const modes = [
+    { id: "nt_current_next", name: "Текущий и следующий текст" },
+    { id: "nt_current", name: "Только текущий текст" },
+    { id: "nt_mirror", name: "Как на основном экране" }
+]
+let stageMode = "nt_current_next"
 const log = (...a) => console.log(new Date().toISOString().slice(11, 19), ...a)
 
 const http = createServer((req, res) => {
@@ -106,6 +116,22 @@ io.on("connection", (socket) => {
                 return reply("OUT_DATA", outData())
             case "API:get_output":
                 return reply("API:get_output", outData())
+            case "API:get_actions":
+                return reply("API:get_actions", macros)
+            case "API:get_screens":
+                return reply("API:get_screens", {
+                    screens: [
+                        { id: "main", name: "Основной", stage: false, mode: "", modeName: "" },
+                        { id: "stage", name: "Сцена", stage: true, mode: stageMode, modeName: "" }
+                    ],
+                    modes
+                })
+            case "API:run_action":
+                stageMode = data.id === "m2" ? "nt_mirror" : "nt_current_next"
+                return
+            case "API:change_stage_output_layout":
+                stageMode = data.stageLayoutId
+                return
             case "API:get_cleared":
                 return reply("API:get_cleared", { all: !out.id && !background, slide: !out.id, background: !background, overlays: true, audio: true })
             case "API:get_show":

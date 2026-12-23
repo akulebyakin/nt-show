@@ -8,7 +8,7 @@
     import NeighbourSlide from "./NeighbourSlide.svelte"
     import SlideRender from "./SlideRender.svelte"
 
-    const dispatch = createEventDispatcher<{ service: void; edit: { slideId: string }; settings: void }>()
+    const dispatch = createEventDispatcher<{ service: void; edit: { slideId: string }; settings: void; macros: void }>()
 
     $: blocks = $remoteSettings.blocks
     $: buttons = $remoteSettings.buttons
@@ -82,6 +82,9 @@
             </button>
             <button aria-label="Настройка пульта" on:click={() => dispatch("settings")}>
                 <svg aria-hidden="true" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M4 7h9M19 7h1M4 17h1M11 17h9" /><circle cx="16" cy="7" r="2.6" /><circle cx="8" cy="17" r="2.6" /></svg>
+            </button>
+            <button aria-label="Макросы и экраны" on:click={() => dispatch("macros")}>
+                <svg aria-hidden="true" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M13 3L5 13.5h6L10 21l9-11h-6.5z" /></svg>
             </button>
         </span>
     </header>

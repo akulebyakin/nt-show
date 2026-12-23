@@ -9,19 +9,20 @@
     import { actions, activePopup, audioPlaylists, audioRouting, audioStreams, effects, effectsLibrary, groups, interactions, outputs, overlays, popupData, projects, scenes, shows, stageShows, styles, templates, timers, variables } from "../../stores"
     import { translateText } from "../../utils/language"
     import { obsGetScenes } from "../../utils/obsTalk"
-    import { audioExtensions } from "../../values/extensions"
     import MetronomeInputs from "../drawer/audio/MetronomeInputs.svelte"
     import T from "../helpers/T.svelte"
     import { keysToID, sortByName } from "../helpers/array"
+    import Tip from "../main/Tip.svelte"
     import MaterialButton from "../inputs/MaterialButton.svelte"
     import MaterialDropdown from "../inputs/MaterialDropdown.svelte"
-    import MaterialFilePicker from "../inputs/MaterialFilePicker.svelte"
     import MaterialNumberInput from "../inputs/MaterialNumberInput.svelte"
     import MaterialTextInput from "../inputs/MaterialTextInput.svelte"
+    import { getModes } from "../outputs/screenModes"
     import { getGlobalGroupName } from "../show/tools/groups"
     import ChooseEmitter from "./ChooseEmitter.svelte"
     import MidiValues from "./MidiValues.svelte"
     import RestValues from "./RestValues.svelte"
+    import ChooseMusic from "./specific/ChooseMusic.svelte"
     import ChooseStyle from "./specific/ChooseStyle.svelte"
     import VariableInputs from "./specific/VariableInputs.svelte"
 
@@ -161,7 +162,10 @@
     <MaterialDropdown label="edit.style" options={getOptions.change_output_style()} value={value?.styleId} on:change={(e) => updateValue("styleId", e.detail)} allowEmpty />
 {:else if inputId === "stage_output_layout"}
     <MaterialDropdown label="stage.output" options={getOptions.stage_outputs()} value={value?.outputId || ""} on:change={(e) => updateValue("outputId", e.detail)} />
-    <MaterialDropdown label="stage.stage_layout" options={getOptions.id_select_stage_layout()} value={value?.stageLayoutId} on:change={(e) => updateValue("stageLayoutId", e.detail)} />
+    <MaterialDropdown label="nt.screen_mode" options={getModes($stageShows).map((a) => ({ value: a.id, label: a.name }))} value={value?.stageLayoutId} on:change={(e) => updateValue("stageLayoutId", e.detail)} />
+    {#if !Object.values($outputs).some((a) => a.stageOutput)}
+        <Tip value="nt.no_stage_screen_tip" />
+    {/if}
 {:else if inputId === "camera"}
     <MaterialDropdown
         label="items.camera"
@@ -228,7 +232,7 @@
 {:else if inputId === "audio_effects"}
     <MaterialDropdown label="actions.start_audio_effect" options={getOptions.start_audio_effect()} value={value?.path} on:change={(e) => updateValue("path", e.detail)} />
 {:else if inputId === "audio_file"}
-    <MaterialFilePicker label="nt.music_file" title="nt.music_file" value={value?.path} filter={{ name: "Audio", extensions: audioExtensions }} icon="music" on:change={(e) => updateValue("path", e.detail)} />
+    <ChooseMusic path={value?.path || ""} on:change={(e) => updateValue("path", e.detail)} />
 {:else if inputId === "number"}
     <!-- action wait (seconds) -->
     <MaterialNumberInput label="timer.seconds" value={value?.number || 0} step={0.5} on:change={(e) => updateValue("number", e)} />
