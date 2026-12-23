@@ -50,9 +50,6 @@ let insertText
 let closePage = async () => {}
 
 async function openAndroid() {
-    // the emulator's own launcher can stop answering on a slow machine: its dialog would cover the app
-    adb("shell", "settings", "put", "global", "hide_error_dialogs", "1")
-    adb("shell", "am", "broadcast", "-a", "android.intent.action.CLOSE_SYSTEM_DIALOGS")
     adb("shell", "am", "force-stop", PACKAGE)
     adb("shell", "pm", "clear", PACKAGE)
     adb("shell", "am", "start", "-n", `${PACKAGE}/.MainActivity`)
@@ -180,6 +177,14 @@ function focused() {
     }
 }
 
+/** The emulator's own launcher can stop answering on a slow machine, and its dialog covers the app: close that launcher. */
+function closeForeignDialog() {
+    const stuck = (focused().match(/Application Not Responding: ([\w.]+)/) || [])[1]
+    if (!stuck || stuck === PACKAGE) return
+    console.log(`  ${stuck} stopped answering, closing it`)
+    adb("shell", "am", "force-stop", stuck)
+}
+
 let dpr = 1
 let webviewTop = 0
 let screenHeight = 2400
@@ -189,6 +194,7 @@ const innerHeightPx = () => screenHeight
  * On a slow emulator the page can still be moving (keyboard opening) or a tap gets lost: then look again and tap again. */
 async function tap(selector, then = "") {
     for (let attempt = 1; attempt <= 3; attempt++) {
+        if (android) closeForeignDialog()
         await mustSee(selector)
         await wait(300)
         const b = await box(selector)
@@ -259,6 +265,7 @@ try {
             window.__touchY = null
             addEventListener("touchstart", (e) => (window.__touchY = e.touches[0].clientY), { once: true, capture: true })
         })
+        closeForeignDialog()
         const probeY = Math.round(innerHeightPx() / 5)
         adb("shell", "input", "tap", "20", String(probeY))
         let felt = null
@@ -413,7 +420,12 @@ try {
     }
 } catch (e) {
     check("walkthrough finished", false, String(e?.message || e).split("\n")[0])
-    if (android) console.log("  on top: " + focused())
+    if (android) {
+        console.log("  on top: " + focused())
+        // did the app crash, or did the system close it?
+        const log = adb("logcat", "-d", "-t", "4000").toString().split("\n")
+        console.log(log.filter((l) => /FATAL|AndroidRuntime|ANR in|am_kill|lowmemorykiller|Killing|has died|Fatal signal/.test(l)).slice(-30).join("\n"))
+    }
     await shot("99-failure").catch(() => {})
 } finally {
     writeFileSync(join(out, "results.json"), JSON.stringify(results, null, 2))
