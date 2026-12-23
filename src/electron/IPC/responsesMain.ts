@@ -51,6 +51,7 @@ const lazy = {
     presentation: () => require("../output/ppt/presentation") as typeof import("../output/ppt/presentation"),
     servers: () => require("../servers") as typeof import("../servers"),
     midi: () => require("../utils/midi") as typeof import("../utils/midi"),
+    lightkey: () => require("../utils/lightkey") as typeof import("../utils/lightkey"),
     hid: () => require("../utils/hid") as typeof import("../utils/hid"),
     timecode: () => require("../timecode/timecode") as typeof import("../timecode/timecode"),
     spotify: () => require("../utils/spotify") as typeof import("../utils/spotify"),
@@ -166,6 +167,10 @@ export const mainResponses: MainResponses = {
     [Main.WEBSOCKET_STOP]: () => stopApiListener(),
     [Main.API_TRIGGER]: (data) => apiReturnData(data),
     [Main.EMIT_OSC]: (data) => emitOSC(data),
+    // LIGHTKEY
+    [Main.LIGHTKEY_SEND]: (data) => lazy.lightkey().sendToLightkey(data),
+    [Main.LIGHTKEY_CHECK]: (data) => lazy.lightkey().checkLightkey(data),
+    [Main.LIGHTKEY_FIND]: () => lazy.lightkey().findLightkey(),
     // CHAT
     [Main.CHAT_RESPONSE]: (data) => emitChatResponse(data),
     [Main.CHAT_MESSAGE]: (data) => emitChatMessage(data),

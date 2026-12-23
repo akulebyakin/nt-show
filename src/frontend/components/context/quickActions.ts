@@ -6,7 +6,7 @@ import { Main } from "../../../types/IPC/Main"
 import { ToMain } from "../../../types/IPC/ToMain"
 import type { SlideAction } from "../../../types/Show"
 import { destroyMain, receiveToMain, sendMain } from "../../IPC/main"
-import { actions, activePopup, activeShow, media, popupData, selected } from "../../stores"
+import { actions, activePopup, activeShow, media, popupData, selected, special } from "../../stores"
 import { newToast } from "../../utils/common"
 import { translateText } from "../../utils/language"
 import { getAccess } from "../../utils/profile"
@@ -18,6 +18,7 @@ import { history } from "../helpers/history"
 import { getExtension, getFileName, getMediaLayerType, getMediaStyle, getMediaType, removeExtension } from "../helpers/media"
 import { getLayoutRef, isSlideLocked } from "../helpers/show"
 import { _show } from "../helpers/shows"
+import { getLightSettings } from "../light/lightData"
 import type { ContextMenuItem } from "./contextMenus"
 import { hasQuickAction, opensSlide, replaceQuickAction, setQuickAction } from "./quickActionData"
 
@@ -28,6 +29,8 @@ const MACROS_IN_MENU = 5
 // these open the window with the settings of the action
 const WINDOW_ACTIONS = {
     all_macros: { trigger: "run_action", name: "actions.run_action" },
+    // NT Show is connected to Lightkey, or any other desk or program
+    light_scene: { trigger: "light_scene", name: "nt.light" },
     light: { trigger: "emit_action", name: "nt.quick_light_name" },
     stage: { trigger: "change_stage_output_layout", name: "actions.change_stage_output_layout" },
     timer: { trigger: "id_start_timer", name: "actions.id_start_timer" }
@@ -78,6 +81,7 @@ export function runQuickAction(id: string, selectedIndexes: number[], wasOn: boo
 
     if (id === "background") return pickFile("Media", mediaExtensions, (path) => setBackground(path, indexes))
     if (id === "music") return pickFile("Audio", audioExtensions, (path) => updateActions(indexes, (list) => replaceQuickAction(list, createAction("start_music", { path }, getMusicName(path)))))
+    if (id === "light" && getLightSettings(get(special).lightkey).host) id = "light_scene"
     if (WINDOW_ACTIONS[id]) return openWindow(WINDOW_ACTIONS[id], indexes)
 
     if (id.startsWith(MACRO)) {

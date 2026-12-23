@@ -128,6 +128,9 @@ export enum Main {
     WEBSOCKET_STOP = "WEBSOCKET_STOP",
     API_TRIGGER = "API_TRIGGER",
     EMIT_OSC = "EMIT_OSC",
+    LIGHTKEY_SEND = "LIGHTKEY_SEND",
+    LIGHTKEY_CHECK = "LIGHTKEY_CHECK",
+    LIGHTKEY_FIND = "LIGHTKEY_FIND",
     CHAT_RESPONSE = "CHAT_RESPONSE",
     CHAT_MESSAGE = "CHAT_MESSAGE",
     GET_MIDI_OUTPUTS = "GET_MIDI_OUTPUTS",
@@ -264,6 +267,9 @@ export interface MainSendPayloads {
     [Main.WEBSOCKET_START]: { port?: number; password?: string }
     [Main.API_TRIGGER]: { action: string; returnId: string; data: any }
     [Main.EMIT_OSC]: { signal: any; data: any }
+    [Main.LIGHTKEY_SEND]: { host: string; port: number; messages: { address: string; args?: (number | string)[] }[] }
+    [Main.LIGHTKEY_CHECK]: { host: string; port: number }
+    [Main.LIGHTKEY_FIND]: undefined
     [Main.CHAT_RESPONSE]: ChatResponse
     [Main.CHAT_MESSAGE]: Pick<ChatMessage, "id" | "sender" | "direction" | "text" | "timestamp" | "metadata">
     [Main.GET_MIDI_OUTPUTS]: string[]
@@ -408,6 +414,9 @@ export interface MainReturnPayloads {
     [Main.GET_MIDI_OUTPUTS]: { name: string }[]
     [Main.GET_MIDI_INPUTS]: { name: string }[]
     [Main.GET_HID_DEVICES]: Promise<any[]>
+    [Main.LIGHTKEY_SEND]: Promise<string>
+    [Main.LIGHTKEY_CHECK]: Promise<"ok" | "closed" | "none">
+    [Main.LIGHTKEY_FIND]: Promise<{ name: string; host: string; port: number }[]>
     [Main.GET_LYRICS]: Promise<{ lyrics: string; source: string; title: string; artist: string }>
     [Main.SEARCH_LYRICS]: Promise<LyricSearchResult[]>
     [Main.GET_SIMILAR]: { path: string; name: string }[]

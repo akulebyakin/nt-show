@@ -479,6 +479,7 @@ export type Popups =
     | "category_action"
     | "custom_action"
     | "slide_midi"
+    | "lightkey"
     | "connect"
     | "cloud_sync"
     | "cloud_update"

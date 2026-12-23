@@ -111,6 +111,11 @@ export const actionData = {
 
     change_draw_zoom: { SECTION: "menu.draw", name: "actions.change_draw_zoom", icon: "zoom", input: "draw_zoom" },
 
+    // LIGHT
+    light_scene: { SECTION: "nt.light", common: true, canAddMultiple: true, name: "nt.light_action_scene", icon: "light", input: "light" },
+    light_brightness: { common: true, canAddMultiple: true, name: "nt.light_action_brightness", icon: "light", input: "light" },
+    light_blackout: { common: true, canAddMultiple: true, name: "nt.light_action_blackout", icon: "light", input: "light" },
+
     // EMIT
     // send_midi: { SECTION: "actions.emit_data", canAddMultiple: true, slideId: "sendMidi", name: "actions.send_midi", icon: "music", input: "midi" },
     // send_rest_command: { canAddMultiple: true, name: "actions.send_rest_command", icon: "trigger", input: "rest" },

@@ -54,6 +54,7 @@ import ImportScripture from "../components/main/popups/ImportScripture.svelte"
 import Initialize from "../components/main/popups/Initialize.svelte"
 import InteractionInput from "../components/main/popups/InteractionInput.svelte"
 import Translate from "../components/main/popups/localization/Translate.svelte"
+import Lightkey from "../components/main/popups/Lightkey.svelte"
 import ManageColors from "../components/main/popups/ManageColors.svelte"
 import ManageDynamicValues from "../components/main/popups/ManageDynamicValues.svelte"
 import ManageFonts from "../components/main/popups/ManageFonts.svelte"
@@ -175,6 +176,7 @@ export const popups: { [key in Popups]: ComponentType } = {
     category_action: CategoryAction,
     custom_action: CustomAction,
     slide_midi: SlideMidi,
+    lightkey: Lightkey,
     connect: Connect,
     cloud_sync: CloudSync,
     cloud_update: CloudUpdate,
