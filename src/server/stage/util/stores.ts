@@ -4,6 +4,7 @@ import type { Output } from "../../../types/Output"
 import type { Dictionary } from "../../../types/Settings"
 import type { Overlays, Shows, TrimmedShow } from "../../../types/Show"
 import type { StageLayout } from "../../../types/Stage"
+import type { ScreenMessage } from "../../../frontend/components/stage/message/screenMessage"
 import { clone } from "../../common/util/helpers"
 import { __update, DeepKey, DeepNested, Inferred, Nested } from "../../common/util/stores"
 import { DEFAULT_DICTIONARY } from "./dictionary"
@@ -53,6 +54,7 @@ export let progressData: Writable<any> = writable({})
 export let metronome: Writable<any> = writable({})
 export let metronomeTimer: Writable<{ beat: number; timeToNext: number }> = writable({ beat: 0, timeToNext: 0 })
 export let chatMessages: Writable<ChatMessage[]> = writable([])
+export let stageMessage: Writable<ScreenMessage | null> = writable(null)
 
 /////
 
