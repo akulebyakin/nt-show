@@ -32,6 +32,8 @@ import { fadePause, skipNext, skipPrev, spotifyPause, spotifyPlay } from "../out
 import { formatText } from "../show/formatTextEditor"
 import { getPlainEditorText } from "../show/getTextEditor"
 import { pauseTimeline, setTimelineTime, startTimeline, stopTimeline } from "../timeline/TimelinePlayback"
+import type { MessageOptions } from "../stage/message/screenMessage"
+import { hideStageMessage, showStageMessage } from "../stage/message/stageMessages"
 import { runActionByName, runActionId, toggleAction } from "./actions"
 import { getActions, getCategories, getOutput, getOutputGroupName, getOutputSlideText, getPlayingAudioData, getPlayingAudioDuration, getPlayingAudioTime, getPlayingPlaylist, getPlayingVideoDuration, getPlayingVideoState, getPlayingVideoTime, getPlaylists, getProject, getProjects, getShow, getShowLayout, getShows, getSlide, getVariable, getVariables } from "./apiGet"
 import {
@@ -313,6 +315,8 @@ export const API_ACTIONS = {
 
     // STAGE
     id_select_stage_layout: (data: API_id) => moveStageConnection(data.id), // BC
+    show_stage_message: (data: MessageOptions) => showStageMessage(data),
+    hide_stage_message: () => hideStageMessage(),
 
     // AUDIO
     play_audio: (data: API_media) => playAudio(data),
