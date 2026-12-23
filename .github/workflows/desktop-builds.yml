@@ -2,7 +2,7 @@ name: Desktop builds
 # NT Show: установщики для Mac (Apple Silicon, без сертификата Apple), Windows (x64, без подписи)
 # и Linux (Ubuntu/Debian .deb и AppImage, x64). Версия для Mac после сборки запускается и проверяется (scripts/ci/check-app.js).
 # - push в ветку claude/** с изменением этого файла или scripts/ci/check-app.js: тестовые сборки в пре-релиз «preview»
-#   (не трогает «последний релиз», ссылки сайта releases/latest не меняются);
+#   (не трогает «последний релиз», ссылки сайта releases/latest не меняются); если ветка отстала от main, «preview» остаётся прежним;
 # - ручной запуск с тегом: установщики добавляются в этот релиз (например, v0.1.2).
 on:
     push:
@@ -158,6 +158,12 @@ jobs:
                   GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
                   GH_REPO: ${{ github.repository }}
               run: |
+                  # a branch without the latest main would take newer features out of the test build
+                  behind=$(gh api "repos/$GH_REPO/compare/main...$GITHUB_SHA" -q .behind_by)
+                  if [ "$behind" != 0 ]; then
+                    echo "::warning::The branch is $behind commit(s) behind main: the preview release is left as it is"
+                    exit 0
+                  fi
                   gh release delete preview --yes --cleanup-tag || true
                   gh release create preview out/*.dmg out/*.exe out/*.deb out/*.AppImage --prerelease --target "$GITHUB_SHA" \
                     --title "NT Show for Mac, Windows and Linux (test build)" \
