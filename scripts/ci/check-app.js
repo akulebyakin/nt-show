@@ -1,0 +1,89 @@
+// Opens a built NT Show on this computer and walks through it: adds a song, opens the editor, selects all slides, opens the font list.
+//   node scripts/ci/check-app.js [path to the installed app's executable] [--out <folder for screenshots>]
+// Without a path it runs the code in this checkout (after `npm run build`). It uses a temporary settings and data folder.
+const { _electron: electron } = require("playwright")
+const { mkdirSync, mkdtempSync, writeFileSync } = require("fs")
+const { tmpdir } = require("os")
+const { join } = require("path")
+
+const args = process.argv.slice(2)
+const outIndex = args.indexOf("--out")
+const out = outIndex < 0 ? join(tmpdir(), "nt-show-check") : args.splice(outIndex, 2)[1]
+const executablePath = args[0]
+const root = join(__dirname, "..", "..")
+
+async function main() {
+    mkdirSync(out, { recursive: true })
+    const store = mkdtempSync(join(tmpdir(), "nt-show-store-"))
+    const dataPath = mkdtempSync(join(tmpdir(), "nt-show-data-"))
+    writeFileSync(join(store, "settings.json"), JSON.stringify({ initialized: true, language: "en", dataPath }))
+
+    const app = await electron.launch({
+        executablePath,
+        args: executablePath ? [] : [root, "--no-sandbox"],
+        env: { ...process.env, NODE_ENV: "production", FS_MOCK_STORE_PATH: store },
+        timeout: 60000
+    })
+    const errors = []
+    let page
+
+    try {
+        // a small loading window opens first
+        for (let i = 0; i < 120 && !page; i++) {
+            page = app.windows().find((a) => a.url().includes("index.html"))
+            if (!page) await new Promise((resolve) => setTimeout(resolve, 500))
+        }
+        if (!page) throw new Error("The main window did not open")
+        page.setDefaultTimeout(20000)
+        page.on("pageerror", (err) => errors.push(err.message))
+        console.log("App:", await app.evaluate(({ app }) => `${app.getName()}, packaged: ${app.isPackaged}, ${process.platform} ${process.arch}`))
+
+        await page.getByText("Macros", { exact: true }).first().waitFor()
+        // clicks right after the start get lost
+        await page.waitForTimeout(4000)
+        console.log("✓ main screen with macros")
+
+        await page.locator("#newShowBtn").click()
+        await page.locator("#name").fill("Test song")
+        await page.locator(".popup button", { hasText: "Quick lyrics" }).click()
+        await page.locator(".popup textarea").fill("[Verse]\nLine one\nLine two\n\n[Chorus]\nLine three\nLine four")
+        await page.getByTestId("create.show.popup.new.show").click()
+        await page.getByText("Line three").first().waitFor()
+        console.log("✓ new song")
+        await page.screenshot({ path: join(out, "main.png") })
+
+        await page.locator(".top").getByText("Editor", { exact: true }).click()
+        await page.getByText("Edit all slides at once").first().click()
+        console.log("✓ editor, all slides selected")
+
+        await page.waitForTimeout(1000)
+        await page.screenshot({ path: join(out, "editor.png") })
+        // the list of installed fonts comes from a native module, which is only there in the built app
+        if (executablePath) {
+            await page.locator(".textfield", { hasText: "Font family" }).locator(".dropdown-trigger").click()
+            await page.locator(".favorite-star").first().waitFor()
+            const fonts = await page.locator(".favorite-star").count()
+            if (fonts < 2) throw new Error(`Only ${fonts} font(s) in the list`)
+            console.log(`✓ font list (${fonts} fonts)`)
+            await page.screenshot({ path: join(out, "fonts.png") })
+        }
+
+        if (errors.length) throw new Error(`Errors in the window:\n${errors.join("\n")}`)
+    } catch (err) {
+        await page?.screenshot({ path: join(out, "failed.png") }).catch(() => {})
+        throw err
+    } finally {
+        // closing can hang on CI
+        const child = app.process()
+        await Promise.race([app.close(), new Promise((resolve) => setTimeout(resolve, 8000))]).catch(() => {})
+        if (child.exitCode === null) child.kill("SIGKILL")
+    }
+}
+
+main().then(
+    () => process.exit(0),
+    (err) => {
+        console.error("✗", err)
+        process.exit(1)
+    }
+)

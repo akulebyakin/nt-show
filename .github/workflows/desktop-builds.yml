@@ -1,5 +1,6 @@
-name: Windows & Linux builds
-# NT Show: установщики для Windows (x64, без подписи) и Linux (Ubuntu/Debian .deb и AppImage, x64).
+name: Desktop builds
+# NT Show: установщики для Mac (Apple Silicon, без сертификата Apple), Windows (x64, без подписи)
+# и Linux (Ubuntu/Debian .deb и AppImage, x64). Версия для Mac после сборки запускается и проверяется (scripts/ci/check-app.js).
 # - push в ветку claude/** с изменением этого файла: тестовые сборки в пре-релиз «preview»
 #   (не трогает «последний релиз», ссылки сайта releases/latest не меняются);
 # - ручной запуск с тегом: установщики добавляются в этот релиз (например, v0.1.2).
@@ -81,13 +82,71 @@ jobs:
                       dist/*.AppImage
                       dist/latest-linux.yml
 
+    build_mac:
+        name: "Build Mac (Apple Silicon)"
+        runs-on: macos-latest
+        timeout-minutes: 45
+        steps:
+            - uses: actions/checkout@v5
+            - uses: actions/setup-node@v5
+              with:
+                  node-version: 22
+            # node-gyp of some native modules does not work with newer Python
+            - uses: actions/setup-python@v5
+              with:
+                  python-version: "3.11"
+            - name: Install dependencies
+              run: npm ci
+            - name: Unit tests
+              run: npm run test:unit
+            - name: Build app
+              run: npm run build
+            # local config: ad-hoc signature, no Apple certificate needed
+            - name: Package app
+              run: npx electron-builder --config config/building/electron-builder.local.yaml --mac dmg zip --arm64 --publish never
+            - name: Open the app from the dmg and walk through it
+              run: |
+                  hdiutil attach dist/NTShow-arm64.dmg -mountpoint /tmp/ntshow-dmg -nobrowse
+                  mkdir -p /tmp/installed
+                  cp -R "/tmp/ntshow-dmg/NT Show.app" /tmp/installed/
+                  hdiutil detach /tmp/ntshow-dmg
+                  codesign --verify --deep --strict "/tmp/installed/NT Show.app"
+                  exe=$(defaults read "/tmp/installed/NT Show.app/Contents/Info" CFBundleExecutable)
+                  file "/tmp/installed/NT Show.app/Contents/MacOS/$exe"
+                  node scripts/ci/check-app.js "/tmp/installed/NT Show.app/Contents/MacOS/$exe" --out "$RUNNER_TEMP/screens"
+            - name: Screens in the log (base64)
+              # for reading the screens where the artifact can't be downloaded
+              if: always()
+              run: |
+                find "$RUNNER_TEMP/screens" -name "*.png" | while read -r f; do
+                  sips -Z 900 -s format jpeg -s formatOptions 60 "$f" --out "$RUNNER_TEMP/small.jpg" > /dev/null
+                  echo "=== ${f#"$RUNNER_TEMP"/}"
+                  base64 -i "$RUNNER_TEMP/small.jpg" | tr -d '\n'
+                  echo
+                done
+            - uses: actions/upload-artifact@v4
+              if: always()
+              with:
+                  name: screens-mac
+                  path: ${{ runner.temp }}/screens/
+            - uses: actions/upload-artifact@v4
+              with:
+                  name: mac
+                  path: |
+                      dist/*.dmg
+                      dist/*.zip
+                      dist/*.blockmap
+                      dist/latest-mac.yml
+
     publish:
         name: "Publish"
-        needs: [build_windows, build_linux]
+        needs: [build_windows, build_linux, build_mac]
         runs-on: ubuntu-latest
         steps:
             - uses: actions/download-artifact@v4
               with:
+                  # everything but the screenshots
+                  pattern: "[!s]*"
                   path: out
                   merge-multiple: true
             - name: List files
@@ -99,9 +158,11 @@ jobs:
                   GH_REPO: ${{ github.repository }}
               run: |
                   gh release delete preview --yes --cleanup-tag || true
-                  gh release create preview out/*.exe out/*.deb out/*.AppImage --prerelease --target "$GITHUB_SHA" \
-                    --title "NT Show for Windows and Linux (test build)" \
+                  gh release create preview out/*.dmg out/*.exe out/*.deb out/*.AppImage --prerelease --target "$GITHUB_SHA" \
+                    --title "NT Show for Mac, Windows and Linux (test build)" \
                     --notes "Test builds from branch ${GITHUB_REF_NAME} (${GITHUB_SHA::7}).
+
+                  Mac with Apple Silicon (M1 and newer): NTShow-arm64.dmg. Not signed with an Apple certificate: after the first try to open it, go to System Settings → Privacy & Security and click 'Open Anyway'. If macOS says the app is damaged, run in Terminal: xattr -cr '/Applications/NT Show.app'
 
                   Windows 10/11 (64-bit): NTShow-x64.exe. Not digitally signed: Windows shows SmartScreen, click 'More info' → 'Run anyway'.
 

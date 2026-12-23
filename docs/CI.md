@@ -5,6 +5,7 @@
 1. **pr-checks** (`.github/workflows/pr-checks.yml`), GitHub-hosted `ubuntu-latest` (репозиторий публичный, минуты бесплатны):
    - `secrets` — `scripts/ci/secret-scan.sh`: запрещённые файлы (`.env`, `*.pem`, `*.p12`, `*.p8`, `*.mobileprovision`, `credentials.json`, сервисные аккаунты Google, `.npmrc`, `.dev.vars` и т.п.) и gitleaks по коммитам PR;
    - `build` — `npm ci --ignore-scripts`, `npm audit --omit=dev --audit-level=critical`, `npm run build`;
+   - `unit` — `npm run test:unit` (vitest);
    - `workflows` — actionlint;
    - `ci-ok` — сводная проверка, она одна обязательна в защите `main`.
 2. **auto-merge** (`.github/workflows/auto-merge.yml`) включает GitHub auto-merge (squash) на каждый новый не-черновой PR в `main`. Как только `ci-ok` зелёная, GitHub мержит PR и удаляет ветку.
@@ -14,7 +15,9 @@
 
 Настройки репозитория, на которых это держится: Allow auto-merge, Automatically delete head branches, защита `main` с обязательной проверкой `ci-ok` (без обязательного ревью).
 
-Тестов в CI нет. Сборку под Mac проверяем локально перед пушем (`npm run build`, затем при необходимости `npm run pack`).
+Сборки для компьютеров (`desktop-builds.yml`): Mac (Apple Silicon), Windows и Linux. Версию для Mac workflow после сборки открывает и проходит по ней (`scripts/ci/check-app.js`: песня, редактор, шрифты). Запуск: вручную с тегом релиза (`preview` — тестовый выпуск) или push в `claude/**` с правкой этого файла. Версия для Mac подписана без сертификата Apple, поэтому при первом запуске её нужно разрешить в настройках macOS.
+
+Приложение для iPhone и iPad (`mobile-ios.yml`) собирается и проверяется на симуляторе в каждом PR с правкой `mobile/`; отправка в TestFlight — вручную, см. `mobile/README.md`.
 
 Проверка на секреты локально: `brew install gitleaks && scripts/ci/secret-scan.sh`. Ложное срабатывание добавляется в `.gitleaksignore` с причиной.
 
