@@ -73,6 +73,8 @@ export const actionData = {
     // STAGE
     // SECTION: "menu.stage",
     change_stage_output_layout: { common: true, canAddMultiple: true, name: "actions.change_stage_output_layout", icon: "stage", input: "stage_output_layout" },
+    show_stage_message: { common: true, canAddMultiple: true, name: "nt.message_action_show", icon: "stage", input: "stage_message" },
+    hide_stage_message: { name: "nt.message_action_hide", icon: "stage", red: true },
     id_select_stage_layout: { name: "actions.id_change_stage_layout", icon: "stage", input: "id" },
 
     // AUDIO
