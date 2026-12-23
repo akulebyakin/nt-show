@@ -424,7 +424,12 @@ try {
         console.log("  on top: " + focused())
         // did the app crash, or did the system close it?
         const log = adb("logcat", "-d", "-t", "4000").toString().split("\n")
-        console.log(log.filter((l) => /FATAL|AndroidRuntime|ANR in|am_kill|lowmemorykiller|Killing|has died|Fatal signal/.test(l)).slice(-30).join("\n"))
+        console.log(
+            log
+                .filter((l) => /FATAL|AndroidRuntime|ANR in|am_kill|lowmemorykiller|Killing|has died|Fatal signal/.test(l))
+                .slice(-30)
+                .join("\n")
+        )
     }
     await shot("99-failure").catch(() => {})
 } finally {
