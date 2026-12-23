@@ -26,6 +26,7 @@
     import Show from "../tools/Show.svelte"
     import TimerControls from "../tools/TimerControls.svelte"
     import ClearButtons from "./ClearButtons.svelte"
+    import Lights from "./Lights.svelte"
     import Macros from "./Macros.svelte"
     import Music from "./Music.svelte"
     import IcecastStatus from "./IcecastStatus.svelte"
@@ -321,6 +322,7 @@
         {#if $activePage === "show"}
             <Music key={musicKey} playing={$playingAudio[musicKey]} />
             <Macros />
+            <Lights />
             <StageMonitor />
             <StageMessages />
             <TimersMessages />
