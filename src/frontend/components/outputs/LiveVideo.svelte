@@ -1,6 +1,7 @@
 <!-- NT Show: the output that plays a video, with its controls -->
 
 <script lang="ts">
+    import { setLiveVolume } from "../helpers/placedMedia"
     import { media, outputs, playingVideos, showsCache, videoMarkers } from "../../stores"
     import { translateText } from "../../utils/language"
     import { keysToID } from "../helpers/array"
@@ -42,12 +43,7 @@
     $: volume = path && $media && $playingVideos ? Math.round(VideoPlayer.getVolume(path) * 100) : 100
     function setVolume(e: any) {
         const value = Number(e.target.value) / 100
-        media.update((a) => ({ ...a, [path]: { ...a[path], volume: value } }))
-        playingVideos.update((a) => {
-            a.forEach((v) => v.path === path && delete v.volume)
-            return a
-        })
-        VideoPlayer.updateVolume(path)
+        setLiveVolume(path, background, value)
     }
 </script>
 

@@ -1,5 +1,7 @@
 // plays the audio part of any given video element, and syncs the visible video to this
 
+import type { MediaSettings } from "../../../../types/Main"
+import { isSameSettings, pickSettings, withSettings } from "../../helpers/placedMediaData"
 import { get } from "svelte/store"
 import { Main } from "../../../../types/IPC/Main"
 import { AudioAnalyser } from "../../../audio/audioAnalyser"
@@ -28,6 +30,7 @@ type VideoOptions = {
     toTime?: number
     type?: "background" | "item"
     hasActiveBg?: boolean
+    settings?: MediaSettings // of the place it was started from
 }
 // online videos
 type VirtualAudioElement = {
@@ -55,6 +58,7 @@ export type VideoAudioData = {
     toTime?: number
     volume?: number
     speed?: number | string
+    settings?: MediaSettings
 }
 
 export type PlayingVideoState = {
@@ -120,6 +124,8 @@ export class VideoPlayer {
         // check if already playing
         const existingPlaying = this.getPlayingExact(id, linkedOutputIds)
         if (existingPlaying) {
+            if (options.settings && !isSameSettings(options.settings, existingPlaying.settings || pickSettings(get(media)[id]))) this.applySettings(id, options.settings)
+
             if (options.paused) this.pause(id, linkedOutputIds?.[0])
             else this.play(id, linkedOutputIds?.[0])
 
@@ -139,14 +145,15 @@ export class VideoPlayer {
             return false
         }
 
-        const startTime = this.getStartTime(id, options.startAt)
+        const mediaData = options.settings ? withSettings(get(media)[id], options.settings) : this.getOptions(id)
+        const startTime = Math.max(options.startAt || 0, mediaData.fromTime || 0)
         if (startTime) {
             const initialTime = audio.duration > 0 && startTime > audio.duration ? 0 : startTime
             audio.currentTime = initialTime
             if ("timeTick" in audio) audio.timeTick.update(initialTime)
         }
 
-        const globalOpts = { ...this.getOptions(id), ...options }
+        const globalOpts = { ...mediaData, ...options }
         const softLoop = globalOpts.softLoop || 0
         const loop = globalOpts.loop ?? false
         const fromTime = globalOpts.fromTime || 0
@@ -155,7 +162,7 @@ export class VideoPlayer {
         const volume = options.volume !== undefined ? options.volume : globalOpts.volume
 
         playingVideos.update((a) => {
-            a.push({ path: id, audio, linkedOutputIds: linkedOutputIds || [], type: options.type || "background", isOnline: options.isOnline, softLoop, loop, fromTime, toTime, volume, speed: options.speed })
+            a.push({ path: id, audio, linkedOutputIds: linkedOutputIds || [], type: options.type || "background", isOnline: options.isOnline, softLoop, loop, fromTime, toTime, volume, speed: options.speed, settings: options.settings })
             return a
         })
 
@@ -217,6 +224,33 @@ export class VideoPlayer {
 
         this.isStarting.delete(id)
         return true
+    }
+
+    /** use other settings for a background that is already playing (the library settings if nothing is given) */
+    static applySettings(path: string, settings?: MediaSettings) {
+        const videos = get(playingVideos).filter((v) => v.path === path && v.type !== "item")
+        if (!videos.length) return
+
+        playingVideos.update((a) => {
+            videos.forEach((video) => {
+                video.settings = settings
+                // these were copied when it started
+                delete video.volume
+                delete video.speed
+                delete video.fromTime
+                delete video.toTime
+                delete video.softLoop
+            })
+            return a
+        })
+
+        this.updateProperties(path)
+
+        // also when a value was reset
+        const data = this.getOptions(path)
+        this.updateVolume(path)
+        this.setTempo(path, Number(data.speed) || 1)
+        this.setPitch(path, data.pitch || 0)
     }
 
     static updateProperties(path: string) {
@@ -794,8 +828,8 @@ export class VideoPlayer {
     }
 
     static getOptions(path: string, outputIds?: string[]) {
-        const globalOpts = get(media)[path] || {}
         const playing = this.getPlaying(path, outputIds)
+        const globalOpts = withSettings(get(media)[path], playing?.settings)
         if (!playing) return globalOpts
 
         return {

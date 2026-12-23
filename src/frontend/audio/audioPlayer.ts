@@ -147,7 +147,7 @@ export class AudioPlayer {
             return true
         }
 
-        const newVolume = AudioPlayer.getVolume(path) * (options.volume || 1)
+        const newVolume = AudioPlayer.getVolume(path) * (options.volume ?? 1)
         audio.volume = Math.min(1, Math.max(0, newVolume))
 
         options.startAt = AudioPlayer.getStartTime(path, options.startAt)
@@ -178,7 +178,7 @@ export class AudioPlayer {
                 })
 
                 try {
-                    const updatedVolume = AudioPlayer.getVolume(path) * (options.volume || 1) * gain
+                    const updatedVolume = AudioPlayer.getVolume(path) * (options.volume ?? 1) * gain
                     audio.volume = Math.min(1, Math.max(0, updatedVolume))
                     AudioAnalyser.setSourceVolume(resolvedKey, audio.volume)
                 } catch (e) {}
@@ -450,7 +450,7 @@ export class AudioPlayer {
 
             // check playlist volume
             if (AudioPlaylist.getPlayingKey() === id) {
-                newVolume *= AudioPlaylist.getActivePlaylist()?.volume || 1
+                newVolume *= AudioPlaylist.getActivePlaylist()?.volume ?? 1
             }
 
             const gainMultiplier = get(playingAudio)[id]?.replayGainMultiplier || 1

@@ -1,6 +1,7 @@
 // NT Show: themes (the look of a song) are stored as templates.
 // Here: a theme made from a slide, a copy of a theme, and moving between a song and its theme.
 
+import type { MediaSettings } from "../../../../types/Main"
 import { get } from "svelte/store"
 import { uid } from "uid"
 import type { LayoutRef, Media, Slide, Template } from "../../../../types/Show"
@@ -16,25 +17,27 @@ import { slideToTheme, themeSignature } from "./themeData"
 
 /** the background seen on a slide: its own, or one still running from a slide before it */
 function getVisibleBackground(ref: LayoutRef[], index: number, showMedia: { [key: string]: Media }) {
-    const getPath = (id: string | undefined) => {
+    const getBackground = (id: string | undefined) => {
         const data: any = showMedia[id || ""]
         // online videos can't be the background of a theme
-        return !data || data.type === "player" ? "" : data.path || ""
+        if (!data?.path || data.type === "player") return { path: "" }
+        return { path: data.path as string, settings: data.settings as MediaSettings | undefined }
     }
 
     const own = ref[index]?.data?.background
-    if (own) return getPath(own)
+    if (own) return getBackground(own)
 
-    let path = ""
+    let background: ReturnType<typeof getBackground> = { path: "" }
     ref.slice(0, index + 1).forEach(({ data }) => {
         if (!data || data.disabled) return
-        if (slideHasAction(data.actions, "clear_background")) path = ""
+        if (slideHasAction(data.actions, "clear_background")) background = { path: "" }
         else if (data.background) {
-            path = getPath(data.background)
-            if (showMedia[data.background]?.loop === false || getMediaLayerType(path, get(media)[path]) === "foreground") path = ""
+            background = getBackground(data.background)
+            const path = background.path
+            if (showMedia[data.background]?.loop === false || getMediaLayerType(path, get(media)[path]) === "foreground") background = { path: "" }
         }
     })
-    return path
+    return background
 }
 
 function uniqueName(name: string) {
@@ -66,10 +69,12 @@ export function createThemeFromSlide(showId: string, slideIndex: number, name = 
     const category = get(templates)[show.settings?.template || ""]?.category || null
     const isHidden = !!get(templateCategories)[category || ""]?.isArchive
 
+    const slideBackground = slide.settings?.backgroundImage ? { path: slide.settings.backgroundImage, settings: slide.settings.backgroundSettings } : getVisibleBackground(ref, slideIndex, show.media || {})
     const theme = slideToTheme(slide, {
         name: name.trim() || getNewThemeName(showId),
         category: isHidden ? null : category,
-        backgroundPath: slide.settings?.backgroundImage || getVisibleBackground(ref, slideIndex, show.media || {}),
+        backgroundPath: slideBackground.path,
+        backgroundSettings: slideBackground.settings,
         sampleText: translateText("example.text")
     })
     return addTheme(theme)

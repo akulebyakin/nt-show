@@ -2,8 +2,8 @@
     import { createEventDispatcher } from "svelte"
     import { fade, fly } from "svelte/transition"
     import { haptic } from "../lib/native"
-    import { activeProject, addMediaToService, addSongToService, clearLayer, cleared, loadMediaFolder, mediaCache, mediaFolder, mediaFolders, outBackground, playMediaNow, requestShow, send, showCache, shows } from "../lib/remote"
-    import { mediaAction } from "../lib/settings"
+    import { activeProject, addSongToService, requestShow, send, showCache, shows } from "../lib/remote"
+    import Files from "./Files.svelte"
     import GroupStrip from "./GroupStrip.svelte"
 
     const dispatch = createEventDispatcher<{ close: void }>()
@@ -32,22 +32,6 @@
         added = new Set([...added, id])
     }
 
-    let folderId = ""
-    $: if (kind === "media" && !$mediaFolders.length) send("GET_MEDIA_FOLDERS")
-    $: if (kind === "media" && !folderId && $mediaFolders.length) openFolder($mediaFolders[0].id)
-    function openFolder(id: string, path = "") {
-        folderId = id
-        mediaFolder.set(null)
-        loadMediaFolder(id, path)
-    }
-    function addMedia(file: { path: string; name: string; type: string }) {
-        haptic()
-        // stays open: the next tap tries another background
-        if ($mediaAction === "screen") return playMediaNow(file.path, file.type)
-        addMediaToService(file.path, file.type, file.name.replace(/\.[^.]+$/, ""))
-        added = new Set([...added, file.path])
-    }
-
     function showScripture() {
         if (!reference.trim()) return
         haptic()
@@ -67,7 +51,7 @@
     </div>
     <div class="chips">
         <button class:on={kind === "song"} on:click={() => (kind = "song")}>Песня</button>
-        <button class:on={kind === "media"} on:click={() => (kind = "media")}>Фото, видео</button>
+        <button class:on={kind === "media"} on:click={() => (kind = "media")}>Файлы</button>
         <button class:on={kind === "scripture"} on:click={() => (kind = "scripture")}>Писание</button>
     </div>
 
@@ -100,38 +84,7 @@
             {/each}
         </ul>
     {:else if kind === "media"}
-        <div class="action">
-            <div class="segments">
-                <button class:on={$mediaAction === "screen"} aria-pressed={$mediaAction === "screen"} on:click={() => ($mediaAction = "screen")}>На экран</button>
-                <button class:on={$mediaAction === "service"} aria-pressed={$mediaAction === "service"} on:click={() => ($mediaAction = "service")}>В служение</button>
-            </div>
-            <button class="off" disabled={!$outBackground || $cleared.background} on:click={() => (haptic(), clearLayer("background"))}>Убрать фон</button>
-        </div>
-        {#if $mediaFolders.length > 1}
-            <div class="chips folders">
-                {#each $mediaFolders as folder (folder.id)}
-                    <button class:on={folderId === folder.id} on:click={() => openFolder(folder.id)}>{folder.name}</button>
-                {/each}
-            </div>
-        {/if}
-        <div class="media">
-            {#if $mediaFolder?.parent}
-                <button class="tile folder" on:click={() => openFolder(folderId, $mediaFolder?.parent || "")}>‹</button>
-            {/if}
-            {#each $mediaFolder?.folders || [] as sub (sub.path)}
-                <button class="tile folder" on:click={() => openFolder(folderId, sub.path)}><span>{sub.name}</span></button>
-            {/each}
-            {#each $mediaFolder?.files || [] as file (file.path)}
-                {@const live = $outBackground === file.path && !$cleared.background}
-                <button class="tile" class:done={$mediaAction === "service" && added.has(file.path)} class:live on:click={() => addMedia(file)}>
-                    {#if $mediaCache[file.path]}<img src={$mediaCache[file.path]} alt="" />{/if}
-                    {#if live}<span class="badge">ЭФИР</span>{/if}
-                    <span class="label">{file.name.replace(/\.[^.]+$/, "")}</span>
-                </button>
-            {:else}
-                {#if !$mediaFolder?.folders?.length}<p class="none">{$mediaFolders.length ? "Пусто" : "На Mac нет папок с медиа"}</p>{/if}
-            {/each}
-        </div>
+        <Files />
     {:else}
         <form class="search" on:submit|preventDefault={showScripture}>
             <input aria-label="Место Писания" placeholder="Иоанна 3:16" bind:value={reference} autocomplete="off" />
@@ -216,10 +169,6 @@
         background: #f2f2f3;
         color: var(--bg);
         font-weight: 700;
-    }
-    .folders button {
-        height: 32px;
-        font-size: 13px;
     }
     .search {
         display: flex;
@@ -308,110 +257,6 @@
     .none {
         color: var(--muted);
         font-size: 15px;
-    }
-    .media {
-        flex: 1;
-        overflow-y: auto;
-        display: grid;
-        grid-template-columns: repeat(3, minmax(0, 1fr));
-        align-content: start;
-        gap: 8px;
-        margin: 0 -16px;
-        padding: 3px 16px calc(var(--sab) + 20px);
-    }
-    .tile {
-        position: relative;
-        aspect-ratio: 16 / 10;
-        border: none;
-        border-radius: 8px;
-        overflow: hidden;
-        background: #151515;
-        box-shadow: 0 0 0 1px var(--line);
-        color: var(--text);
-        padding: 0;
-    }
-    .tile.done {
-        box-shadow: 0 0 0 2px var(--accent);
-    }
-    .tile.live {
-        box-shadow: 0 0 0 2.5px var(--live);
-    }
-    .badge {
-        position: absolute;
-        top: 5px;
-        left: 5px;
-        z-index: 1;
-        padding: 2px 6px;
-        border-radius: 5px;
-        background: var(--live);
-        font-size: 10px;
-        font-weight: 800;
-        color: #fff;
-    }
-    .action {
-        display: flex;
-        gap: 8px;
-        flex-shrink: 0;
-    }
-    .segments {
-        flex: 1;
-        display: flex;
-        padding: 3px;
-        border-radius: 14px;
-        background: var(--field);
-    }
-    .segments button,
-    .off {
-        min-height: 42px;
-        padding: 0 10px;
-        border: none;
-        border-radius: 11px;
-        background: transparent;
-        color: var(--text);
-        font-size: 14px;
-        font-weight: 600;
-    }
-    .segments button {
-        flex: 1;
-    }
-    .segments button.on {
-        background: var(--accent);
-        color: var(--bg);
-        font-weight: 700;
-    }
-    .off {
-        border-radius: 14px;
-        background: var(--field);
-    }
-    .off:disabled {
-        opacity: 0.4;
-    }
-    .tile img {
-        position: absolute;
-        inset: 0;
-        width: 100%;
-        height: 100%;
-        object-fit: cover;
-    }
-    .tile .label {
-        position: absolute;
-        left: 0;
-        right: 0;
-        bottom: 0;
-        padding: 3px 6px;
-        background: rgba(0, 0, 0, 0.6);
-        font-size: 10px;
-        font-weight: 600;
-        text-align: left;
-        white-space: nowrap;
-        overflow: hidden;
-        text-overflow: ellipsis;
-    }
-    .tile.folder {
-        background: var(--field);
-        font-size: 13px;
-        font-weight: 600;
-        padding: 6px;
     }
     @media (max-height: 560px) {
         section {

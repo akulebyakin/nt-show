@@ -1,3 +1,5 @@
+import { withPlaceSettings } from "../helpers/placedMedia"
+import { resolveSettings } from "../helpers/placedMediaData"
 import { getDocument, GlobalWorkerOptions } from "pdfjs-dist"
 import { get } from "svelte/store"
 import { STAGE } from "../../../types/Channels"
@@ -173,7 +175,8 @@ export async function playProjectItem(item: ProjectShowRef) {
     } else if (item.type === "image" || item.type === "video") {
         let outputStyle = get(styles)[currentOutput.style || ""]
         const mediaData = get(media)[item.id] || {}
-        const mediaStyle = getMediaStyle(mediaData, outputStyle)
+        const settings = resolveSettings(mediaData, item.settings)
+        const mediaStyle = getMediaStyle(settings, outputStyle)
 
         const videoType = getMediaLayerType(item.id, mediaStyle)
         const shouldLoop = videoType === "background" ? item.loop || true : false
@@ -182,7 +185,7 @@ export async function playProjectItem(item: ProjectShowRef) {
         const isStandalone = videoType === "foreground" || (videoType !== "background" && (item.type === "image" || !shouldLoop))
         if (isStandalone) clearSlide(true)
 
-        let out = { path: item.id, muted: shouldBeMuted, loop: shouldLoop, startAt: 0, type: item.type, ...mediaStyle, isStandalone }
+        let out = { path: item.id, muted: shouldBeMuted, loop: shouldLoop, startAt: 0, type: item.type, ...mediaStyle, isStandalone, settings }
 
         setOutput("background", out)
     } else if (item.type === "pdf") {
@@ -1229,7 +1232,7 @@ export function addToProject(data: API_add_to_project) {
 
     projects.update((a) => {
         if (!a[data.projectId]?.shows) return a
-        a[data.projectId].shows.push({ ...(data.data || {}), id: data.id })
+        a[data.projectId].shows.push(withPlaceSettings({ ...(data.data || {}), id: data.id }, data.id))
         a[data.projectId].modified = Date.now()
         return a
     })

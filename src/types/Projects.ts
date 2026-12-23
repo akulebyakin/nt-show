@@ -1,3 +1,4 @@
+import type { MediaSettings } from "./Main"
 import type { ShowType, Timeline } from "./Show"
 
 export interface Projects {
@@ -27,6 +28,7 @@ export interface ProjectShowRef extends ShowRef {
     muted?: boolean
     loop?: boolean
     filter?: any[]
+    settings?: MediaSettings // volume, speed, filters... from when it was added
     notes?: string
     color?: string // section color
     icon?: string // focus mode
