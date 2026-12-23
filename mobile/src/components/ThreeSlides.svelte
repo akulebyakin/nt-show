@@ -11,7 +11,7 @@
     import NeighbourSlide from "./NeighbourSlide.svelte"
     import SlideRender from "./SlideRender.svelte"
 
-    const dispatch = createEventDispatcher<{ service: void; remote: void; edit: { slideId: string }; media: void; settings: void }>()
+    const dispatch = createEventDispatcher<{ service: void; remote: void; edit: { slideId: string }; media: void; settings: void; macros: void }>()
 
     export let menu = false
 
@@ -74,6 +74,7 @@
                 {#if current?.ref}
                     <button on:click={() => run(() => current?.ref && dispatch("edit", { slideId: current.ref.id }))}>Править текст</button>
                 {/if}
+                <button on:click={() => run(() => dispatch("macros"))}>Макросы, экраны</button>
                 <button on:click={() => run(() => dispatch("service"))}>Служение</button>
                 <button on:click={() => run(swap)}>{chosen === "row" ? "Друг под другом" : "Слайды рядом"}</button>
                 <button on:click={() => run(() => dispatch("remote"))}>Обычный пульт</button>

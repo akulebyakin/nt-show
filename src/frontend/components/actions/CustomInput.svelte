@@ -12,10 +12,12 @@
     import MetronomeInputs from "../drawer/audio/MetronomeInputs.svelte"
     import T from "../helpers/T.svelte"
     import { keysToID, sortByName } from "../helpers/array"
+    import Tip from "../main/Tip.svelte"
     import MaterialButton from "../inputs/MaterialButton.svelte"
     import MaterialDropdown from "../inputs/MaterialDropdown.svelte"
     import MaterialNumberInput from "../inputs/MaterialNumberInput.svelte"
     import MaterialTextInput from "../inputs/MaterialTextInput.svelte"
+    import { getModes } from "../outputs/screenModes"
     import { getGlobalGroupName } from "../show/tools/groups"
     import ChooseEmitter from "./ChooseEmitter.svelte"
     import MidiValues from "./MidiValues.svelte"
@@ -160,7 +162,10 @@
     <MaterialDropdown label="edit.style" options={getOptions.change_output_style()} value={value?.styleId} on:change={(e) => updateValue("styleId", e.detail)} allowEmpty />
 {:else if inputId === "stage_output_layout"}
     <MaterialDropdown label="stage.output" options={getOptions.stage_outputs()} value={value?.outputId || ""} on:change={(e) => updateValue("outputId", e.detail)} />
-    <MaterialDropdown label="stage.stage_layout" options={getOptions.id_select_stage_layout()} value={value?.stageLayoutId} on:change={(e) => updateValue("stageLayoutId", e.detail)} />
+    <MaterialDropdown label="nt.screen_mode" options={getModes($stageShows).map((a) => ({ value: a.id, label: a.name }))} value={value?.stageLayoutId} on:change={(e) => updateValue("stageLayoutId", e.detail)} />
+    {#if !Object.values($outputs).some((a) => a.stageOutput)}
+        <Tip value="nt.no_stage_screen_tip" />
+    {/if}
 {:else if inputId === "camera"}
     <MaterialDropdown
         label="items.camera"

@@ -253,12 +253,41 @@ export function loadMediaFolder(id: string, path = "") {
 /** ids of songs matching the search, best first (null = no search) */
 export const searchResults = writable<string[] | null>(null)
 
+// --- macros and screens ---
+
+/** null until the computer answers (an older NT Show never answers about screens) */
+export const macros = writable<{ id: string; name: string }[] | null>(null)
+export const screens = writable<{ id: string; name: string; stage: boolean; mode: string; modeName: string }[] | null>(null)
+export const screenModes = writable<{ id: string; name: string }[]>([])
+
+export function loadScreens() {
+    send("API:get_actions")
+    send("API:get_screens")
+}
+export function runMacro(id: string) {
+    send("API:run_action", { id })
+    // it may have switched a screen
+    setTimeout(loadScreens, 400)
+}
+export function setScreenMode(outputId: string, stageLayoutId: string) {
+    screens.update((list) => list && list.map((s) => (s.id === outputId ? { ...s, mode: stageLayoutId } : s)))
+    send("API:change_stage_output_layout", { outputId, stageLayoutId })
+}
+
 export const mediaFolders = writable<{ id: string; name: string }[]>([])
 export const mediaFolder = writable<{ id: string; path: string; parent: string | null; folders: { path: string; name: string }[]; files: { path: string; name: string; type: string }[] } | null>(null)
 
 // --- incoming ---
 
 const receivers: { [channel: string]: (data: any) => void } = {
+    "API:get_actions": (data) => {
+        if (Array.isArray(data)) macros.set(data)
+    },
+    "API:get_screens": (data) => {
+        if (!Array.isArray(data?.screens)) return
+        screenModes.set(data.modes || [])
+        screens.set(data.screens)
+    },
     PASSWORD: (data) => {
         if (data?.password) status.set("password")
     },
