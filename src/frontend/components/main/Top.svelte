@@ -93,7 +93,7 @@
 
         <div class="tools">
             {#if !settingsDisabled}
-                <TopButton id="outputs" icon="screen" hideLabel={false} />
+                <span class="screens"><TopButton id="outputs" icon="screen" hideLabel={false} /></span>
             {/if}
             <TopButton id="draw" red={$drawTool === "fill" || ($drawTool === "zoom" && $drawSettings.zoom?.size !== 100) || !!($drawTool === "paint" && $paintCache?.length)} hideLabel={false} />
             {#if !settingsDisabled}
@@ -258,6 +258,9 @@
         font-size: 0.88em;
         white-space: nowrap;
     }
+    .screens {
+        display: flex;
+    }
     .tools :global(button.isActive) {
         background-color: var(--primary-lighter) !important;
     }
@@ -305,7 +308,7 @@
     }
 
     @media screen and (max-width: 1400px) {
-        .tools :global(button span) {
+        .tools > :global(button span) {
             display: none;
         }
     }
