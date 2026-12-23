@@ -1,4 +1,5 @@
 <script lang="ts">
+    import { getNewPlaceSettings } from "../../helpers/placedMedia"
     import type { Item, TemplateSettings } from "../../../../types/Show"
     import { activeEdit, activePopup, overlays, popupData, templates } from "../../../stores"
     import { translateText } from "../../../utils/language"
@@ -40,6 +41,7 @@
     function setValue(e: any, key: string) {
         let value = e?.detail ?? e
         settings[key] = value
+        if (key === "backgroundPath") settings.backgroundSettings = getNewPlaceSettings(value)
 
         update()
     }

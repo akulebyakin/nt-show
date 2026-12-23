@@ -4,6 +4,7 @@ A short summary of what changes in each NT Show version. The same text goes into
 
 ## Next version
 
+- **Fine-tune a background.** Right-click a video or picture in the media library and open it: its settings are now on the right, next to the preview (volume, speed, start and end, flip, fit, filters and more). The changes work wherever you add this background from now on. Slides, playlists, themes and output styles that already have it stay as they were. To change just one of them, open the background there: click it in the playlist, or right-click it in the "Media" tab of a song and choose Edit.
 - **Set up your screens in one place.** Press "Screens" at the top: for every screen choose the connected display it goes to and what it shows (background and video, slides, overlays). "Show display numbers" helps to tell the displays apart, and NT Show warns you when two screens are on the same display.
 - **Stage screen modes.** "Add a stage screen" makes a screen for the musicians with a choice of modes: current text with the next slide below it in smaller letters, current text only, or the same picture as the main screen, including photos and videos. Your own stage layouts are in the same list, and the mode can also be changed under the stage monitor on the right.
 - **Switch the stage screen with a macro.** Press "Create a macro" next to a mode and drag the macro onto a slide. For example, the first slide of a song turns on the current and next text, and the first slide of a presentation shows the same picture on both screens.

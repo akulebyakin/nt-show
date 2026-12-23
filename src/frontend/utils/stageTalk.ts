@@ -1,3 +1,4 @@
+import { resolveSettings, withSettings } from "../components/helpers/placedMediaData"
 import { get } from "svelte/store"
 import { STAGE } from "../../types/Channels"
 import type { OutSlide } from "../../types/Show"
@@ -24,8 +25,10 @@ export async function sendBackgroundToStage(outputId, updater = get(outputs), re
     let path = currentOutput?.background?.path || ""
     if (typeof path !== "string") path = ""
 
+    const mediaStyle = withSettings(get(media)[path], currentOutput?.background?.settings)
+
     if (returnPath) {
-        return clone({ path, mediaStyle: get(media)[path] || {}, next, next2 })
+        return clone({ path, mediaStyle, next, next2 })
     }
 
     if (!path && !next.path?.length) {
@@ -36,7 +39,7 @@ export async function sendBackgroundToStage(outputId, updater = get(outputs), re
     const stageConnections = Object.keys(get(connections).STAGE || {})?.length || 0
     const base64path = stageConnections > 0 ? await getBase64Path(path) : ""
 
-    const bg = clone({ path: base64path, filePath: path, mediaStyle: get(media)[path] || {}, next, next2 })
+    const bg = clone({ path: base64path, filePath: path, mediaStyle, next, next2 })
 
     if (returnPath) return bg
 
@@ -69,13 +72,14 @@ async function getNextBackground(currentOutputSlide: OutSlide | null, returnPath
 
     const mediaData = get(media)[path]
     const thumbnail = mediaData?.contentFile?.thumbnail || ""
+    const mediaStyle = withSettings(mediaData, resolveSettings(mediaData, showMediaItem?.settings))
 
-    if (returnPath) return { path, filePath: path, thumbnail, mediaStyle: mediaData || {} }
+    if (returnPath) return { path, filePath: path, thumbnail, mediaStyle }
 
     const targetPath = thumbnail || path
     const base64path = await getBase64Path(targetPath)
 
-    return { path: base64path || targetPath, filePath: path, thumbnail, mediaStyle: mediaData || {} }
+    return { path: base64path || targetPath, filePath: path, thumbnail, mediaStyle }
 }
 
 export const receiveSTAGE = {

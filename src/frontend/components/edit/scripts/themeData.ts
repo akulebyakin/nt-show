@@ -1,17 +1,19 @@
 // NT Show: turns a slide into a theme. No stores here, so it can be tested on its own.
 
+import type { MediaSettings } from "../../../../types/Main"
 import type { Item, Line, Slide, Template } from "../../../../types/Show"
 
-type ThemeOptions = { name: string; category?: string | null; backgroundPath?: string; sampleText?: string }
+type ThemeOptions = { name: string; category?: string | null; backgroundPath?: string; backgroundSettings?: MediaSettings; sampleText?: string }
 
 const BULLET = /^\s*[-•]\s*/
 
-export function slideToTheme(slide: Slide, { name, category = null, backgroundPath = "", sampleText = "" }: ThemeOptions): Template {
+export function slideToTheme(slide: Slide, { name, category = null, backgroundPath = "", backgroundSettings, sampleText = "" }: ThemeOptions): Template {
     const theme: Template = { name, color: null, category, items: (slide.items || []).filter(Boolean).map((item) => toThemeItem(item, sampleText)) }
 
     const settings: Template["settings"] = {}
     if (slide.settings?.color) settings.backgroundColor = slide.settings.color
     if (backgroundPath) settings.backgroundPath = backgroundPath
+    if (backgroundPath && backgroundSettings) settings.backgroundSettings = JSON.parse(JSON.stringify(backgroundSettings))
     if (Object.keys(settings).length) theme.settings = settings
 
     return theme
@@ -56,5 +58,5 @@ function getText(line: Line) {
 /** changes when a song needs more than new styles: objects were added or removed, or the background is another one */
 export function themeSignature(theme: Template) {
     const items = (theme.items || []).map((item) => [item.type || "text", item.src || ""])
-    return JSON.stringify([items, theme.settings?.backgroundPath || "", theme.settings?.overlayId || ""])
+    return JSON.stringify([items, theme.settings?.backgroundPath || "", theme.settings?.backgroundSettings || "", theme.settings?.overlayId || ""])
 }

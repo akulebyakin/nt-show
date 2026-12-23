@@ -1,10 +1,11 @@
+import { withPlaceSettings } from "../helpers/placedMedia"
 import { get } from "svelte/store"
 import { uid } from "uid"
 import { EXPORT, OUTPUT } from "../../../types/Channels"
 import type { HistoryPages } from "../../../types/History"
 import { Main } from "../../../types/IPC/Main"
-import type { MediaStyle, Selected, SelectIds } from "../../../types/Main"
-import type { Item, LayoutRef, SlideData } from "../../../types/Show"
+import type { MediaStyle, PlacedMediaRef, Selected, SelectIds } from "../../../types/Main"
+import type { Item, LayoutRef, Media, SlideData } from "../../../types/Show"
 import { AudioPlayer } from "../../audio/audioPlayer"
 import { duplicateEffectInStack, removeEffectFromStack } from "../../audio/effects/audioEffectsHelpers"
 import { ShowObj } from "../../classes/Show"
@@ -793,7 +794,8 @@ const clickActions = {
             const mediaData = data[i]
             if (!mediaData) return
 
-            show.media[mediaId] = { ...mediaData, path: mediaData.path || mediaData.id, ...(mediaData.type === "video" ? videoData : {}) }
+            const mediaPath = mediaData.path || mediaData.id
+            show.media[mediaId] = withPlaceSettings({ ...mediaData, path: mediaPath, ...(mediaData.type === "video" ? videoData : {}) }, mediaPath)
 
             const layoutData: SlideData = { id: slideId, background: mediaId }
             if (mediaData.type === "video") {
@@ -1016,7 +1018,8 @@ const clickActions = {
             show.slides[slideId] = { group: name, color: null, settings: {}, notes: "", items: [] }
 
             const mediaId = uid(5)
-            show.media[mediaId] = { path, name, ...(mediaType === "video" ? { muted: false, loop: false } : {}) }
+            const newMedia: Media = { path, name, ...(mediaType === "video" ? { muted: false, loop: false } : {}) }
+            show.media[mediaId] = projectShowRef?.id === path && projectShowRef.settings ? { ...newMedia, settings: clone(projectShowRef.settings) } : withPlaceSettings(newMedia, path)
 
             const layoutSlides: SlideData[] = [{ id: slideId, background: mediaId }]
             show.layouts[layoutId].slides = layoutSlides
@@ -1317,7 +1320,10 @@ const clickActions = {
         } else if (obj.sel.id === "media") {
             const path = obj.sel.data[0]?.path
             if (!path) return
-            activeEdit.set({ type: "media", id: path, items: [] })
+            // opened from the list of files in a song: only change it there
+            const mediaIds: string[] = obj.contextElem?.classList.contains("#show_media") ? obj.sel.data[0].mediaIds || [] : []
+            const placed: PlacedMediaRef | null = mediaIds.length ? { type: "show", showId: get(activeShow)?.id || "", mediaIds } : null
+            activeEdit.set({ type: "media", id: path, items: [], ...(placed ? { data: { placed } } : {}) })
             activePage.set("edit")
             if (!get(activeShow) || (get(activeShow)!.type || "show") !== "show") activeShow.set({ id: path, type: getMediaType(getExtension(path)) })
         } else if (obj.sel.id === "camera") {
