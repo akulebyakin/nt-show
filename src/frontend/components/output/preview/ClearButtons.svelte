@@ -1,7 +1,8 @@
 <script lang="ts">
     import { createEventDispatcher } from "svelte"
     import { clearAudio } from "../../../audio/audioFading"
-    import { activeTimers, dictionary, isFadingOut, isTimelinePlaying, media, outLocked, outputCache, outputs, overlayTimers, playingAudio, playingMetronome, timelineRecordingAction } from "../../../stores"
+    import { activeTimers, dictionary, isFadingOut, isTimelinePlaying, media, outLocked, outputCache, outputs, overlayTimers, playingAudio, playingMetronome, special, timelineRecordingAction } from "../../../stores"
+    import { getActionKeys } from "../../../utils/keybindings/listener"
     import { translateText } from "../../../utils/language"
     import { presentationControllersKeysDisabled } from "../../../utils/shortcuts"
     import Icon from "../../helpers/Icon.svelte"
@@ -120,6 +121,8 @@
             }, 400)
         }, 400)
     }
+
+    $: clearAllKeys = getActionKeys("clear_all", $special)
 </script>
 
 <div class="clear" data-title={translateText("guide_description.output_clear", $dictionary)}>
@@ -130,7 +133,10 @@
         </button>
     {/if}
 
-    <p class="label"><T id="nt.clear_title" /> <span class="shortcut">Esc — <T id="nt.clear_everything" /></span></p>
+    <p class="label">
+        <T id="nt.clear_title" />
+        {#if clearAllKeys}<span class="shortcut">{clearAllKeys} — <T id="nt.clear_everything" /></span>{/if}
+    </p>
 
     <div class="buttons">
         {#each layers as { id, label, shortcut, cleared, hidden } (id)}

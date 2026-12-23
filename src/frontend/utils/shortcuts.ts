@@ -30,6 +30,7 @@ import { audioExtensions, imageExtensions, videoExtensions } from "../values/ext
 import { binTabs, openBinTab } from "./binTabs"
 import { activeShow } from "./../stores"
 import { hideDisplay, isOutputWindow, togglePanels, triggerFunction } from "./common"
+import { isShortcutBlocked } from "./keybindings/bindings"
 import { getAccess } from "./profile"
 import { triggerPopupSubmit } from "./popup"
 import { send } from "./request"
@@ -38,7 +39,7 @@ import { isFormField, isTypingTarget } from "./shortcutsHelper"
 
 const menus: TopViews[] = ["show", "edit", "stage", "draw", "settings"]
 
-const ctrlKeys = {
+export const ctrlKeys = {
     a: () => selectAll(),
     c: () => copy(getEditedItem()),
     f: () => (shouldOpenReplace() ? activePopup.set("find_replace") : null),
@@ -65,7 +66,7 @@ const ctrlKeys = {
     "?": () => activePopup.set("shortcuts")
 }
 
-const shiftCtrlKeys = {
+export const shiftCtrlKeys = {
     d: () => (get(activePage) === "show" && get(activeShow) && (get(activeShow)?.type || "show") === "show" ? activePopup.set("next_timer") : ""),
     // t: () => activePopup.set("translate"),
     t: () => {
@@ -86,13 +87,13 @@ const shiftCtrlKeys = {
     z: () => redo()
 }
 
-const altKeys = {
+export const altKeys = {
     // when the caret is inside a list view textbox, EditboxLines splits at the caret instead
     Enter: () => (get(activePage) === "show" && !document.activeElement?.closest(".quickEdit") ? menuClick("cut_in_half", true, null, null, null, get(selected)) : null)
 }
 
 export const disablePopupClose = ["initialize", "cloud_method"]
-const keys = {
+export const keys = {
     Escape: () => {
         // hide quick search
         if (get(quickSearchActive)) {
@@ -167,14 +168,13 @@ export function keydown(e: KeyboardEvent) {
         const contentDisplayed = currentOut.slide?.id || currentOut.background?.path || currentOut.background?.id || currentOut.overlays?.length
         if (e.key === "Escape" && !contentDisplayed) return hideDisplay()
 
-        // allow custom shortcuts through main display (could be useful in some cases when you need output over the main app)
-        const allowThroughWindow = ["Escape", "ArrowRight", "ArrowLeft", " ", "PageDown", "PageUp", "Home", "End", ".", "F1", "F2", "F3", "F4", "F5"]
-        if (allowThroughWindow.includes(e.key)) send(OUTPUT, ["MAIN_SHORTCUT"], { key: e.key, ctrlKey: e.ctrlKey, metaKey: e.metaKey, altKey: e.altKey })
+        // the main window decides what the keys do (could be useful in some cases when you need output over the main app)
+        send(OUTPUT, ["MAIN_SHORTCUT"], { key: e.key, code: e.code, ctrlKey: e.ctrlKey, metaKey: e.metaKey, altKey: e.altKey, shiftKey: e.shiftKey, repeat: e.repeat })
 
         return
     }
 
-    if (get(guideActive)) return
+    if (get(guideActive) || isShortcutBlocked(e, "global")) return
 
     // clicking e.g. "Show" tab button will focus that making number tab change not work
     if (document.activeElement?.nodeName === "BUTTON") (document.activeElement as any).blur()
@@ -380,7 +380,8 @@ export const previewShortcuts = {
     F2: (e?: any) => {
         if (e?.repeat) return false
         // return if "rename" is selected
-        if (get(selected).id && get(selected).id !== "scripture" && !get(focusMode)) return false
+        const canRename = !e?.custom && !isShortcutBlocked(e, "global")
+        if (canRename && get(selected).id && get(selected).id !== "scripture" && !get(focusMode)) return false
         if (presentationControllersKeysDisabled()) return false
 
         if (get(outLocked)) {

@@ -6,24 +6,19 @@
     import { Main } from "../../../../types/IPC/Main"
     import { ToMain } from "../../../../types/IPC/ToMain"
     import { AudioPlayer } from "../../../audio/audioPlayer"
-    import { AudioPlaylist } from "../../../audio/audioPlaylist"
-    import { addRecent, matchesSearch } from "../../../audio/musicControl"
-    import { destroyMain, receiveToMain, requestMain, sendMain } from "../../../IPC/main"
-    import { activePlaylist, activePopup, audioFolders, audioPlaylists, media, outLocked, playingAudio, special } from "../../../stores"
+    import { matchesSearch } from "../../../audio/musicControl"
+    import { getFavouriteMusic, playMusicFile, playMusicPlaylist, readMusicFolders, toTracks, type Track } from "../../../audio/musicPlayer"
+    import { destroyMain, receiveToMain, sendMain } from "../../../IPC/main"
+    import { activePlaylist, activePopup, audioPlaylists, outLocked, playingAudio, special } from "../../../stores"
     import { translateText } from "../../../utils/language"
     import { audioExtensions } from "../../../values/extensions"
-    import { getMusicName, startMusic } from "../../actions/music"
     import { keysToID, sortByName } from "../../helpers/array"
-    import { getExtension, getMediaType } from "../../helpers/media"
     import Icon from "../../helpers/Icon.svelte"
     import T from "../../helpers/T.svelte"
     import MaterialButton from "../../inputs/MaterialButton.svelte"
 
     type Source = { id: string; name: string; icon: string }
-    type Track = { path: string; name: string; index: number }
 
-    // folders inside the added folders are read too, but not without end
-    const FOLDER_DEPTH = 3
     // a very long list makes the window slow, the search finds the rest
     const MAX_SHOWN = 300
 
@@ -46,27 +41,15 @@
 
     // TRACKS
 
-    const toTracks = (paths: string[]): Track[] => paths.map((path, index) => ({ path, name: getMusicName(path), index }))
-
     let folderTracks: Track[] = []
     let loading = true
     onMount(async () => {
-        const paths = Object.values($audioFolders)
-            .map((a) => a.path || "")
-            .filter(Boolean)
-        const content = paths.length ? await requestMain(Main.READ_FOLDER, { path: paths, depth: FOLDER_DEPTH }) : {}
-        folderTracks = sortByName(
-            toTracks(
-                Object.values(content || {})
-                    .filter((a) => !a.isFolder && getMediaType(getExtension(a.name)) === "audio")
-                    .map((a) => a.path)
-            )
-        )
+        folderTracks = sortByName(toTracks(await readMusicFolders()))
         loading = false
     })
 
     $: recentTracks = toTracks($special.ntRecentMusic || [])
-    $: favouriteTracks = sortByName(toTracks(Object.keys($media).filter((path) => $media[path]?.favourite && $media[path]?.audio))) as Track[]
+    const favouriteTracks = sortByName(toTracks(getFavouriteMusic())) as Track[]
     $: tracks = playlistId ? toTracks($audioPlaylists[playlistId]?.songs || []) : active === "recent" ? recentTracks : active === "favourites" ? favouriteTracks : folderTracks
     $: found = search.trim() ? tracks.filter((a) => matchesSearch(a.name, search.trim())) : tracks
 
@@ -83,19 +66,13 @@
 
     function playFile(path: string) {
         if ($outLocked) return
-        special.update((a) => ({ ...a, ntRecentMusic: addRecent(a.ntRecentMusic, path) }))
-        startMusic(path)
+        playMusicFile(path)
         close()
     }
 
     function playPlaylist(track?: Track) {
         if ($outLocked) return
-
-        const playingKey = AudioPlaylist.getPlayingKey()
-        const isOn = $activePlaylist?.id === playlistId && $playingAudio[playingKey]
-        // already on: only continue if it was paused
-        if (isOn && (!track || isPlaying(track, null))) AudioPlayer.play(playingKey)
-        else AudioPlaylist.start(playlistId, track?.path, track?.index, { pauseIfPlaying: true })
+        playMusicPlaylist(playlistId, track)
         close()
     }
 

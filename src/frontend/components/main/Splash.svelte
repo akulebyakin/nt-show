@@ -1,7 +1,8 @@
 <!-- NT Show: when nothing is open, a short hint takes the place of the slides (the version is in "About") -->
 
 <script lang="ts">
-    import { activePage, os, quickSearchActive, special } from "../../stores"
+    import { getActionKeys } from "../../utils/keybindings/listener"
+    import { activePage, quickSearchActive, special } from "../../stores"
     import Icon from "../helpers/Icon.svelte"
     import T from "../helpers/T.svelte"
     import Link from "../inputs/Link.svelte"
@@ -26,6 +27,8 @@
     }
 
     $: isEdit = $activePage === "edit"
+
+    $: quickSearchKeys = getActionKeys("quick_search", $special)
 </script>
 
 <Center class="context #splash">
@@ -37,7 +40,7 @@
         <button class="search" on:click={() => quickSearchActive.set(true)}>
             <Icon id="search" size={0.9} white />
             <T id="nt.splash_search" />
-            <span class="key">{$os.platform === "darwin" ? "⌘K" : "Ctrl K"}</span>
+            {#if quickSearchKeys}<span class="key">{quickSearchKeys}</span>{/if}
         </button>
 
         {#if $special.splashText}

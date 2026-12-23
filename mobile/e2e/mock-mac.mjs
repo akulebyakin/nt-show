@@ -78,6 +78,38 @@ const files = [
     { path: "/media/welcome.jpg", name: "Приветствие.jpg", folder: "Картинки", type: "image" },
     { path: "/media/sunrise.jpg", name: "Рассвет.jpg", folder: "Картинки", type: "image" }
 ].map((file, i) => ({ ...file, modified: Date.now() - i * 1000 }))
+// music: a playlist and a song that is only in a folder; time goes on while it plays
+const track = (name) => ({ path: `/music/${name}.mp3`, name })
+const music = {
+    songs: ["Великий Бог", "Свят Господь", "Тихая ночь", "Фон для молитвы"].map(track),
+    recent: ["/music/Фон для молитвы.mp3"],
+    playlists: [{ id: "before", name: "Перед служением", songs: ["Великий Бог", "Свят Господь", "Тихая ночь"].map(track) }]
+}
+let nowPlaying = null
+let songStarted = 0
+const startSong = (path, index = -1) => {
+    const { name } = music.songs.find((a) => a.path === path)
+    nowPlaying = { path, name, playlistId: index < 0 ? "" : "before", playlist: index < 0 ? "" : "Перед служением", index, paused: false, time: 0, duration: 215, speed: 1, volume: 0.8, loop: false }
+    songStarted = Date.now()
+}
+function controlMusic(control) {
+    const { action, value } = control || {}
+    if (nowPlaying && !nowPlaying.paused) nowPlaying.time += (Date.now() - songStarted) / 1000
+    songStarted = Date.now()
+    const songs = music.playlists[0].songs
+    if (action === "play_file") startSong(control.path)
+    else if (action === "play_playlist") startSong(songs[control.index || 0].path, control.index || 0)
+    else if (!nowPlaying) return
+    else if (action === "stop") nowPlaying = null
+    else if (action === "play" || action === "pause") nowPlaying.paused = action === "pause"
+    else if (action === "loop") nowPlaying.loop = !nowPlaying.loop
+    else if (action === "seek") nowPlaying.time = value
+    else if (action === "speed" || action === "volume") nowPlaying[action] = value
+    else if (action === "next" || action === "previous") {
+        const index = (nowPlaying.index + (action === "next" ? 1 : songs.length - 1)) % songs.length
+        startSong(songs[index].path, index)
+    }
+}
 const videoState = { duration: 95, time: 12, paused: false, loop: true, muted: true }
 
 let out = { id: null, index: null, layout: "main" }
@@ -177,6 +209,11 @@ io.on("connection", (socket) => {
             case "OPEN_PRESENTATION":
                 sermonOpened = sermonOpened || data.path === files[0].path
                 return setTimeout(() => reply("OPEN_PRESENTATION", { path: data.path, showId: data.path === files[0].path ? "sermon" : "" }), 1200)
+            case "GET_PHONE_MUSIC":
+                return reply("GET_PHONE_MUSIC", music)
+            case "PHONE_MUSIC":
+                controlMusic(data)
+                return reply("PHONE_MUSIC", { locked: false, playing: nowPlaying })
             case "API:get_playing_video_state":
                 return reply("API:get_playing_video_state", videoState)
             case "API:toggle_playing_video":

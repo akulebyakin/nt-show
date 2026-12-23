@@ -21,6 +21,8 @@
     import Profiles from "./tabs/Profiles.svelte"
     import ProfilesButtons from "./tabs/ProfilesButtons.svelte"
     import ProfilesTabs from "./tabs/ProfilesTabs.svelte"
+    import Shortcuts from "./tabs/Shortcuts.svelte"
+    import ShortcutsButtons from "./tabs/ShortcutsButtons.svelte"
     import Styles from "./tabs/Styles.svelte"
     import StylesButtons from "./tabs/StylesButtons.svelte"
     import StylesTabs from "./tabs/StylesTabs.svelte"
@@ -69,6 +71,8 @@
                 </MaterialButton>
             {:else if tabId === "profiles"}
                 <ProfilesButtons />
+            {:else if tabId === "shortcuts"}
+                <ShortcutsButtons />
             {:else if tabId === "theme"}
                 <ThemeButtons />
             {:else if tabId === "display_settings"}
@@ -102,6 +106,8 @@
             <NtCloud />
         {:else if tabId === "files"}
             <Files />
+        {:else if tabId === "shortcuts"}
+            <Shortcuts />
         {:else if tabId === "profiles"}
             <Profiles />
         {:else if tabId === "theme"}
