@@ -2,16 +2,15 @@
 
 <script lang="ts">
     import { onDestroy } from "svelte"
-    import { clearAudio } from "../../../audio/audioFading"
     import { AudioPlayer } from "../../../audio/audioPlayer"
     import { AudioPlaylist } from "../../../audio/audioPlaylist"
-    import { clampSpeed, clampTime, MAX_SPEED, MIN_SPEED, stepSpeed } from "../../../audio/musicControl"
+    import { MAX_SPEED, MIN_SPEED, stepSpeed } from "../../../audio/musicControl"
+    import { getDuration, seekMusic, setMusicSpeed, setMusicVolume, stopMusic, toggleMusicLoop } from "../../../audio/musicPlayer"
     import { activePlaylist, activePopup, audioPlaylists, media, outLocked } from "../../../stores"
     import { translateText } from "../../../utils/language"
     import { getMusicName } from "../../actions/music"
     import Icon from "../../helpers/Icon.svelte"
     import { joinTime, secondsToTime } from "../../helpers/time"
-    import { updateStore } from "../../helpers/update"
     import Slider from "../../inputs/Slider.svelte"
     import PanelSection from "../../main/PanelSection.svelte"
 
@@ -33,10 +32,8 @@
 
     $: if (key) updateTime()
     function updateTime() {
-        const audio = key ? AudioPlayer.getAudio(key) : null
-        currentTime = audio?.currentTime || 0
-        // streams have no end
-        duration = audio && isFinite(audio.duration) ? audio.duration : 0
+        currentTime = key ? AudioPlayer.getTime(key) : 0
+        duration = key ? getDuration(key) : 0
     }
     const interval = setInterval(updateTime, 200)
     onDestroy(() => clearInterval(interval))
@@ -44,7 +41,7 @@
     $: shownTime = seeking ?? currentTime
 
     function seek(time: number) {
-        AudioPlayer.setTime(key, clampTime(time, AudioPlayer.getStartTime(path), AudioPlayer.getEndTime(path, duration)))
+        seekMusic(key, time)
         updateTime()
     }
 
@@ -69,30 +66,8 @@
         else AudioPlayer.pause(key)
     }
 
-    // SPEED & VOLUME
-
     $: speed = options.tempo ?? 1
-    function setSpeed(value: number) {
-        value = clampSpeed(value)
-        updateStore("media", { keys: [path, "tempo"], value })
-        AudioPlayer.setTempo(key, value)
-    }
-
-    // the volume of a playlist stays the same for all of its songs
     $: volume = (playlist ? playlist.volume : options.volume) ?? 1
-    function setVolume(value: number) {
-        value = Math.min(1, Math.max(0, Number(value.toFixed(2))))
-        if (playlist) {
-            AudioPlaylist.update($activePlaylist.id, "volume", value)
-            return
-        }
-        updateStore("media", { keys: [path, "volume"], value })
-        AudioPlayer.updateVolume(key)
-    }
-
-    function toggleLoop() {
-        updateStore("media", { keys: [path, "loop"], value: !options.loop })
-    }
 
     const time = (seconds: number) => joinTime(secondsToTime(Math.floor(seconds)))
     const percent = (value: number) => `${Math.round(value * 100)}%`
@@ -133,25 +108,25 @@
                 {#if playlist}
                     <button disabled={$outLocked} data-title={translateText("media.next")} on:click={() => AudioPlaylist.next()}><Icon id="nextFull" size={1.2} white /></button>
                 {/if}
-                <button class:active={options.loop} aria-pressed={!!options.loop} data-title={translateText("nt.music_repeat")} on:click={toggleLoop}><Icon id="loop" size={1.1} white={!options.loop} /></button>
-                <button disabled={$outLocked} data-title={translateText("media.stop")} on:click={() => clearAudio(key, { clearPlaylist: true, commonClear: true })}><Icon id="stop" size={1.2} white /></button>
+                <button class:active={options.loop} aria-pressed={!!options.loop} data-title={translateText("nt.music_repeat")} on:click={() => toggleMusicLoop(key)}><Icon id="loop" size={1.1} white={!options.loop} /></button>
+                <button disabled={$outLocked} data-title={translateText("media.stop")} on:click={() => stopMusic(key)}><Icon id="stop" size={1.2} white /></button>
             </div>
 
             <!-- svelte-ignore a11y-click-events-have-key-events a11y-no-static-element-interactions -->
             <div class="row" on:click={release}>
                 <span class="label">{translateText("media.speed")}</span>
-                <button class="step" disabled={speed <= MIN_SPEED} data-title={translateText("nt.music_slower")} on:click={() => setSpeed(stepSpeed(speed, -1))}><Icon id="remove" size={0.9} white /></button>
-                <Slider value={speed} min={MIN_SPEED} max={MAX_SPEED} step={0.01} on:input={(e) => setSpeed(inputValue(e))} on:change={release} />
-                <button class="step" disabled={speed >= MAX_SPEED} data-title={translateText("nt.music_faster")} on:click={() => setSpeed(stepSpeed(speed, 1))}><Icon id="add" size={0.9} white /></button>
-                <button class="value" class:changed={speed !== 1} data-title={translateText("nt.music_speed_reset")} on:click={() => setSpeed(1)}>{percent(speed)}</button>
+                <button class="step" disabled={speed <= MIN_SPEED} data-title={translateText("nt.music_slower")} on:click={() => setMusicSpeed(key, stepSpeed(speed, -1))}><Icon id="remove" size={0.9} white /></button>
+                <Slider value={speed} min={MIN_SPEED} max={MAX_SPEED} step={0.01} on:input={(e) => setMusicSpeed(key, inputValue(e))} on:change={release} />
+                <button class="step" disabled={speed >= MAX_SPEED} data-title={translateText("nt.music_faster")} on:click={() => setMusicSpeed(key, stepSpeed(speed, 1))}><Icon id="add" size={0.9} white /></button>
+                <button class="value" class:changed={speed !== 1} data-title={translateText("nt.music_speed_reset")} on:click={() => setMusicSpeed(key, 1)}>{percent(speed)}</button>
             </div>
 
             <!-- svelte-ignore a11y-click-events-have-key-events a11y-no-static-element-interactions -->
             <div class="row" on:click={release}>
                 <span class="label">{translateText("media.volume")}</span>
-                <button class="step" disabled={volume <= 0} data-title={translateText("nt.music_quieter")} on:click={() => setVolume(volume - 0.05)}><Icon id="remove" size={0.9} white /></button>
-                <Slider value={volume} min={0} max={1} step={0.01} on:input={(e) => setVolume(inputValue(e))} on:change={release} />
-                <button class="step" disabled={volume >= 1} data-title={translateText("nt.music_louder")} on:click={() => setVolume(volume + 0.05)}><Icon id="add" size={0.9} white /></button>
+                <button class="step" disabled={volume <= 0} data-title={translateText("nt.music_quieter")} on:click={() => setMusicVolume(key, volume - 0.05)}><Icon id="remove" size={0.9} white /></button>
+                <Slider value={volume} min={0} max={1} step={0.01} on:input={(e) => setMusicVolume(key, inputValue(e))} on:change={release} />
+                <button class="step" disabled={volume >= 1} data-title={translateText("nt.music_louder")} on:click={() => setMusicVolume(key, volume + 0.05)}><Icon id="add" size={0.9} white /></button>
                 <span class="value">{percent(volume)}</span>
             </div>
         </div>

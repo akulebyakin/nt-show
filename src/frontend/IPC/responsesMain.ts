@@ -8,6 +8,7 @@ import type { Show, Slide } from "../../types/Show"
 import { Transcript } from "../ai/stt/transcript"
 import { API_ACTIONS, triggerAction } from "../components/actions/api"
 import { receivedMidi } from "../components/actions/midi"
+import { midiCuesStatus, receivedMidiCue } from "../components/actions/midiCues"
 import { receivedHid } from "../components/actions/hid"
 import { menuClick } from "../components/context/menuClick"
 import { generateScriptureShowFromReference } from "../components/drawer/bible/scripture"
@@ -205,6 +206,8 @@ export const mainResponses: MainResponses = {
     [ToMain.SPELL_CHECK]: (a) => spellcheck.set(a),
     [Main.CLOSE]: (a) => initializeClosing(a ?? false),
     [ToMain.RECEIVE_MIDI2]: (a) => receivedMidi(a),
+    [ToMain.MIDI_CUE]: (a) => receivedMidiCue(a),
+    [ToMain.MIDI_CUES_STATUS]: (a) => midiCuesStatus.set(a),
     [ToMain.HID_DATA]: (a) => receivedHid(a),
     [Main.DELETE_SHOWS]: (a) => {
         if (!a.deleted.length) {

@@ -1,109 +1,61 @@
-<script>
-    import { os } from "../../../stores"
+<script lang="ts">
+    import { actions, activePage, activePopup, activeProfile, dictionary, os, profiles, settingsTab, special } from "../../../stores"
+    import { getAllActions, getAllBindings } from "../../../utils/keybindings/actions"
+    import { getBindings, type ShortcutAction } from "../../../utils/keybindings/bindings"
+    import { formatCombo } from "../../../utils/keybindings/combos"
     import { translateText } from "../../../utils/language"
     import HRule from "../../input/HRule.svelte"
+    import MaterialButton from "../../inputs/MaterialButton.svelte"
 
-    const ctrl = $os.platform === "darwin" ? "cmd" : "ctrl"
-    const alt = $os.platform === "darwin" ? "option" : "alt"
+    $: isMac = $os.platform === "darwin"
+    $: custom = getAllBindings($special.keybindings, $actions)
+    $: list = getAllActions($actions, $os.platform || "").filter((a) => getBindings(a, custom).length)
+    $: categories = [...new Set(list.map((a) => a.category))]
 
-    const shortcuts = {
-        "actions.selectAll": `${ctrl} + a`,
-        "edit._title_bold": `${ctrl} + b`,
-        "actions.copy": `${ctrl} + c`,
-        "actions.duplicate": `${ctrl} + d`,
-        "actions.toggle_drawer": `${ctrl} + d`,
-        "actions.export": `${ctrl} + e`,
-        "main.search": `${ctrl} + f`,
-        "actions.find_replace": `${ctrl} + f`, // only in editor
-        "main.quick_search": `${ctrl} + k`, // also Ctrl+G and F8
-        "popup.history": `${ctrl} + h`,
-        "edit._title_italic": `${ctrl} + i`,
-        "actions.import": `${ctrl} + i`,
-        // "": `${ctrl} + j`,
-        // "": `${ctrl} + k`,
-        "preview._lock": `${ctrl} + l`,
-        "actions.mute": `${ctrl} + m`,
-        "new.create": `${ctrl} + n`,
-        "actions.toggle_output_windows": `${ctrl} + o`,
-        // "new.project": `${ctrl} + p`,
-        // "this_is_default_mac_close!": `${ctrl} + q`,
-        "preview._update": `${ctrl} + r`,
-        "actions.save": `${ctrl} + s`,
-        "actions.toggle_panels": `${ctrl} + t`,
-        "edit._title_underline": `${ctrl} + u`,
-        "actions.paste": `${ctrl} + v`,
-        // "": `${ctrl} + w`, // closing something
-        "actions.cut": `${ctrl} + x`,
-        "actions.redo": `${ctrl} + y`, // or Ctrl+Shift+Z
-        "actions.undo": `${ctrl} + z`,
-        "popup.shortcuts": `${ctrl} + ?`,
+    const getKeys = (action: ShortcutAction, _updater: any) =>
+        getBindings(action, custom)
+            .map((a) => formatCombo(a, isMac))
+            .join(" / ")
 
-        shift: "SEPARATOR",
+    // these can't be changed
+    const fixed = {
+        "nt.keys_close": ["Escape"],
+        "nt.keys_delete": ["Delete", "Backspace"],
+        "actions.change_drawer_item": ["Mod+ArrowLeft", "Mod+ArrowRight"],
+        "actions.change_drawer_category": ["Mod+ArrowUp", "Mod+ArrowDown"],
+        "context.addToProject": ["Enter"],
+        "media.play": ["Mod+Enter"]
+    }
 
-        "actions.focus_mode": `${ctrl} + shift + f`,
-        // "new.show": `${ctrl} + shift + n`, // normally Ctrl+n
-        "show.change_view": `${ctrl} + shift + v`,
-
-        ctrl_alt: "SEPARATOR",
-
-        "Show Import from Clipboard": `${ctrl} + ${alt} + i`,
-
-        alt: "SEPARATOR",
-
-        "actions.cut_in_half": `${alt} + enter`,
-        // "actions.delete": "del / backspace",
-
-        clear: "SEPARATOR",
-
-        "actions.remove_selection": "esc",
-        "clear.all": "esc",
-        // "clear.all": ".",
-        "clear.background": "f1",
-        "actions.rename": "f2",
-        "clear.slide": "f2",
-        "clear.overlays": "f3",
-        "clear.audio": "f4",
-        // "preview._next_slide": "f5",
-        // "preview._next_slide": "Arrow Right",
-
-        // "clear.nextTimer": "f5",
-        // "from start": "f5",
-        // MAC: cmd + shift + f
-        // "main.quick_search": "f8",
-        // F11 does not mean fullscreen on macOS (shortcuts.ts)
-        ...($os.platform === "darwin" ? {} : { "actions.fullscreen": "f11" }),
-
-        // presenterKeys: "SEPARATOR",
-
-        num: "SEPARATOR",
-
-        // arrow keys, space, tabs, enter, ...
-        "actions.change_tab": "num",
-        "actions.change_drawer_tab": `${ctrl} + num`,
-        "actions.change_slide": "← / →",
-        // "preview._next_slide": "→ / PgDn", // space / f5
-        // "preview._previous_slide": "← / PgUp",
-        "actions.change_project_item": "↑ / ↓",
-        "actions.change_drawer_item": `${ctrl} + ← / →`,
-        "actions.change_drawer_category": `${ctrl} + ↑ / ↓`,
-
-        "tabs.search_tip": "SEPARATOR",
-
-        "context.addToProject": `Enter`,
-        "media.play": `${ctrl} + Enter`
+    $: canCustomize = $profiles[$activeProfile || ""]?.access.settings?.shortcuts !== "none"
+    function customize() {
+        activePopup.set(null)
+        settingsTab.set("shortcuts")
+        activePage.set("settings")
     }
 </script>
 
 <main>
-    {#each Object.entries(shortcuts) as [id, shortcut]}
-        {#if shortcut === "SEPARATOR"}
-            <HRule title={id.includes(".") ? translateText(id) : ""} />
-        {:else}
+    {#if canCustomize}
+        <MaterialButton variant="outlined" icon="edit" on:click={customize}>{translateText("nt.keys_customize", $dictionary)}</MaterialButton>
+    {/if}
+
+    {#each categories as category}
+        <HRule title={category} />
+        {#each list.filter((a) => a.category === category) as action}
             <div>
-                <p>{translateText(id)}</p>
-                <span class="shortcut">{shortcut}</span>
+                <p>{action.name || translateText(action.label, $dictionary)}</p>
+                <span class="shortcut">{getKeys(action, custom)}</span>
             </div>
-        {/if}
+        {/each}
+    {/each}
+
+    <HRule title="nt.keys_fixed" />
+    {#each Object.entries(fixed) as [id, combos]}
+        <div>
+            <p>{translateText(id, $dictionary)}</p>
+            <span class="shortcut">{combos.map((a) => formatCombo(a, isMac)).join(" / ")}</span>
+        </div>
     {/each}
 </main>
 
@@ -121,9 +73,6 @@
         gap: 10px;
         padding-inline-start: 10px;
     }
-    main div:nth-child(odd) {
-        background-color: rgb(0 0 20 / 0.08);
-    }
 
     .shortcut {
         background-color: var(--primary-darker);
@@ -132,7 +81,6 @@
 
         font-size: 0.9em;
         text-align: center;
-        text-transform: uppercase;
 
         padding: 4px 10px;
         min-width: 160px;

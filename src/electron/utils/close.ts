@@ -9,6 +9,7 @@ import { OutputHelper } from "../output/OutputHelper"
 import { RtmpStreamer } from "../streaming/RtmpStreamer"
 import { stopApiListener } from "./api"
 import { stopMidi } from "./midi"
+import { stopMidiCues } from "./midiCues"
 import { SpeechToText } from "../ai/stt/SpeechToTextManager"
 import { unsetPlayingAudio } from "../audio/nowPlaying"
 
@@ -46,6 +47,7 @@ export async function exitApp() {
     stopApiListener()
 
     stopMidi()
+    stopMidiCues()
 
     // relaunch does not work very well as it launched new processes
     // if (!isProd) {

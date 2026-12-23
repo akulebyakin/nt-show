@@ -45,6 +45,8 @@ export enum ToMain {
     OPEN_FOLDER2 = "OPEN_FOLDER2",
     OPEN_FILE2 = "OPEN_FILE2",
     RECEIVE_MIDI2 = "RECEIVE_MIDI2",
+    MIDI_CUE = "MIDI_CUE",
+    MIDI_CUES_STATUS = "MIDI_CUES_STATUS",
     HID_DATA = "HID_DATA"
 }
 export interface ToMainSendPayloads {
@@ -84,6 +86,8 @@ export interface ToMainSendPayloads {
     [ToMain.OPEN_FOLDER2]: { channel: string; path: string }
     [ToMain.OPEN_FILE2]: { channel: string; id: string; files: string[]; content: { [key: string]: string } }
     [ToMain.RECEIVE_MIDI2]: { id: string; values: any; type: "noteon" | "noteoff" | "control" }
+    [ToMain.MIDI_CUE]: { channel: number; note: number; value: number }
+    [ToMain.MIDI_CUES_STATUS]: { devices: string[]; connected: string[] }
     // AI
     [ToMain.AI_STATUS]: { state: "listening" | "stopped" | "error"; message?: string }
     [ToMain.AI_TRANSCRIPT]: { text: string; interim?: boolean; startMs?: number; endMs?: number; language?: string; music?: boolean; utteranceEnd?: boolean; confidence?: number; glue?: boolean }

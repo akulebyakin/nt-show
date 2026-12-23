@@ -2,6 +2,7 @@
     import { onMount } from "svelte"
     import Tooltip from "./Tooltip.svelte"
     import { os } from "../../stores"
+    import { updateTooltipKeys } from "../../utils/keybindings/listener"
 
     let visible = false
     let tooltipX = 0
@@ -30,7 +31,7 @@
     }
 
     function showTooltip(target: HTMLElement, e: MouseEvent) {
-        const title = target.getAttribute("data-title")
+        const title = updateTooltipKeys(target.getAttribute("data-title") || "")
         if (!title) return
 
         const MAX_WIDTH = 250

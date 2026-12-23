@@ -1,3 +1,4 @@
+import { startMidiCues } from "../components/actions/midiCues"
 import { get } from "svelte/store"
 import { startNtCloud } from "./ntCloud/client"
 import { startWatchedFolders } from "./watchedFolders"
@@ -21,6 +22,7 @@ import { receiveOUTPUTasOUTPUT, remoteListen, setupMainReceivers } from "./recei
 import { renderSignatureHook } from "./renderSignature"
 import { destroy, receive, send, setBeforeOutputSend } from "./request"
 import { save, unsavedUpdater } from "./save"
+import { initKeybindings } from "./keybindings/listener"
 import { initImeGuards } from "./shortcuts"
 
 let initialized = false
@@ -66,6 +68,7 @@ async function startupMain() {
     setLanguage("", true)
     setupMainReceivers()
     initImeGuards()
+    initKeybindings()
     getMainData()
     getStoredData()
 
@@ -77,6 +80,7 @@ async function startupMain() {
     // before storeSubscriber, so the signatures see every message
     setBeforeOutputSend(renderSignatureHook)
     storeSubscriber()
+    startMidiCues()
     remoteListen()
 
     const hasProfiles = Object.keys(get(profiles)).filter((a) => a !== "admin").length > 0

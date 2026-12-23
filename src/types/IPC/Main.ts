@@ -136,6 +136,7 @@ export enum Main {
     SEND_MIDI = "SEND_MIDI",
     RECEIVE_MIDI = "RECEIVE_MIDI",
     CLOSE_MIDI = "CLOSE_MIDI",
+    SET_MIDI_CUES = "SET_MIDI_CUES",
     GET_HID_DEVICES = "GET_HID_DEVICES",
     RECEIVE_HID = "RECEIVE_HID",
     CLOSE_HID = "CLOSE_HID",
@@ -273,6 +274,7 @@ export interface MainSendPayloads {
     [Main.SEND_MIDI]: any
     [Main.RECEIVE_MIDI]: any
     [Main.CLOSE_MIDI]: { id: string }
+    [Main.SET_MIDI_CUES]: { enabled: boolean; input?: string }
     [Main.GET_HID_DEVICES]: undefined
     [Main.RECEIVE_HID]: { path: string }
     [Main.CLOSE_HID]: { path: string }

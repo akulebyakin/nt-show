@@ -59,3 +59,6 @@ export const mediaAction = remember("mediaAction", writable<"screen" | "service"
 export type FileKind = "all" | "image" | "video" | "presentation" | "folders"
 const kinds: FileKind[] = ["all", "image", "video", "presentation", "folders"]
 export const fileKind = remember("fileKind", writable<FileKind>(kinds.includes(read("fileKind")) ? read("fileKind") : "all"))
+
+/** the "Файлы" tab opens where it was left: files or music */
+export const filesView = remember("filesView", writable<"files" | "music">(read("filesView") === "music" ? "music" : "files"))
