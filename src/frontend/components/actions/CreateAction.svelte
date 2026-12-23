@@ -67,6 +67,8 @@
         "send_midi",
         "run_action"
     ]
+    // NT Show: a slide can also control the lights (emit data), overlays, cameras, OBS...
+    const isExtraSlideAction = (id: string) => mode === "slide" && id !== "clear_slide" && (!!actionData[id].common || id.startsWith("obs_"))
     // remove actions that are not fully implemented to CustomInput yet
     const removeActions = ["change_transition"]
     // // remove run action if creating an action (not "template" or "slide")
@@ -125,7 +127,7 @@
                 // remove already added or custom ones
                 if (removeActions.includes(id) || (!actionData[id].canAddMultiple && existingActionsFiltered.includes(id))) return false
                 // custom slide actions list
-                if (list && !full && !slideActions.includes(id)) return false
+                if (list && !full && !slideActions.includes(id) && !isExtraSlideAction(id)) return false
                 // if (list && id.includes("index_select")) return false
                 return true
             }),
@@ -260,7 +262,7 @@
     {#if actionId && !pickAction && !full}
         <CombinedInput textWidth={38}>
             <Button on:click={() => (pickAction = true)} style="width: 100%;" center dark>
-                <Icon id={actionData[actionId]?.icon || "actions"} right />
+                <Icon id={actionData[getActionTriggerId(actionId)]?.icon || "actions"} right />
                 <p style="display: contents;">{findName(actionId)}</p>
             </Button>
         </CombinedInput>
