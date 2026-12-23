@@ -4,6 +4,7 @@
     import { fade, fly } from "svelte/transition"
     import { isOptimizedMode, quickSearchActive, theme, themes } from "../../stores"
     import { translateText } from "../../utils/language"
+    import { isShortcutBlocked } from "../../utils/keybindings/bindings"
     import { getNormalizedKey } from "../../utils/shortcuts"
     import { hexToRgb } from "../helpers/color"
     import Icon from "../helpers/Icon.svelte"
@@ -105,6 +106,7 @@
 
     function keydown(e: KeyboardEvent) {
         // CTRL + G or F8
+        if (isShortcutBlocked(e, "quicksearch")) return
         let key = getNormalizedKey(e)
         if (((e.ctrlKey || e.metaKey) && key === "g") || e.key === "F8") {
             // toggle quick search

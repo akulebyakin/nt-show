@@ -1,6 +1,9 @@
 import type { SettingsTabs } from "../../types/Tabs"
 
-export const settingsTabs: SettingsTabs[] = ["general", "display_settings", "styles", "audio", "connection", "nt_cloud", "files", "profiles", "theme", "ai", "other"]
+export const settingsTabs: SettingsTabs[] = ["general", "display_settings", "styles", "audio", "connection", "nt_cloud", "files", "shortcuts", "profiles", "theme", "ai", "other"]
+
+// tabs with an icon of another name
+export const settingsTabIcons: { [id: string]: string } = { nt_cloud: "cloud", shortcuts: "shortcut" }
 
 export const drawerTabs = {
     shows: { name: "tabs.shows", icon: "shows", title: "tabs.shows_info" },

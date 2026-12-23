@@ -4,6 +4,7 @@
     import { actions, activePage, activePlaylist, activePopup, activeShow, activeTimers, contextActive, groups, guideActive, isOptimizedMode, outLocked, outputs, overlayTimers, playingAudio, playingMetronome, resized, slideTimers, special } from "../../../stores"
     import { DEFAULT_WIDTH, isDarkTheme } from "../../../utils/common"
     import { formatSearch } from "../../../utils/search"
+    import { isShortcutBlocked } from "../../../utils/keybindings/bindings"
     import { getNormalizedKey, previewCtrlShortcuts, previewShortcuts } from "../../../utils/shortcuts"
     import { runAction } from "../../actions/actions"
     import AudioMeter from "../../drawer/audio/AudioMeter.svelte"
@@ -51,7 +52,8 @@
         if ($contextActive) return
         if ($guideActive || $activePopup === "assign_shortcut") return
 
-        const ctrlShortcut = e.ctrlKey || e.metaKey ? previewCtrlShortcuts[getNormalizedKey(e)] : null
+        const isBlocked = isShortcutBlocked(e, "preview")
+        const ctrlShortcut = !isBlocked && (e.ctrlKey || e.metaKey) ? previewCtrlShortcuts[getNormalizedKey(e)] : null
         if (ctrlShortcut) {
             e.preventDefault()
             ctrlShortcut()
@@ -120,7 +122,7 @@
             }
         }
 
-        if (previewShortcuts[e.key]) {
+        if (!isBlocked && previewShortcuts[e.key]) {
             if (previewShortcuts[e.key](e)) e.preventDefault()
             return
         }

@@ -5,6 +5,7 @@
     import { startResizing, stopResizing } from "../../utils/cursor"
     import { translateText } from "../../utils/language"
     import { getAccess } from "../../utils/profile"
+    import { isShortcutBlocked } from "../../utils/keybindings/bindings"
     import { getNormalizedKey, shouldOpenReplace } from "../../utils/shortcuts"
     import { isTypingTarget } from "../../utils/shortcutsHelper"
     import { binTabs, getActiveBinTab, openBinTab, type BinTab } from "../../utils/binTabs"
@@ -172,7 +173,7 @@
     let firstMatch: null | any = null
     let searchElem: HTMLInputElement | undefined
     async function keydown(e: KeyboardEvent) {
-        if (e.shiftKey || e.altKey) return
+        if (e.shiftKey || e.altKey || isShortcutBlocked(e, "drawer")) return
 
         const ctrlKey = e.ctrlKey || e.metaKey ? getNormalizedKey(e) : ""
 
@@ -244,6 +245,7 @@
         }, 10)
     }
     $: if ($activeTriggerFunction === "drawer_search") focusSearch()
+    $: if ($activeTriggerFunction === "drawer_toggle") setTimeout(() => click(null))
     function focusSearch() {
         searchActive = false
         setTimeout(() => (searchActive = true))

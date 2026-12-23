@@ -1,7 +1,7 @@
 <script lang="ts">
     import type { SettingsTabs } from "../../../types/Tabs"
     import { activePage, activeProfile, focusMode, profiles, settingsTab } from "../../stores"
-    import { settingsTabs } from "../../values/tabs"
+    import { settingsTabIcons, settingsTabs } from "../../values/tabs"
     import { clone } from "../helpers/array"
     import Icon from "../helpers/Icon.svelte"
     import T from "../helpers/T.svelte"
@@ -50,7 +50,7 @@
 <div class="main">
     {#each activeTabs as tab}
         <Button id="button" on:click={() => settingsTab.set(tab)} active={$settingsTab === tab} bold={false}>
-            <Icon id={tab === "nt_cloud" ? "cloud" : tab} right white={$settingsTab === tab} />
+            <Icon id={settingsTabIcons[tab] || tab} right white={$settingsTab === tab} />
             <p style="margin: 5px;"><T id="settings.{tab}" /></p>
         </Button>
     {/each}
