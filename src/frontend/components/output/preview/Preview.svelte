@@ -18,7 +18,9 @@
     import { newSlideTimer } from "../../helpers/tick"
     import Button from "../../inputs/Button.svelte"
     import MaterialButton from "../../inputs/MaterialButton.svelte"
+    import { controlledOutputs } from "../mainLock"
     import ShowActions from "../ShowActions.svelte"
+    import { showSlideOnStage } from "../stageSlide"
     import Audio from "../tools/Audio.svelte"
     import MediaControls from "../tools/MediaControls.svelte"
     import NextTimer from "../tools/NextTimer.svelte"
@@ -41,6 +43,9 @@
     $: outputId = allActiveOutputs[0]
     let currentOutput: any = {}
     $: currentOutput = outputId ? $outputs[outputId] || {} : {}
+
+    // the stage is controlled while the main screen is locked
+    $: controlledOutput = $controlledOutputs[outputId] || currentOutput
 
     $: allOutputsWithBackground = allActiveOutputs.filter((id) => $outputs[id]?.out?.background)
     $: backgroundOutputId = getFirstOutputIdWithBackground(allOutputsWithBackground) || allOutputsWithBackground[0] || outputId
@@ -70,7 +75,7 @@
         }
 
         // group shortcuts
-        if ((outSlide?.id || $activeShow) && !e.ctrlKey && !e.metaKey && !$outLocked) {
+        if ((outSlide?.id || $activeShow) && !e.ctrlKey && !e.metaKey) {
             // play slide with custom shortcut key
             let layoutRef = getLayoutRef(outSlide?.id || "active")
             let slideShortcutMatch = layoutRef.findIndex((ref) => ref.data?.actions?.slide_shortcut?.key === e.key)
@@ -178,6 +183,11 @@
         if (index === -1) index = slideRef.length - 1
         if (!slideRef[index]) return
 
+        if ($outLocked && $activeShow) {
+            showSlideOnStage({ id: $activeShow.id, layout: _show().get("settings.activeLayout"), index, line: 0 })
+            return
+        }
+
         updateOut("active", index, slideRef)
         setOutput("slide", { id: $activeShow?.id, layout: _show().get("settings.activeLayout"), index, line: 0 })
     }
@@ -239,7 +249,7 @@
 
     // LINES
 
-    $: outSlide = currentOutput.out?.slide
+    $: outSlide = controlledOutput.out?.slide
     $: ref = outSlide ? (outSlide?.id === "temp" ? [{ temp: true, items: outSlide.tempItems, id: "" }] : _show(outSlide.id).layouts([outSlide.layout]).ref()[0] || []) : []
     let linesIndex: null | number = null
     let maxLines: null | number = null
@@ -290,7 +300,7 @@
 
             {#if enablePreview}
                 <div class="section actions" class:float={!isSplitted && $activePage !== "show" && $activePage !== "settings"} class:light class:isOptimized>
-                    <ShowActions {currentOutput} {ref} {linesIndex} {maxLines} />
+                    <ShowActions currentOutput={controlledOutput} {ref} {linesIndex} {maxLines} />
                 </div>
             {/if}
 
@@ -301,7 +311,7 @@
                     {#if updatedActiveClear === "background"}
                         <MediaControls currentOutput={currentBgOutput} outputId={backgroundOutputId} />
                     {:else if updatedActiveClear === "slide"}
-                        <Show {currentOutput} {ref} {linesIndex} {maxLines} />
+                        <Show currentOutput={controlledOutput} {ref} {linesIndex} {maxLines} />
                     {:else if updatedActiveClear === "overlays"}
                         <Overlay {currentOutput} />
                     {:else if updatedActiveClear === "audio" && !musicSectionHasAll}

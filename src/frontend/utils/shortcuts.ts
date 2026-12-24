@@ -19,6 +19,7 @@ import { getFirstActiveOutput, refreshOut, setOutput, startFolderTimer, toggleOu
 import { OutputHelper } from "../components/helpers/OutputHelper"
 import { VideoPlayer } from "../components/media/video/videoPlayer"
 import { clearAll, clearBackground, clearSlide } from "../components/output/clear"
+import { clearStageSlide, toggleMainLock } from "../components/output/stageSlide"
 import { getRecentlyUsedProjects, openProject } from "../components/show/project"
 import { importFromClipboard } from "../converters/importHelpers"
 import { addSection } from "../converters/project"
@@ -354,7 +355,7 @@ function isComposing(e: KeyboardEvent): boolean {
 /// // PREVIEW /////
 
 export const previewCtrlShortcuts = {
-    l: () => outLocked.set(!get(outLocked)),
+    l: () => toggleMainLock(),
     r: () => {
         if (!get(outLocked)) refreshOut()
     }
@@ -381,8 +382,13 @@ export const previewShortcuts = {
         if (e?.repeat) return false
         // return if "rename" is selected
         const canRename = !e?.custom && !isShortcutBlocked(e, "global")
-        if (get(outLocked) || (canRename && get(selected).id && get(selected).id !== "scripture" && !get(focusMode))) return false
+        if (canRename && get(selected).id && get(selected).id !== "scripture" && !get(focusMode)) return false
         if (presentationControllersKeysDisabled()) return false
+
+        if (get(outLocked)) {
+            clearStageSlide()
+            return true
+        }
 
         const now = Date.now()
         const isDoublePress = now - lastF2Time < 500

@@ -86,7 +86,7 @@ function signature(id: string, output: Output): string {
     const keyed: [string, any][] = []
     for (const [channel, data] of Object.entries(sent)) {
         // SYNCED_OUTPUTS holds output names, which only bindings use (evaluated below)
-        if (channel === "OUTPUTS" || channel === "ALL_OUTPUTS" || channel === "PLAYING_VIDEO_STATE" || channel === "SYNCED_OUTPUTS") continue
+        if (channel === "OUTPUTS" || channel === "ALL_OUTPUTS" || channel === "STAGE_ONLY" || channel === "PLAYING_VIDEO_STATE" || channel === "SYNCED_OUTPUTS") continue
         if (data && typeof data === "object" && !Array.isArray(data) && Object.prototype.hasOwnProperty.call(data, id)) keyed.push([channel, data[id]])
     }
 

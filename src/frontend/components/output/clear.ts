@@ -2,18 +2,22 @@ import { get } from "svelte/store"
 import type { OutSlide } from "../../../types/Show"
 import { clearAudio } from "../../audio/audioFading"
 import { AudioPlayer } from "../../audio/audioPlayer"
-import { activeEdit, activePage, activePopup, activeStage, contextActive, customMessageCredits, drawSettings, focusMode, outLocked, outputCache, outputs, outputSlideCache, overlays, overlayTimers, playingAudio, playingMetronome, selected, slideTimers, topContextActive } from "../../stores"
+import { activeEdit, activePage, activePopup, activeStage, contextActive, customMessageCredits, drawSettings, focusMode, outputCache, outputs, outputSlideCache, overlays, overlayTimers, playingAudio, playingMetronome, selected, slideTimers, topContextActive } from "../../stores"
 import { customActionActivation } from "../actions/actions"
 import { startMetronome } from "../drawer/audio/metronome"
 import { clone } from "../helpers/array"
 import { clearOverlayTimer, getAllActiveOutputIds, getAllActiveOutputs, isOutCleared, setOutput } from "../helpers/output"
 import { _show } from "../helpers/shows"
 import { clearMainMessage } from "../stage/message/stageMessages"
+import { isMainLocked } from "./mainLock"
+import { clearStageSlide } from "./stageSlide"
 import { getActiveTimelinePlayback } from "../timeline/TimelinePlayback"
 
 export function clearAll(button = false) {
-    if (get(outLocked)) return
     if (!button && (get(activePopup) || (get(selected).id && get(selected).id !== "scripture") || (get(activePage) === "edit" && get(activeEdit).items.length) || get(activeStage).items.length || get(contextActive) || get(topContextActive))) return
+
+    // only the stage changes while the main screen is locked
+    if (isMainLocked()) return clearStageSlide()
 
     clearMainMessage() // NT Show
 
@@ -60,7 +64,7 @@ function storeCache() {
 }
 
 export function restoreOutput() {
-    if (get(outLocked) || !get(outputCache)) return
+    if (isMainLocked() || !get(outputCache)) return
 
     const outputIds = getAllActiveOutputIds()
 
@@ -192,7 +196,7 @@ export function clearDrawing() {
 }
 
 export function clearScene(specificOutputId = "") {
-    if (get(outLocked)) return
+    if (isMainLocked()) return
 
     const outputIds = specificOutputId ? [specificOutputId] : getAllActiveOutputIds()
 

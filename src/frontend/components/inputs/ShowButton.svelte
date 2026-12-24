@@ -17,6 +17,8 @@
     import T from "../helpers/T.svelte"
     import { joinTime, secondsToTime } from "../helpers/time"
     import { clearSlide } from "../output/clear"
+    import { passLock } from "../output/mainLock"
+    import { followMainScreen, showSlideOnStage, startMediaOnMain } from "../output/stageSlide"
     import { getTextSnippet, highlightText } from "../quicksearch/searchHighlight"
     import HiddenInput from "./HiddenInput.svelte"
     import MaterialButton from "./MaterialButton.svelte"
@@ -153,7 +155,16 @@
 
     async function doubleClick(e: ClickEvent) {
         if (type === "show_placeholder") return
-        if (editActive || $outLocked || e.detail.target.closest("input")) return
+        if (editActive || e.detail.target.closest("input")) return
+
+        // main screen is locked: a song starts on the stage, a picture or a video can be put on the main screen
+        if ($outLocked && !e.detail.alt && type === "show") {
+            const layout = $showsCache[id]?.settings?.activeLayout
+            const index = getLayoutRef().findIndex((a) => !a.data.disabled)
+            if (layout && index > -1) showSlideOnStage({ id, layout, index })
+            return
+        }
+        if ($outLocked && !["show", "image", "video", "player"].includes(type || "")) return
 
         let outputId: string = getActiveOutputs($outputs, false, true, true)[0]
         let currentOutput = $outputs[outputId] || {}
@@ -161,7 +172,9 @@
         if (type === "show" && $showsCache[id]?.settings && $showsCache[id].layouts[$showsCache[id].settings.activeLayout]?.slides?.length) {
             let layoutRef = getLayoutRef()
             let firstEnabledIndex = layoutRef.findIndex((a) => !a.data.disabled)
-            updateOut("active", firstEnabledIndex, layoutRef, !e.detail.alt)
+            const passesLock = $outLocked
+            passLock(() => updateOut("active", firstEnabledIndex, layoutRef, !e.detail.alt || passesLock), passesLock)
+            if (passesLock) followMainScreen()
 
             let slide = currentOutput.out?.slide || null
             if (slide?.id === id && slide?.index === firstEnabledIndex && slide?.layout === $showsCache[id].settings.activeLayout) return
@@ -181,17 +194,18 @@
             const shouldBeMuted = typeof show.muted === "boolean" ? show.muted : videoType === "background"
 
             const isStandalone = videoType === "foreground" || (videoType !== "background" && (type === "image" || !shouldLoop))
-            if (isStandalone) clearSlide(true)
-
             const out = { path: located.path, muted: shouldBeMuted, loop: shouldLoop, repeat: getPlacedRepeat(show, true), startAt: 0, type, ...mediaStyle, fit: withSettings(mediaData, settings).fit || "", isStandalone, ...(settings ? { settings, placed: getOpenedProjectRef({ id, index: index ?? undefined }) || undefined } : {}) }
 
-            setOutput("background", out)
+            startMediaOnMain(() => {
+                if (isStandalone) clearSlide(true)
+                setOutput("background", out)
+            })
         } else if (type === "pdf") {
             await playPdf({ id, type: "pdf", name: show.name }, false, false, 0)
         } else if (type === "audio") AudioPlayer.start(id, { name: show.name })
         else if (type === "overlay") setOutput("overlays", show.id, false, "", true)
         else if (type === "effect") setOutput("effects", show.id, false, "", true)
-        else if (type === "player") setOutput("background", { id, type: "player" })
+        else if (type === "player") startMediaOnMain(() => setOutput("background", { id, type: "player" }))
     }
 
     function rename(e: any) {

@@ -1,9 +1,10 @@
 import { get } from "svelte/store"
-import { activePlaylist, audioPlaylists, media, outLocked, playingAudio } from "../stores"
+import { activePlaylist, audioPlaylists, media, playingAudio } from "../stores"
 import { AudioPlayer } from "./audioPlayer"
 import { audioIsFading, clearAudio, fadeOutAudio, isAllAudioFading } from "./audioFading"
 import { customActionActivation } from "../components/actions/actions"
 import { clone, shuffleArray } from "../components/helpers/array"
+import { isMainLocked } from "../components/output/mainLock"
 
 type AudioPlaylistOptions = {
     pauseIfPlaying?: boolean
@@ -58,7 +59,7 @@ export class AudioPlaylist {
 
     static next(isEnding: boolean = false) {
         const playlist = AudioPlaylist.getActivePlaylist()
-        if (get(outLocked) || !playlist) return
+        if (isMainLocked() || !playlist) return
 
         const crossfade = Number(playlist.crossfade) || 0
         AudioPlaylist.nextInternal("", -1, { crossfade, loop: playlist.loop !== false, autoNext: isEnding ? playlist.autoNext !== false : true })
@@ -67,7 +68,7 @@ export class AudioPlaylist {
     // NT Show: back to the start of the song, or to the previous one if it just started
     static previous() {
         const playlist = AudioPlaylist.getActivePlaylist()
-        if (get(outLocked) || !playlist) return
+        if (isMainLocked() || !playlist) return
 
         const active = get(activePlaylist)
         const songs: string[] = active?.songs || []

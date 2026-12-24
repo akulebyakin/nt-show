@@ -14,7 +14,7 @@ import { defaultBibleBookNames } from "../../../converters/bebliaBible"
 import { createCategory } from "../../../converters/importHelpers"
 import { requestMain, sendMain } from "../../../IPC/main"
 import { findBestBreak, splitTextContentInHalf } from "../../../show/slides"
-import { activeProject, activeScripture, activeShow, drawerTabsData, media, notFound, outLocked, overlays, scriptureHistory, scriptures, scripturesCache, scriptureSettings, styles, templates } from "../../../stores"
+import { activeProject, activeScripture, activeShow, drawerTabsData, media, notFound, overlays, scriptureHistory, scriptures, scripturesCache, scriptureSettings, styles, templates } from "../../../stores"
 import { trackScriptureUsage } from "../../../utils/analytics"
 import { TemplateHelper } from "../../../utils/templates"
 import { getKey } from "../../../values/keys"
@@ -24,6 +24,8 @@ import { clone, removeDuplicates } from "../../helpers/array"
 import { history } from "../../helpers/history"
 import { getMediaStyle } from "../../helpers/media"
 import { getAllNormalOutputs, getFirstActiveOutput, setOutput } from "../../helpers/output"
+import { isMainLocked } from "../../output/mainLock"
+import { showSlideOnStage } from "../../output/stageSlide"
 import { checkName } from "../../helpers/show"
 import { VideoPlayer } from "../../media/video/videoPlayer"
 
@@ -297,7 +299,7 @@ export function sortScriptureSelection(selection: (string | number)[]) {
 // OUTPUT
 
 export async function playScripture() {
-    if (get(outLocked)) return
+    const stageOnly = isMainLocked()
 
     const biblesContent = await getActiveScripturesContent()
     if (!biblesContent?.length || !biblesContent[0]) return
@@ -342,7 +344,7 @@ export async function playScripture() {
     const _template = new TemplateHelper(templateId)
 
     const outputIsScripture = getFirstActiveOutput()?.out?.slide?.id === "temp"
-    if (!outputIsScripture) {
+    if (!outputIsScripture && !stageOnly) {
         // trigger action activation
         customActionActivation("scripture_start")
         // trigger template action(s)
@@ -359,7 +361,12 @@ export async function playScripture() {
 
     const [previousSlides, nextSlides] = await Promise.all([getPreviousSlides(), getNextSlides()])
 
-    setOutput("slide", { id: "temp", categoryId, tempItems, previousSlides, nextSlides, attributionString, translations: biblesContent.length, settings, customDynamicValues: slideDynamicValues[0] })
+    const scriptureSlide: any = { id: "temp", categoryId, tempItems, previousSlides, nextSlides, attributionString, translations: biblesContent.length, settings, customDynamicValues: slideDynamicValues[0] }
+    if (stageOnly) {
+        showSlideOnStage(scriptureSlide)
+        return
+    }
+    setOutput("slide", scriptureSlide)
 
     // track
     const reference = `${biblesContent[0].book} ${fullReferenceRange || biblesContent[0].chapters[0]}`.trim()

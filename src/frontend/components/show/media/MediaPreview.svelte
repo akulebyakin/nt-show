@@ -12,6 +12,8 @@
     import FloatingBadge from "../../input/FloatingBadge.svelte"
     import HoverButton from "../../inputs/HoverButton.svelte"
     import { clearSlide } from "../../output/clear"
+    import { isMainClick } from "../../output/mainLock"
+    import { startMediaOnMain } from "../../output/stageSlide"
     import Center from "../../system/Center.svelte"
     import VideoShow from "../VideoShow.svelte"
     import WebsiteShow from "../WebsiteShow.svelte"
@@ -86,12 +88,13 @@
                 <HoverButton
                     icon="play"
                     size={10}
-                    on:click={() => {
-                        if ($outLocked) return
+                    on:click={(e) => {
+                        if ($outLocked && !isMainClick(e)) return
 
-                        if (isStandalone) clearSlide(true)
-
-                        setOutput("background", { path: mediaPath, type: "image", ...mediaStyle, fit: withSettings(mediaData, settings).fit || "", isStandalone, ...(settings ? { settings, placed } : {}) })
+                        startMediaOnMain(() => {
+                            if (isStandalone) clearSlide(true)
+                            setOutput("background", { path: mediaPath, type: "image", ...mediaStyle, fit: withSettings(mediaData, settings).fit || "", isStandalone, ...(settings ? { settings, placed } : {}) })
+                        })
                     }}
                 >
                     {#if mediaStyle.fit === "blur"}

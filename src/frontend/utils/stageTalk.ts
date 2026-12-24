@@ -9,9 +9,10 @@ import { checkWindowCapture, getFirstOutput } from "../components/helpers/output
 import { getCurrentProjectIndexes, getProjectItems } from "../components/helpers/projectProgress"
 import { getGroupName, getLayoutRef } from "../components/helpers/show"
 import { _show } from "../components/helpers/shows"
+import { stageOutputs } from "../components/output/mainLock"
 import { toClient } from "../components/stage/message/screenMessage"
 import { getCustomStageLabel } from "../components/stage/stage"
-import { actions, activeProject, activeShow, events, groups, media, metronome, metronomeTimer, outputs, projects, showsCache, stageMessage, stageShows, timeFormat, timers, variables } from "../stores"
+import { actions, activeProject, activeShow, events, groups, media, metronome, metronomeTimer, projects, showsCache, stageMessage, stageShows, timeFormat, timers, variables } from "../stores"
 import { connections } from "./../stores"
 import { chatMessages, receiveChatMessage } from "../components/chat/chat"
 import { translateText } from "./language"
@@ -19,7 +20,7 @@ import { send } from "./request"
 import { arrayToObject, filterObjectArray, sendData, setConnectedState } from "./sendData"
 
 // WIP loading different paths, might cause returned base64 to be different than it should if previous thumbnail finishes after
-export async function sendBackgroundToStage(outputId, updater = get(outputs), returnPath = false) {
+export async function sendBackgroundToStage(outputId, updater = get(stageOutputs), returnPath = false) {
     const currentOutput = updater[outputId]?.out
     const next = await getNextBackground(currentOutput?.slide || null, returnPath)
     const next2 = await getNextBackground(currentOutput?.slide || null, returnPath, 2)
@@ -137,9 +138,9 @@ export const receiveSTAGE = {
         if (connectionId && stageLayout.password && get(connections).STAGE?.[connectionId]?.active !== stageId) return
 
         const sourceOutputId = stageLayout.settings?.output
-        const outputStores = get(outputs)
+        const outputStores = get(stageOutputs)
         const outputId = sourceOutputId && outputStores[sourceOutputId] ? sourceOutputId : getFirstOutput()?.id
-        const output = { ...get(outputs)[outputId], id: outputId }
+        const output = { ...get(stageOutputs)[outputId], id: outputId }
         if (!output?.out) return
 
         const outSlideId = output.out.slide?.id
@@ -162,8 +163,8 @@ export const receiveSTAGE = {
             }
 
             const sourceOutputId = stageId ? get(stageShows)[stageId]?.settings?.output : ""
-            const outputId = sourceOutputId && get(outputs)[sourceOutputId] ? sourceOutputId : getFirstOutput()?.id
-            outSlideId = get(outputs)[outputId || ""]?.out?.slide?.id || ""
+            const outputId = sourceOutputId && get(stageOutputs)[sourceOutputId] ? sourceOutputId : getFirstOutput()?.id
+            outSlideId = get(stageOutputs)[outputId || ""]?.out?.slide?.id || ""
         }
         if (!outSlideId || outSlideId === "temp") return
 
@@ -188,7 +189,7 @@ export const receiveSTAGE = {
         if (!outputId) outputId = getFirstOutput()?.id
         if (!outputId) return
 
-        const currentSlideOut = get(outputs)[outputId]?.out?.slide || null
+        const currentSlideOut = get(stageOutputs)[outputId]?.out?.slide || null
         const currentShowId = currentSlideOut?.id || ""
         const currentShowSlide = currentSlideOut?.index ?? -1
         const currentLayoutRef = getLayoutRef(currentShowId)
@@ -220,7 +221,7 @@ export const receiveSTAGE = {
         const activeProjectItem = get(activeShow)
         const activeProjectItemIndex = typeof activeProjectItem?.index === "number" ? activeProjectItem.index : -1
 
-        const currentOut = get(outputs)[outputId]?.out || {}
+        const currentOut = get(stageOutputs)[outputId]?.out || {}
         const currentProjectIndexes = getCurrentProjectIndexes(currentProjectItems, currentOut, activeProjectItemIndex)
         const projectItems = getProjectItems(currentProjectItems, get(showsCache))
 

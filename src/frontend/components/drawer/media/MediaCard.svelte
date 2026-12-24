@@ -14,6 +14,7 @@
     import { joinTimeBig } from "../../helpers/time"
     import Button from "../../inputs/Button.svelte"
     import { clearBackground, clearSlide } from "../../output/clear"
+    import { startMediaOnMain } from "../../output/stageSlide"
     import SelectElem from "../../system/SelectElem.svelte"
     import Card from "../Card.svelte"
     import MediaLoader from "./MediaLoader.svelte"
@@ -116,7 +117,8 @@
 
     let wait = false
     function click(e: any) {
-        if (e.ctrlKey || e.metaKey || e.shiftKey || $outLocked || wait || iconClicked) return
+        // a double click adds to the project here, so only Alt reaches the locked main screen
+        if (e.ctrlKey || e.metaKey || e.shiftKey || ($outLocked && !e.altKey) || wait || iconClicked) return
 
         // don't hide again when double clicking
         wait = true
@@ -132,6 +134,9 @@
             return
         }
 
+        startMediaOnMain(() => play(activeOutputs))
+    }
+    function play(activeOutputs: ReturnType<typeof getAllActiveOutputs>) {
         let videoType = getMediaLayerType(path, mediaStyle)
         let loop = contentProvider || videoType === "foreground" ? false : true
         let muted = videoType === "background" ? true : false

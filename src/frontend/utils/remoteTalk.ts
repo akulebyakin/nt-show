@@ -12,8 +12,10 @@ import { getLayoutRef } from "../components/helpers/show"
 import { updateOut } from "../components/helpers/showActions"
 import { _show } from "../components/helpers/shows"
 import { clearAll } from "../components/output/clear"
+import { controlledOutputs, isMainLocked } from "../components/output/mainLock"
+import { getStageSlide, showSlideOnStage } from "../components/output/stageSlide"
 import { REMOTE } from "./../../types/Channels"
-import { actions, actionTags, activePage, activeProject, activeShow, activeTimers, audioChannelsData, audioRouting, categories, connections, dictionary, folders, language, openedFolders, outLocked, outputs, overlayCategories, overlays, playerVideos, projects, runningActions, scriptures, serverData, shows, showsCache, sortedShowsList, styles, templateCategories, templates, theme, themes, timers, variables, variableTags } from "./../stores"
+import { actions, actionTags, activePage, activeProject, activeShow, activeTimers, audioChannelsData, audioRouting, categories, connections, dictionary, folders, language, openedFolders, outputs, overlayCategories, overlays, playerVideos, projects, runningActions, scriptures, serverData, shows, showsCache, sortedShowsList, styles, templateCategories, templates, theme, themes, timers, variables, variableTags } from "./../stores"
 import { lastClickTime } from "./common"
 import { translateText } from "./language"
 import { getPhoneFiles, openPresentation } from "./phoneFiles"
@@ -127,13 +129,14 @@ export const receiveREMOTE: any = {
         })
     },
     OUT: async (msg: any) => {
-        if (get(outLocked)) return
         // set id because convertBackgrounds might use a long time
         const currentId = uid(5)
         currentOut = currentId
 
+        // the phone changes the stage only while the main screen is locked
+        const locked = isMainLocked()
         const currentOutput = getFirstActiveOutput()
-        const out = currentOutput?.out?.slide || null
+        const out = (locked ? getStageSlide() : currentOutput?.out?.slide) || null
         let id = ""
 
         if (msg.data === "clear") {
@@ -146,6 +149,11 @@ export const receiveREMOTE: any = {
             const layout = getLayoutRef(id)
             if (msg.data.index < layout.length && msg.data.index >= 0) {
                 if (!msg.data.layout) msg.data.layout = _show(id).get("settings.activeLayout")
+                if (locked) {
+                    showSlideOnStage(msg.data)
+                    return
+                }
+
                 updateOut(msg.data.id, msg.data.index, _show(msg.data.id).layouts([msg.data.layout]).ref()[0])
                 setOutput("slide", msg.data)
             }
@@ -157,7 +165,8 @@ export const receiveREMOTE: any = {
             const layout = getLayoutRef(id)
             if (msg.data < layout.length && msg.data >= 0) {
                 const newOutSlide: any = { ...out, index: msg.data }
-                setOutput("slide", newOutSlide)
+                if (locked) showSlideOnStage(newOutSlide)
+                else setOutput("slide", newOutSlide)
             }
             msg.data = null
         } else if (out?.id === "temp") {
@@ -183,7 +192,7 @@ export const receiveREMOTE: any = {
     },
     OUT_DATA: (msg: any) => {
         const currentOutput = getFirstActiveOutput()
-        const out = clone(currentOutput?.out || {})
+        const out = clone(get(controlledOutputs)[currentOutput?.id || ""]?.out || currentOutput?.out || {})
 
         // Include player video name for online media (YouTube, Vimeo, etc.)
         if (out.background?.type === "player" && out.background?.id) {

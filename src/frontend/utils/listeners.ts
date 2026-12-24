@@ -7,6 +7,7 @@ import { getAllActiveOutputIds, getAllNormalOutputs, updateSyncedOutputs } from 
 import { loadShows } from "../components/helpers/setShow"
 import { toClient } from "../components/stage/message/screenMessage"
 import { getShowCacheId, syncCachedShows, updateCachedShow, updateCachedShows, updateShowsList } from "../components/helpers/show"
+import { stageOnly } from "../components/output/mainLock"
 import {
     $,
     actions,
@@ -37,6 +38,7 @@ import {
     metronome,
     metronomeTimer,
     openedFolders,
+    outLocked,
     outputs,
     outputSlideCache,
     overlayCategories,
@@ -215,6 +217,19 @@ export function storeSubscriber() {
         // sendData(STAGE, { channel: "SLIDES" }, true)
         // send(STAGE, ["OUTPUTS"], data)
         // sendBackgroundToStage(a)
+    })
+    // NT Show: what the stage shows while the main screen is locked
+    stageOnly.subscribe((data) => {
+        send(OUTPUT, ["STAGE_ONLY"], data)
+        sendData(STAGE, { channel: "OUT" })
+        setTimeout(() => {
+            sendData(REMOTE, { channel: "OUT" })
+            sendData(REMOTE, { channel: "OUT_DATA" })
+        })
+    })
+    // the phone sees the stage while locked, and the main screen after that
+    outLocked.subscribe(() => {
+        setTimeout(() => sendData(REMOTE, { channel: "OUT" }))
     })
     syncedOutputs.subscribe((data) => {
         send(OUTPUT, ["SYNCED_OUTPUTS"], data)
@@ -531,5 +546,6 @@ export function sendInitialOutputData() {
         send(OUTPUT, ["OUTPUTS"], get(outputs))
         // used for stage mirror data
         send(OUTPUT, ["ALL_OUTPUTS"], get(outputs))
+        send(OUTPUT, ["STAGE_ONLY"], get(stageOnly))
     }, 100)
 }

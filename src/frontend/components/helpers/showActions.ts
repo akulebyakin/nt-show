@@ -25,6 +25,8 @@ import { getCurrentTimerValue, getTimeUntilClock, playPauseGlobal } from "../dra
 import { getDynamicValue } from "../edit/scripts/itemHelpers"
 import { getTextLines } from "../edit/scripts/textStyle"
 import { clearBackground, clearOverlays, clearTimers } from "../output/clear"
+import { isMainLocked, isPassingLock, passLock, stageOutputs } from "../output/mainLock"
+import { showSlideOnStage } from "../output/stageSlide"
 import {
     activeEdit,
     activeFocus,
@@ -317,6 +319,9 @@ function randomNumber(end: number) {
 }
 
 export function updateOut(showId: string, index: number, layout: LayoutRef[], extra = true, specificOutputId = "", actionTimeout = 10) {
+    // the slide was put on the locked main screen on purpose, so its sound and macros start too
+    const passesLock = isPassingLock()
+
     if (get(activePage) !== "edit") activeEdit.set({ slide: index, items: [] })
 
     _show(showId).set({ key: "timestamps.used", value: new Date().getTime() })
@@ -439,7 +444,7 @@ export function updateOut(showId: string, index: number, layout: LayoutRef[], ex
         // mics
         if (data.mics) {
             data.mics.forEach((mic) => {
-                AudioMicrophone.start(mic.id, { name: mic.name })
+                passLock(() => AudioMicrophone.start(mic.id, { name: mic.name }), passesLock)
             })
         }
 
@@ -454,7 +459,7 @@ export function updateOut(showId: string, index: number, layout: LayoutRef[], ex
                     // don't start from 0 again if already playing
                     if (AudioPlayer.getPlaying(a.path)) return
 
-                    AudioPlayer.start(a.path, { name: a.name }, { pauseIfPlaying: false })
+                    passLock(() => AudioPlayer.start(a.path, { name: a.name }, { pauseIfPlaying: false }), passesLock)
                 })
             }, 200)
         }
@@ -494,7 +499,7 @@ export function updateOut(showId: string, index: number, layout: LayoutRef[], ex
         if (data.actions.clearAudio) clearAudio()
 
         // startShow is at the top
-        if (data.actions.audioStream) AudioPlayer.start(data.actions.audioStream, { name: "" })
+        if (data.actions.audioStream) passLock(() => AudioPlayer.start(data.actions!.audioStream!, { name: "" }), passesLock)
         // if (data.actions.sendMidi) sendMidi(_show(showId).get("midi")[data.actions.sendMidi])
         // if (data.actions.nextAfterMedia) // go to next when video/audio is finished
         if (data.actions.outputStyle) changeOutputStyle(data.actions as any)
@@ -504,7 +509,7 @@ export function updateOut(showId: string, index: number, layout: LayoutRef[], ex
     if (data.actions?.slideActions?.length) {
         // let values update
         setTimeout(() => {
-            playSlideActions(data.actions!.slideActions!, outputIds, index)
+            passLock(() => playSlideActions(data.actions!.slideActions!, outputIds, index), passesLock)
         }, actionTimeout)
     } else playOutputStyleTemplateActions(outputIds)
 
@@ -621,7 +626,8 @@ export function changeOutputStyle(data: API_output_style) {
 }
 
 function playGroup(globalGroupIds: string[], { showRef, outSlide, currentShowId }, extra = true, direction: "next" | "previous" = "next") {
-    if (!globalGroupIds.length || get(outLocked)) return
+    if (!globalGroupIds.length) return
+    const stageOnly = isMainLocked()
 
     let targetIndex
     let fallbackIndex
@@ -653,13 +659,17 @@ function playGroup(globalGroupIds: string[], { showRef, outSlide, currentShowId 
     if (outSlide?.id === currentShowId && outSlide?.layout === activeLayout && outSlide?.index === index) return
 
     // WIP duplicate of "slideClick" in Slides.svelte
-    const data = showRef[index]?.data
-    checkActionTrigger(data, index)
-    // allow custom actions to trigger first
-    setTimeout(() => {
-        setOutput("slide", { id: currentShowId, layout: activeLayout, index, line: 0 })
-        updateOut(currentShowId, index, showRef, extra, "")
-    })
+    if (stageOnly) {
+        showSlideOnStage({ id: currentShowId, layout: activeLayout, index, line: 0 })
+    } else {
+        const data = showRef[index]?.data
+        checkActionTrigger(data, index)
+        // allow custom actions to trigger first
+        setTimeout(() => {
+            setOutput("slide", { id: currentShowId, layout: activeLayout, index, line: 0 })
+            updateOut(currentShowId, index, showRef, extra, "")
+        })
+    }
 
     setTimeout(() => {
         // defocus search input
@@ -956,7 +966,7 @@ export function replaceDynamicValues(text: string, { showId, layoutId, slideInde
     if (type === "stage") {
         const stageLayoutId: string = isOutputWin ? Object.values(get(outputs))[0]?.stageOutput || id : id
         const sourceOutputId = get(stageShows)[stageLayoutId]?.settings?.output
-        const outputStores = isOutputWin ? get(allOutputs) : get(outputs)
+        const outputStores = isOutputWin ? get(allOutputs) : get(stageOutputs)
         const outputId = sourceOutputId && outputStores[sourceOutputId] ? sourceOutputId : getActiveOutputs(outputStores, false, true, true)[0]
         const outSlide = outputStores[outputId]?.out?.slide
         showId = outSlide?.id

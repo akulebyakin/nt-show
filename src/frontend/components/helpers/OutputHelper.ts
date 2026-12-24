@@ -5,8 +5,10 @@ import type { ProjectShowRef, ShowRef } from "../../../types/Projects"
 import type { LayoutRef, OutSlide, Slide } from "../../../types/Show"
 import { AudioPlayer } from "../../audio/audioPlayer"
 import { sendMain } from "../../IPC/main"
-import { activeFocus, activeProject, activeShow, focusMode, outLocked, outputs, outputSlideCache, playerVideos, projects, showsCache, special } from "../../stores"
+import { activeFocus, activeProject, activeShow, focusMode, outputs, outputSlideCache, playerVideos, projects, showsCache, special } from "../../stores"
 import { playFolder, togglePlayingMedia } from "../../utils/shortcuts"
+import { isMainLocked, stageOutputs } from "../output/mainLock"
+import { showSlideOnStage } from "../output/stageSlide"
 import { openProjectItem } from "../show/project"
 import { clone } from "./array"
 import { getAllActiveOutputIds, isOutputBound, setOutput } from "./output"
@@ -28,7 +30,9 @@ export class OutputHelper {
         lastAdvanceTime = now
         lastAdvanceSource = source
 
-        getAllActiveOutputIds().forEach((id) => {
+        // the stage has one slide for all the outputs
+        const outputIds = isMainLocked() ? getAllActiveOutputIds().slice(0, 1) : getAllActiveOutputIds()
+        outputIds.forEach((id) => {
             if (typeof e === "string") this.advanceOutput(id, e === "next" ? "ArrowRight" : "ArrowLeft")
             else this.advanceOutput(id, e.key, { slideLayers: !e.altKey })
         })
@@ -37,7 +41,8 @@ export class OutputHelper {
     // play next slide or item in project
     // continue from outputted, or play active
     static advanceOutput(outputId: string, triggerKey: string = "", options: { slideLayers?: boolean; playNext?: boolean } = {}) {
-        if (get(outLocked)) return
+        // timers and ended videos never change slides while the main screen is locked
+        if (isMainLocked() && options.playNext) return
 
         // blur to remove tab highlight from slide after clicked, and using arrows
         if (document.activeElement?.closest(".slide") && !document.activeElement?.closest(".edit")) (document.activeElement as HTMLElement).blur()
@@ -216,7 +221,7 @@ export class OutputHelper {
     }
 
     private static runSectionAction(item: ProjectShowRef | undefined) {
-        if (item?.type !== "section") return
+        if (item?.type !== "section" || isMainLocked()) return
 
         const itemSettings = item.data?.settings
         const actionId = itemSettings?.triggerAction || get(special).sectionTriggerAction
@@ -500,7 +505,7 @@ export class OutputHelper {
     }
 
     private static getOut(outputId: string) {
-        const currentOutput = get(outputs)[outputId] || {}
+        const currentOutput = get(isMainLocked() ? stageOutputs : outputs)[outputId] || {}
         let out = currentOutput.out ? { ...currentOutput.out } : {}
 
         if (this.pendingSlides[outputId]) {
@@ -520,6 +525,8 @@ export class OutputHelper {
     /////
 
     private static playSlide(outputId: string, data: OutSlide, slideLayers: boolean = true) {
+        if (isMainLocked()) return showSlideOnStage(data)
+
         this.previousOutputted = null
 
         const layout = this.getShowLayout(data)
@@ -541,7 +548,7 @@ export class OutputHelper {
     }
 
     static playItem(outputId: string, item: ShowRef | OutSlide | undefined, next: boolean, options: Options) {
-        if (!item || this.isOutputted(outputId, item, next, options)) return
+        if (!item || isMainLocked() || this.isOutputted(outputId, item, next, options)) return
 
         this.previousOutputted = null
         const out = this.getOut(outputId)

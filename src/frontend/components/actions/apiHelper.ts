@@ -31,6 +31,8 @@ import { playNextGroup, selectProjectShow, updateOut } from "../helpers/showActi
 import { _show } from "../helpers/shows"
 import { VideoPlayer } from "../media/video/videoPlayer"
 import { clearBackground, clearSlide } from "../output/clear"
+import { isMainLocked } from "../output/mainLock"
+import { getStageSlide, showSlideOnStage } from "../output/stageSlide"
 import { getPlainEditorText } from "../show/getTextEditor"
 import { getSlideGroups } from "../show/tools/groups"
 import type { API_add_to_project, API_create_project, API_create_show, API_disable_slide, API_draw_zoom, API_edit_timer, API_group, API_id_index, API_id_value, API_layout, API_media, API_move_project_item, API_output_lock, API_rearrange, API_scripture, API_seek, API_slide_index, API_toggle_id, API_toggle_specific, API_variable, API_volume } from "./api"
@@ -71,10 +73,7 @@ function setActiveShowById(showId: string) {
 
 // WIP duplicate of Preview.svelte checkGroupShortcuts()
 export function gotoGroup(dataGroupId: string) {
-    if (get(outLocked)) return
-
-    const currentOutput = getFirstActiveOutput()
-    const outSlide = currentOutput?.out?.slide
+    const outSlide = isMainLocked() ? getStageSlide() : getFirstActiveOutput()?.out?.slide
     const currentShowId = outSlide?.id || (get(activeShow) !== null ? (get(activeShow)!.type === undefined || get(activeShow)!.type === "show" ? get(activeShow)!.id : null) : null)
     if (!currentShowId) return
 
@@ -250,15 +249,18 @@ export function selectSlideByName(name: string) {
 }
 // WIP duplicate of Slides.svelte:57 (slideClick)
 function outputSlide(showRef, data: API_slide_index) {
-    if (get(outLocked)) return
+    // the stage shows the slides while the main screen is locked
+    const stageOnly = isMainLocked()
 
     // don't output if already outputted
-    const outSlide = getFirstActiveOutput()?.out?.slide
+    const outSlide = stageOnly ? getStageSlide() : getFirstActiveOutput()?.out?.slide
     if (outSlide?.id === data.showId && outSlide?.layout === data.layoutId && outSlide?.index === data.index) return
 
     const showId = data.showId || get(activeShow)?.id || ""
-    updateOut(showId, data.index, showRef)
     const activeLayout = _show(showId).get("settings.activeLayout")
+    if (stageOnly) return showSlideOnStage({ id: showId, layout: data.layoutId || activeLayout, index: data.index, line: 0 })
+
+    updateOut(showId, data.index, showRef)
     setOutput("slide", { id: showId, layout: data.layoutId || activeLayout, index: data.index, line: 0 })
 }
 
@@ -310,7 +312,7 @@ export async function disableSlide(data: API_disable_slide) {
 }
 
 export function selectEffectById(id: string) {
-    if (get(outLocked)) return
+    if (isMainLocked()) return
 
     setOutput("effects", id, false, "", true)
 }
@@ -319,7 +321,7 @@ function getSortedOverlays() {
     return sortByName(keysToID(get(overlays)))
 }
 export function selectOverlayByIndex(index: number) {
-    if (get(outLocked)) return
+    if (isMainLocked()) return
 
     const sortedOverlays = getSortedOverlays()
     const overlayId = sortedOverlays[index]?.id
@@ -328,7 +330,7 @@ export function selectOverlayByIndex(index: number) {
     setOutput("overlays", overlayId, false, "", true)
 }
 export function selectOverlayByName(name: string) {
-    if (get(outLocked)) return
+    if (isMainLocked()) return
 
     if (name.includes("{")) name = getDynamicValue(name)
     const sortedOverlays = sortByClosestMatch(getSortedOverlays(), name)
@@ -338,7 +340,7 @@ export function selectOverlayByName(name: string) {
     setOutput("overlays", overlayId, false, "", true)
 }
 export function selectOverlayById(id: string) {
-    if (get(outLocked)) return
+    if (isMainLocked()) return
 
     setOutput("overlays", id, false, "", true)
 }
@@ -404,7 +406,7 @@ export function toggleOutputRecording(data: API_toggle_id = {}) {
 // AUDIO
 
 export function startPlaylistByName(name: string) {
-    if (get(outLocked)) return
+    if (isMainLocked()) return
 
     if (name.includes("{")) name = getDynamicValue(name)
     const sortedPlaylists = sortByClosestMatch(keysToID(get(audioPlaylists)), name)
@@ -547,7 +549,7 @@ export function getTimersDetailed() {
 }
 
 export function pauseTimerById(id: string) {
-    if (get(outLocked)) return
+    if (isMainLocked()) return
 
     const timer = get(timers)[id]
     if (!timer) return
@@ -563,7 +565,7 @@ export function pauseTimerById(id: string) {
 }
 
 export function pauseTimerByName(name: string) {
-    if (get(outLocked)) return
+    if (isMainLocked()) return
 
     if (name.includes("{")) name = getDynamicValue(name)
     const timersList = sortByClosestMatch(keysToID(get(timers)), name)
@@ -574,7 +576,7 @@ export function pauseTimerByName(name: string) {
 }
 
 export function stopTimerById(id: string) {
-    if (get(outLocked)) return
+    if (isMainLocked()) return
 
     const timer = get(timers)[id]
     if (!timer) return
@@ -587,7 +589,7 @@ export function stopTimerById(id: string) {
 }
 
 export function stopTimerByName(name: string) {
-    if (get(outLocked)) return
+    if (isMainLocked()) return
 
     if (name.includes("{")) name = getDynamicValue(name)
     const timersList = sortByClosestMatch(keysToID(get(timers)), name)
@@ -767,7 +769,7 @@ export async function startScripture(data: API_scripture) {
 // MEDIA
 
 export function playMedia(data: API_media) {
-    if (get(outLocked)) return
+    if (isMainLocked()) return
 
     const mediaType = data.data?.type
     const extension = getMediaType(getExtension(data.path))
@@ -798,7 +800,7 @@ export function playMedia(data: API_media) {
 }
 
 export function videoSeekTo(data: API_seek) {
-    if (get(outLocked)) return
+    if (isMainLocked()) return
 
     const outputId = data.id || getFirstActiveOutput()?.id || ""
     const bg = get(outputs)[outputId]?.out?.background
@@ -809,7 +811,7 @@ export function videoSeekTo(data: API_seek) {
 }
 
 export function toggleMediaLoop() {
-    if (get(outLocked)) return
+    if (isMainLocked()) return
 
     const activeOutput = getFirstActiveOutput()
     if (!activeOutput) return
@@ -829,7 +831,7 @@ export function getMediaLoopState(): boolean {
 }
 
 export function toggleMediaMute() {
-    if (get(outLocked)) return
+    if (isMainLocked()) return
 
     const activeOutput = getFirstActiveOutput()
     if (!activeOutput) return
@@ -844,19 +846,19 @@ export function toggleMediaMute() {
 // AUDIO
 
 export function playAudio(data: API_media) {
-    if (get(outLocked)) return
+    if (isMainLocked()) return
     AudioPlayer.start(data.path, { name: removeExtension(getFileName(data.path)) })
 }
 export function pauseAudio(data: API_media) {
-    if (get(outLocked)) return
+    if (isMainLocked()) return
     AudioPlayer.pause(data.path)
 }
 export function stopAudio(data: API_media) {
-    if (get(outLocked)) return
+    if (isMainLocked()) return
     clearAudio(data.path, { clearPlaylist: true, commonClear: true })
 }
 export function audioSeekTo(data: API_seek) {
-    if (get(outLocked)) return
+    if (isMainLocked()) return
     const audioPath = AudioPlayer.getAllPlaying()[0]
     AudioPlayer.setTime(audioPath, data.seconds)
 }
@@ -908,7 +910,7 @@ export function muteChannel(data: API_toggle_id) {
 // TIMERS
 
 export function timerSeekTo(data: API_seek) {
-    if (get(outLocked)) return
+    if (isMainLocked()) return
 
     const timerId = data.id || get(activeTimers)[0]?.id
     const currentTimer = get(timers)[timerId]
@@ -928,7 +930,7 @@ export function timerSeekTo(data: API_seek) {
 }
 
 export function timerSeekAdd(data: API_seek) {
-    if (get(outLocked)) return
+    if (isMainLocked()) return
 
     const timerId = data.id || get(activeTimers)[0]?.id
     const currentTimer = get(timers)[timerId]
