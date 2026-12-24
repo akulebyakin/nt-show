@@ -18,6 +18,8 @@ import { history } from "../helpers/history"
 import { getExtension, getFileName, getMediaLayerType, getMediaStyle, getMediaType, removeExtension } from "../helpers/media"
 import { getLayoutRef, isSlideLocked } from "../helpers/show"
 import { _show } from "../helpers/shows"
+import { withPlaceSettings } from "../helpers/placedMedia"
+import { isSameSettings } from "../helpers/placedMediaData"
 import { getLightSettings } from "../light/lightData"
 import type { ContextMenuItem } from "./contextMenus"
 import { hasQuickAction, opensSlide, replaceQuickAction, setQuickAction } from "./quickActionData"
@@ -135,14 +137,15 @@ function setBackground(path: string, indexes: number[]) {
     const isForeground = getMediaLayerType(path, getMediaStyle(get(media)[path], undefined)) === "foreground"
 
     // the same as dropping the file onto the slide
-    const newMedia: any = { path, name: removeExtension(getFileName(path)), type }
+    let newMedia: any = { path, name: removeExtension(getFileName(path)), type }
     if (type === "video") Object.assign(newMedia, { muted: !isForeground, loop: !isForeground })
     if (isForeground) newMedia.videoType = "foreground"
+    newMedia = withPlaceSettings(newMedia, path)
 
     const existing = _show()
         .media()
         .get()
-        .find((a) => a.path === path)
+        .find((a) => a.path === path && isSameSettings(a.settings, newMedia.settings) && (a.repeat ?? null) === (newMedia.repeat ?? null))
     const mediaId = existing?.key || _show().media().add(newMedia)
 
     history({ id: "SHOW_LAYOUT", newData: { key: "background", data: mediaId, indexes } })

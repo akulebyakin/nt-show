@@ -9,8 +9,9 @@
     import { joinTime, secondsToTime } from "../helpers/time"
     import PanelSection from "../main/PanelSection.svelte"
     import { clearSlide } from "../output/clear"
+    import { getPlacedRepeat } from "../media/video/videoRepeatData"
 
-    type QueueVideo = { path: string; name: string; from: string; loop?: boolean; muted?: boolean; isBackground: boolean }
+    type QueueVideo = { path: string; name: string; from: string; loop?: boolean; repeat: boolean | null; muted?: boolean; isBackground: boolean }
 
     $: projectItems = $projects[$activeProject || ""]?.shows || []
 
@@ -24,7 +25,7 @@
 
         items.forEach((item) => {
             if (item.type === "video") {
-                if (!videos.has(item.id)) videos.set(item.id, { path: item.id, name: item.name || removeExtension(getFileName(item.id)), from: "", loop: item.loop, muted: item.muted, isBackground: false })
+                if (!videos.has(item.id)) videos.set(item.id, { path: item.id, name: item.name || removeExtension(getFileName(item.id)), from: "", loop: item.loop, repeat: getPlacedRepeat(item, true), muted: item.muted, isBackground: false })
                 return
             }
             if (item.type && item.type !== "show") return
@@ -32,7 +33,7 @@
             const show = cache[item.id]
             Object.values(show?.media || {}).forEach((a) => {
                 if (a.type !== "video" || !a.path || videos.has(a.path)) return
-                videos.set(a.path, { path: a.path, name: removeExtension(getFileName(a.path)), from: show.name, loop: a.loop !== false, muted: a.muted !== false, isBackground: true })
+                videos.set(a.path, { path: a.path, name: removeExtension(getFileName(a.path)), from: show.name, loop: a.loop !== false, repeat: getPlacedRepeat(a), muted: a.muted !== false, isBackground: true })
             })
         })
 
@@ -67,7 +68,7 @@
         if (isStandalone) clearSlide(true)
 
         const style = getMediaStyle(data, $styles[getFirstActiveOutput()?.style || ""])
-        setOutput("background", { type: "video", path: video.path, name: video.name, loop, muted: video.muted ?? isBackground, ...style, fit: data?.fit || "", isStandalone })
+        setOutput("background", { type: "video", path: video.path, name: video.name, loop, repeat: video.repeat, muted: video.muted ?? isBackground, ...style, fit: data?.fit || "", isStandalone })
     }
 </script>
 

@@ -114,6 +114,8 @@ import { clone, removeDuplicates, sortObjectNumbers } from "../helpers/array"
 import { copy, cut, deleteAction, duplicate, paste, selectAll } from "../helpers/clipboard"
 import { history, redo, undo } from "../helpers/history"
 import { getExtension, getFileName, getMediaLayerType, getMediaStyle, getMediaType, removeExtension, splitPath } from "../helpers/media"
+import { setFileRepeat } from "../media/video/videoRepeat"
+import { resolveRepeat } from "../media/video/videoRepeatData"
 import { defaultOutput, getCurrentStyle, getFirstActiveOutput, isOutputBound, resolveOutputId, setOutput, toggleOutput, toggleOutputs, updateActiveSceneOutputs } from "../helpers/output"
 import { select } from "../helpers/select"
 import { bindSlidesToOutput, checkName, formatToFileName, getLayoutRef, openShow, removeTemplatesFromShow, updateShowsList } from "../helpers/show"
@@ -1775,6 +1777,13 @@ const clickActions = {
             })
             return a
         })
+    },
+    repeat_video: (obj: ObjData) => {
+        const paths: string[] = (obj.sel?.data || []).map((a) => a.path || a.id).filter((a) => a && getMediaType(getExtension(a)) === "video")
+        if (!paths.length) return
+
+        const repeat = !resolveRepeat(get(media)[paths[0]]?.loop, true, get(special).backgroundVideoEnd)
+        setFileRepeat(paths, repeat)
     },
     effects_library_add: (obj: ObjData) => {
         if (!obj.sel) return

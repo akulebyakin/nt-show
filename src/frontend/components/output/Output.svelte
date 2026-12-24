@@ -9,7 +9,7 @@
     import type { OutData } from "../../../types/Output"
     import type { Styles } from "../../../types/Settings"
     import type { AnimationData, Item, LayoutRef, OutBackground, OutScene, OutSlide, Slide, SlideData, Template, Overlays as TOverlays, Transition } from "../../../types/Show"
-    import { allOutputs, colorbars, currentWindow, draw, drawSettings, drawTool, effects, media, outputs, overlays, showsCache, styles, templates, transitionData } from "../../stores"
+    import { allOutputs, colorbars, currentWindow, draw, drawSettings, drawTool, effects, media, outputs, overlays, showsCache, special, styles, templates, transitionData } from "../../stores"
     import { wait } from "../../utils/common"
     import { custom } from "../../utils/transitions"
     import Draw from "../draw/Draw.svelte"
@@ -17,6 +17,7 @@
     import { defaultLayers, getCurrentStyle, getMetadata, getOutputLines, getOutputTransitions, getResolution, getSlideFilter, getStyleTemplate, setTemplateStyle } from "../helpers/output"
     import { _show } from "../helpers/shows"
     import Image from "../media/Image.svelte"
+    import { resolveRepeat } from "../media/video/videoRepeatData"
     import Zoomed from "../slide/Zoomed.svelte"
     import { updateAnimation } from "./animation"
     import EffectOutput from "./effects/EffectOutput.svelte"
@@ -348,7 +349,7 @@
     // background image
     $: styleBackground = currentStyle?.clearStyleBackgroundOnText && (slide || background) ? "" : currentStyle?.backgroundImage || ""
     $: styleBackgroundData = { path: styleBackground, ...($media[styleBackground] || {}), loop: true, settings: resolveSettings($media[styleBackground], currentStyle?.backgroundSettings) }
-    $: templateBackgroundData = { path: templateBackground, loop: true, ...($media[templateBackground] || {}), settings: resolveSettings($media[templateBackground], styleTemplate?.settings?.backgroundSettings) }
+    $: templateBackgroundData = { path: templateBackground, ...($media[templateBackground] || {}), loop: resolveRepeat($media[templateBackground]?.loop, true, $special.backgroundVideoEnd), settings: resolveSettings($media[templateBackground], styleTemplate?.settings?.backgroundSettings) }
     $: backgroundData = templateBackground ? templateBackgroundData : background
 
     // remove slide transition when replaced by "standalone" media (drawn below slide)

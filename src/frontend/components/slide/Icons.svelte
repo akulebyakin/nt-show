@@ -1,7 +1,7 @@
 <script lang="ts">
     import type { Media, Slide, SlideData } from "../../../types/Show"
     import { AudioPlayer } from "../../audio/audioPlayer"
-    import { activeShow, activeTimers, outputs, shows } from "../../stores"
+    import { activeShow, activeTimers, outputs, shows, special } from "../../stores"
     import { newToast } from "../../utils/common"
     import { translateText } from "../../utils/language"
     import { getAccess } from "../../utils/profile"
@@ -10,6 +10,7 @@
     import { history } from "../helpers/history"
     import Icon from "../helpers/Icon.svelte"
     import { getExtension, getFileName, removeExtension } from "../helpers/media"
+    import { getPlacedRepeat, resolveRepeat } from "../media/video/videoRepeatData"
     import { _show } from "../helpers/shows"
     import { joinTime, secondsToTime } from "../helpers/time"
     import Button from "../inputs/Button.svelte"
@@ -18,7 +19,6 @@
     export let timer: number[]
     export let layoutSlide: SlideData
     export let background: Media | null
-    export let backgroundCount = 0
     export let duration: number
     export let columns: number
     export let index: number
@@ -27,7 +27,7 @@
     $: videoDuration = duration ? joinTime(secondsToTime(duration)) : null
     $: isVideo = background?.path ? videoExtensions.includes(getExtension(background.path)) : false
     $: muted = background?.muted !== false
-    $: looping = background?.loop !== false
+    $: looping = resolveRepeat(getPlacedRepeat(background), background?.loop !== false, $special.backgroundVideoEnd)
 
     $: nextTimer = (layoutSlide.nextTimer || 0) > 0 ? (layoutSlide.nextTimer! > 59 ? joinTime(secondsToTime(layoutSlide.nextTimer!)) : layoutSlide.nextTimer + "s") : null
     $: transition = layoutSlide?.transition || layoutSlide?.mediaTransition
@@ -74,7 +74,7 @@
 
         _show()
             .media([layoutSlide.background || ""])
-            .set({ key: "loop", value: false })
+            .set({ key: "repeat", value: false })
     }
 
     function resetTimer() {
@@ -206,10 +206,10 @@
             </div>
         </div>
     {/if}
-    {#if background && looping && isVideo && backgroundCount > 1}
+    {#if background && looping && isVideo}
         <div>
             <div class="button">
-                <Button style="padding: 3px;{layoutSlide.actions?.nextAfterMedia ? 'opacity: 0.5;' : ''}" redHover title={translateText("media._loop")} {zoom} on:click={() => removeLoop()}>
+                <Button style="padding: 3px;{layoutSlide.actions?.nextAfterMedia ? 'opacity: 0.5;' : ''}" redHover title={translateText("nt.repeat_on")} {zoom} on:click={() => removeLoop()}>
                     <Icon id="loop" size={0.9} white />
                 </Button>
             </div>

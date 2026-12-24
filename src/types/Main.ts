@@ -208,7 +208,7 @@ export interface MediaStyle {
     audioType?: AudioType // default | "music" | "effect"
     favourite?: boolean
     audio?: boolean
-    loop?: boolean // audio
+    loop?: boolean // audio / repeat choice of a video, for the places it is added to
     volume?: number // audio
     pitch?: number // audio
     tempo?: number // audio
