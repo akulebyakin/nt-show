@@ -62,8 +62,10 @@ export function clampPlaybackRate(rate: number): number {
  */
 export function syncVideoToAudio(vid: HTMLVideoElement | null, targetTime: number | undefined, lastSyncedTime: number | null, isSoftLoop = false, targetPlaybackRate = 1, isFadingOut = false, shouldBePaused?: boolean): void {
     if (!vid || targetTime === undefined) return
+    // the picture can end slightly before the clock: stay on the last frame instead of starting over
+    const endedJustNow = vid.ended && !vid.loop && targetTime > vid.duration - 1
     // If the video should be playing but got paused (e.g. after a decoder stall or interrupted seek), resume it
-    if (shouldBePaused === false && vid.paused && !isFadingOut && !vid.error && vid.readyState >= 2) {
+    if (shouldBePaused === false && vid.paused && !endedJustNow && !isFadingOut && !vid.error && vid.readyState >= 2) {
         vid.play().catch(() => {})
     }
     if (vid.readyState < 2 || vid.seeking) {

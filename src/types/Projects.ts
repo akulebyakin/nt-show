@@ -27,6 +27,7 @@ export interface ProjectShowRef extends ShowRef {
     layoutInfo?: { [key: string]: any }
     muted?: boolean
     loop?: boolean
+    repeat?: boolean
     filter?: any[]
     settings?: MediaSettings // volume, speed, filters... from when it was added
     notes?: string

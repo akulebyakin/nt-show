@@ -6,6 +6,7 @@ import type { Projects, ProjectShowRef, ShowRef } from "../../../types/Projects"
 import type { OutBackground } from "../../../types/Show"
 import { activeProject, editingProjectTemplate, media, outputs, projects, projectTemplates, showsCache, styles } from "../../stores"
 import { VideoPlayer } from "../media/video/videoPlayer"
+import { copyFileRepeat } from "../media/video/videoRepeat"
 import { clone } from "./array"
 import { pickSettings, resolveSettings, settingsForNewPlace } from "./placedMediaData"
 import { _show } from "./shows"
@@ -26,8 +27,9 @@ export function getNewPlaceSettings(path: string | undefined): MediaSettings | u
     return settingsForNewPlace(get(media)[path || ""])
 }
 
-/** adds the current settings to a new slide background or playlist item, if it has none */
+/** adds the current settings and the repeat choice to a new slide background or playlist item, if it has none */
 export function withPlaceSettings<T extends object>(place: T & { settings?: MediaSettings }, path: string | undefined): T & { settings?: MediaSettings } {
+    place = { ...copyFileRepeat(path, (place as { type?: string }).type), ...place }
     if (place.settings) return place
     const settings = getNewPlaceSettings(path)
     return settings ? { ...place, settings } : place

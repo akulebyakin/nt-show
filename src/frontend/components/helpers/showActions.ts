@@ -76,6 +76,7 @@ import { getCustomMetadata, getGroupName, getLayoutRef } from "./show"
 import { _show } from "./shows"
 import { addZero, getMonthName, getWeekday, joinTime, joinTimeBig, secondsToTime } from "./time"
 import { stopTimers } from "./timerTick"
+import { getPlacedRepeat } from "../media/video/videoRepeatData"
 
 const getProjectIndex = {
     next: (index: number | null, items: ProjectShowRef[]) => {
@@ -402,7 +403,7 @@ export function updateOut(showId: string, index: number, layout: LayoutRef[], ex
 
             const ownSettings = isSlideBg ? _show(showId).slides([layout[index].id]).get()?.[0]?.settings?.backgroundSettings : bg?.settings
             const settings = resolveSettings(m?.data, ownSettings)
-            const isPlaying = m?.path === outputBg?.path && isSameSettings(settings, outputBg?.settings || pickSettings(m?.data))
+            const isPlaying = m?.path === outputBg?.path && isSameSettings(settings, outputBg?.settings || pickSettings(m?.data)) && (outputBg?.repeat ?? null) === getPlacedRepeat(bg)
 
             if (bg && m && !isPlaying) {
                 const name = bg.name || get(playerVideos)[bgPath]?.name || removeExtension(getFileName(m.path))
@@ -427,6 +428,7 @@ export function updateOut(showId: string, index: number, layout: LayoutRef[], ex
                     cameraGroup: bg.cameraGroup || "",
                     id: bg.id || m.path, // path = cameras
                     loop,
+                    repeat: getPlacedRepeat(bg),
                     muted,
                     ...mediaStyle,
                     isStandalone,

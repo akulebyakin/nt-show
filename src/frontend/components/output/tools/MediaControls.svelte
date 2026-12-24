@@ -155,7 +155,7 @@
 
                 <div class="divider" />
 
-                <MaterialButton title={"media._loop" + (videoData.loop !== false ? ": settings.enabled" : "")} on:click={toggleLoop}>
+                <MaterialButton title={videoData.loop ? "nt.repeat_on" : "nt.repeat_off"} on:click={toggleLoop}>
                     <Icon id="loop" white={!videoData.loop} size={1.3} />
                 </MaterialButton>
 
@@ -192,7 +192,7 @@
                         <Icon id="forward_10" white size={1.2} />
                     </Button>
                 {/if}
-                <Button center title={translateText("media._loop" + (videoData.loop ? ": settings.enabled" : ""))} on:click={toggleLoop}>
+                <Button center title={translateText(videoData.loop ? "nt.repeat_on" : "nt.repeat_off")} on:click={toggleLoop}>
                     <Icon id="loop" white={!videoData.loop} size={1.2} />
                 </Button>
                 <Button center title={translateText(videoData.muted === false ? "actions.mute" : "actions.unmute")} disabled={$outLocked} on:click={toggleMute}>

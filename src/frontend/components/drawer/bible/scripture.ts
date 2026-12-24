@@ -27,6 +27,7 @@ import { getAllNormalOutputs, getFirstActiveOutput, setOutput } from "../../help
 import { isMainLocked } from "../../output/mainLock"
 import { showSlideOnStage } from "../../output/stageSlide"
 import { checkName } from "../../helpers/show"
+import { VideoPlayer } from "../../media/video/videoPlayer"
 
 const SCRIPTURE_API_URL = "https://api.churchapps.org/content/bibles"
 
@@ -383,6 +384,10 @@ export async function playScripture() {
 
     // get style (for media "fit")
     const currentOutput = getFirstActiveOutput()
+
+    // don't start a finished background video again on every verse
+    if (currentOutput?.out?.background?.path === templateBackground && VideoPlayer.isAtEnd(templateBackground, currentOutput.id)) return
+
     const currentStyle = get(styles)[currentOutput?.style || ""] || {}
 
     const mediaSettings = getPlaceSettings(templateBackground, _template.getSetting("backgroundSettings"))

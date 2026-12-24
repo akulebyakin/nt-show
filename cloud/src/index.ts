@@ -25,7 +25,7 @@ export interface Env {
 
 type Role = MemberInfo["role"]
 const ROLES: Role[] = ["owner", "editor", "viewer"]
-const VERSION = "0.3.1"
+const VERSION = "0.4.0"
 
 // single uploads up to 95 MB, bigger files use multipart uploads (parts of 5 MB to 95 MB)
 const MAX_SINGLE_UPLOAD = 95 * 1024 * 1024

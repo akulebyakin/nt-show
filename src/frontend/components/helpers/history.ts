@@ -134,7 +134,7 @@ export function history(obj: History, shouldUndo: null | boolean = null) {
                         const existing = _show(showID)
                             .media()
                             .get()
-                            .find((a) => a.path === newMedia.path && isSameSettings(a.settings, newMedia.settings))
+                            .find((a) => a.path === newMedia.path && isSameSettings(a.settings, newMedia.settings) && (a.repeat ?? null) === (newMedia.repeat ?? null))
                         if (existing) bgid = existing.key
                         if (!bgid) bgid = _show(showID).media().add(newMedia)
 
