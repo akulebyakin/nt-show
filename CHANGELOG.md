@@ -2,7 +2,7 @@
 
 A short summary of what changes in each NT Show version. The same text goes into the GitHub release notes.
 
-## Next version
+## 0.1.3 — December 24, 2026
 
 - **Lock the main screen and keep working on the stage.** Press the lock under the main preview (Ctrl+L or Cmd+L). A click on a slide, the arrow keys, the phone and MIDI cues now change only the stage screen, and the main screen stays as it is: for example, a video plays for the church while the singers see the lyrics. To put something on the main screen on purpose, double-click it or click it with Alt held. Pictures and videos from the service list go there without the lyrics, and the stage keeps its text. The slide on the stage has a yellow frame, the one on the main screen a red one. Music and macros of a slide shown only on the stage do not start, except macros that switch the stage mode. After unlocking, the stage follows the main screen again. Without the lock everything works as before.
 - **Control the lights in Lightkey.** A new "Light" section on the right side of the main screen: scenes as buttons, overall brightness and a blackout button. Connect once: NT Show looks for Lightkey on the network by itself, or enter the address of that Mac. Add scenes by typing their names or by pasting addresses copied in Lightkey. A new scene turns off the previous one, and you can set your own fade time. The same scenes, brightness and blackout work on slides (right-click, "Quick actions", "Change the lighting") and in macros, so also from the phone. Lightkey does not tell NT Show what is on: the highlighted scene is the last one started from NT Show.
