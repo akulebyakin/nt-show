@@ -12,6 +12,7 @@
     import Top from "./components/main/Top.svelte"
     import OutputsPage from "./components/outputs/OutputsPage.svelte"
     import Preview from "./components/output/preview/Preview.svelte"
+    import QuickPanel from "./components/output/preview/QuickPanel.svelte"
     import SettingsTabs from "./components/settings/SettingsTabs.svelte"
     import Library from "./components/show/Library.svelte"
     import Projects from "./components/show/Projects.svelte"
@@ -40,6 +41,7 @@
         previousId = $activeShow?.id
     }
 
+    $: isShowOpen = !!$activeShow && ($activeShow.type === "show" || $activeShow.type === undefined) && !$focusMode
     // a picture or video is open: show its settings
     $: isMediaOpen = ($activeShow?.type === "video" || $activeShow?.type === "image") && !$focusMode
 </script>
@@ -114,20 +116,17 @@
                 <div class="right" class:row={width > DEFAULT_WIDTH * 1.8} class:scroll={page === "show" && width <= DEFAULT_WIDTH * 1.8} class:hasMediaTools={isMediaOpen}>
                     <Preview />
                     {#if page === "show"}
-                        {#if $activeShow && ($activeShow.type === "show" || $activeShow.type === undefined) && !$focusMode}
+                        {#if isShowOpen}
+                            <!-- in a narrow column they are in the quick panel -->
                             {#if width > DEFAULT_WIDTH * 1.8}
                                 <ShowTools />
-                            {:else}
-                                <PanelSection id="showTools" class="showTools" title="nt.show_tools" collapsible closedByDefault>
-                                    <div class="showToolsContent"><ShowTools /></div>
-                                </PanelSection>
                             {/if}
                         {:else if isMediaOpen}
                             {#if width > DEFAULT_WIDTH * 1.8}
                                 <LazyLoad component={() => import("./components/edit/MediaPreviewTools.svelte")} show />
                             {:else}
                                 <PanelSection id="mediaTools" class="mediaTools" title="nt.background_settings" collapsible>
-                                    <div class="showToolsContent mediaToolsContent"><LazyLoad component={() => import("./components/edit/MediaPreviewTools.svelte")} show /></div>
+                                    <div class="mediaToolsContent"><LazyLoad component={() => import("./components/edit/MediaPreviewTools.svelte")} show /></div>
                                 </PanelSection>
                             {/if}
                         {/if}
@@ -155,6 +154,10 @@
                         <LazyLoad component={() => import("./components/settings/SettingsTools.svelte")} show={page === "settings"} />
                     {/if}
                 </div>
+
+                {#if page === "show"}
+                    <QuickPanel hasShowTools={isShowOpen && width <= DEFAULT_WIDTH * 1.8} />
+                {/if}
             </Resizeable>
         {/if}
     </div>
@@ -232,8 +235,9 @@
         flex-direction: row-reverse;
     }
 
-    /* NT Show: all sections of the show page are in one scrolling column */
+    /* NT Show: the previews of the show page scroll above the quick panel */
     .right.scroll {
+        min-height: 0;
         justify-content: flex-start;
         gap: 12px;
         padding: 14px;
@@ -249,15 +253,12 @@
     .right.scroll :global(.mediaTools) {
         order: 1;
     }
-    .showToolsContent {
+    .mediaToolsContent {
         position: relative;
-        height: 340px;
+        height: 480px;
         border: 1px solid var(--border);
         border-radius: 6px;
         overflow: hidden;
-    }
-    .showToolsContent.mediaToolsContent {
-        height: 480px;
     }
 
     .right :global(.border) {

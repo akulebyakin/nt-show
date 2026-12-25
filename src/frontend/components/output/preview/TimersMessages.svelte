@@ -39,7 +39,7 @@
     }
 </script>
 
-<PanelSection id="timers" title="nt.timers_messages" collapsible>
+<PanelSection id="timers" title="nt.timers_messages">
     <button slot="actions" class="add" disabled={readOnly} data-title={translateText("new.timer")} on:click={() => activePopup.set("timer")}>
         <Icon id="add" size={0.9} white />
     </button>
@@ -99,8 +99,6 @@
         display: flex;
         flex-direction: column;
         gap: 6px;
-        max-height: 190px;
-        overflow-y: auto;
     }
 
     .item {

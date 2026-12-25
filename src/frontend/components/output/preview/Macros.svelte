@@ -41,7 +41,7 @@
 </script>
 
 {#if profile.global !== "none"}
-    <PanelSection id="macros" title="nt.macros" collapsible>
+    <PanelSection id="macros" title="nt.macros">
         <button slot="actions" class="add" disabled={readOnly} data-title={translateText("new.action")} on:click={newMacro}>
             <Icon id="add" size={0.9} white />
         </button>
@@ -100,11 +100,9 @@
         display: grid;
         grid-template-columns: repeat(auto-fill, minmax(120px, 1fr));
         gap: 6px;
-        max-height: 190px;
         /* room for the outline of a selected macro */
         margin: -2px;
         padding: 2px;
-        overflow-y: auto;
     }
     .list > div {
         min-width: 0;

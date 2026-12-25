@@ -35,7 +35,7 @@
 </script>
 
 {#if profile.global !== "none"}
-    <PanelSection id="lights" title="nt.light" collapsible closedByDefault={!settings.host}>
+    <PanelSection id="lights" title="nt.light">
         <button slot="actions" class="setup" disabled={readOnly} data-title={translateText("nt.light_set_up")} on:click={setUp}>
             <Icon id="settings" size={0.9} white />
         </button>
@@ -91,8 +91,6 @@
         display: grid;
         grid-template-columns: repeat(auto-fill, minmax(120px, 1fr));
         gap: 6px;
-        max-height: 190px;
-        overflow-y: auto;
     }
 
     .scene {
