@@ -840,7 +840,7 @@ export function getResolution(initial: Resolution | undefined | null = null, _up
     if (initial?.width) return initial
 
     if (!outputId) outputId = getFirstActiveOutput()?.id || ""
-    const currentOutput = get(outputs)[outputId]
+    const currentOutput = get(outputs)[outputId] || get(allOutputs)[outputId] // an output window only has its own output
 
     if (currentOutput?.stageOutput) return currentOutput.bounds ?? DEFAULT_BOUNDS
 
@@ -878,7 +878,7 @@ export const DEFAULT_BOUNDS = { width: 1920, height: 1080 }
 const outputResolutionCache = new Map<string, Resolution>()
 
 export function getOutputResolution(outputId: string, _updater = get(outputs), scaled = false, styleIdOverride = "", _stylesUpdater = get(styles)) {
-    const currentOutput = _updater[outputId]
+    const currentOutput = _updater[outputId] || get(allOutputs)[outputId]
     const effectiveStyleId = styleIdOverride || currentOutput?.style || ""
     const currentStyle = effectiveStyleId ? _stylesUpdater[effectiveStyleId] : null
     const styleRatioVal: any = currentStyle?.aspectRatio || currentStyle?.resolution
