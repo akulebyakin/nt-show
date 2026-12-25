@@ -30,6 +30,7 @@
     import Movebox from "../system/Movebox.svelte"
     import SlideNotes from "./items/SlideNotes.svelte"
     import SlideText from "./items/SlideText.svelte"
+    import { getBoxSize } from "./mirrorBox"
     import { getCustomStageLabel, getSlideTextItems, stageItemToItem, updateStageShow } from "./stage"
     import StageLayout from "./StageLayout.svelte"
 
@@ -477,7 +478,7 @@
                             <StageLayout outputId={outputWindowId} stageId={($outputs[outputWindowId] || $allOutputs[outputWindowId])?.stageOutput} edit={false} disableStagePreview={true} />
                         {/if}
                     {:else if ($outputs[outputWindowId] || $allOutputs[outputWindowId])?.enabled !== false}
-                        <Output outputId={outputWindowId} mirror onStage style="width: 100%; height: 100%;" />
+                        <Output outputId={outputWindowId} mirror onStage stageBox={getBoxSize(customStyle)} />
                     {/if}
 
                     {#if item.currentOutput?.showLabel}
