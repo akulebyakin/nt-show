@@ -1,7 +1,5 @@
 <script lang="ts">
-    import { AudioPlayer } from "../../../audio/audioPlayer"
-    import { pickMusicKey } from "../../../audio/musicControl"
-    import { actions, activePage, activePlaylist, activePopup, activeShow, activeTimers, contextActive, groups, guideActive, isOptimizedMode, outLocked, outputs, overlayTimers, playingAudio, playingMetronome, resized, slideTimers, special } from "../../../stores"
+    import { actions, activePage, activePopup, activeShow, activeTimers, contextActive, groups, guideActive, isOptimizedMode, outLocked, outputs, overlayTimers, playingAudio, playingMetronome, resized, slideTimers, special } from "../../../stores"
     import { DEFAULT_WIDTH, isDarkTheme } from "../../../utils/common"
     import { formatSearch } from "../../../utils/search"
     import { isShortcutBlocked } from "../../../utils/keybindings/bindings"
@@ -28,16 +26,9 @@
     import Show from "../tools/Show.svelte"
     import TimerControls from "../tools/TimerControls.svelte"
     import ClearButtons from "./ClearButtons.svelte"
-    import Lights from "./Lights.svelte"
-    import Macros from "./Macros.svelte"
-    import Music from "./Music.svelte"
-    import IcecastStatus from "./IcecastStatus.svelte"
     import MultiOutputs from "./MultiOutputs.svelte"
-    import StageMessages from "./StageMessages.svelte"
     import StageMonitor from "./StageMonitor.svelte"
-    import StreamStatus from "./StreamStatus.svelte"
-    import TimersMessages from "./TimersMessages.svelte"
-    import SpotifyController from "./SpotifyController.svelte"
+    import { musicKey } from "./quickPanel"
 
     $: allActiveOutputs = getActiveOutputs($outputs, true, true, true)
     $: outputId = allActiveOutputs[0]
@@ -230,9 +221,8 @@
         return null
     }
 
-    // NT Show: the "Music" section has the controls, so don't show them twice (other audio and the metronome are still shown here)
-    $: musicKey = pickMusicKey($playingAudio, $activePlaylist?.activeKey || "", (path) => AudioPlayer.getAudioType(path, AudioPlayer.getDurationSync(path)) === "effect")
-    $: musicSectionHasAll = !!musicKey && $special.ntSections?.music !== false && Object.keys($playingAudio).length === 1
+    // NT Show: when "Music" is open in the panel below, don't show the controls twice (other audio and the metronome are still shown here)
+    $: musicSectionHasAll = !!$musicKey && $special.ntQuickTab === "music" && Object.keys($playingAudio).length === 1
 
     // slide timer
     let timer: any = {}
@@ -330,17 +320,7 @@
         </div>
 
         {#if $activePage === "show"}
-            <Music key={musicKey} playing={$playingAudio[musicKey]} />
-            <Macros />
-            <Lights />
             <StageMonitor />
-            <StageMessages />
-            <TimersMessages />
-
-            <IcecastStatus />
-            <SpotifyController />
-
-            <StreamStatus />
         {/if}
     </div>
 {/if}
@@ -411,6 +391,8 @@
         flex-direction: column;
         gap: 12px;
         padding: 14px 14px 0;
+        /* in a wide column, a narrow one scrolls as a whole */
+        overflow-y: auto;
     }
     /* always in view, the other sections scroll below */
     .main.showPage .fixed {

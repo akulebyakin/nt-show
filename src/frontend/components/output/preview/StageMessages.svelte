@@ -38,7 +38,7 @@
 </script>
 
 {#if profile.global !== "none"}
-    <PanelSection id="stage_message" title="nt.stage_message" collapsible>
+    <PanelSection id="stage_message" title="nt.stage_message">
         {#if $stageMessage}
             <div class="item shown">
                 <span class="name">{getMessageName($stageMessage)}</span>
@@ -117,8 +117,6 @@
         display: flex;
         flex-direction: column;
         gap: 6px;
-        max-height: 190px;
-        overflow-y: auto;
     }
     .item {
         display: flex;

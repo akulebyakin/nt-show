@@ -73,7 +73,7 @@
     const percent = (value: number) => `${Math.round(value * 100)}%`
 </script>
 
-<PanelSection id="music" title="nt.music" collapsible>
+<PanelSection id="music" title="nt.music">
     <svelte:fragment slot="actions">
         {#if key}
             <button class="choose" disabled={$outLocked} on:click={() => activePopup.set("choose_music")}>
@@ -169,8 +169,8 @@
     .player {
         display: flex;
         flex-direction: column;
-        gap: 8px;
-        padding: 10px;
+        gap: 5px;
+        padding: 8px 10px;
         background-color: var(--control);
         border-radius: 6px;
         font-size: 13px;
