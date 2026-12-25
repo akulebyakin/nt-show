@@ -7,10 +7,11 @@
     import { mediaFill, mediaLayered } from "./layers/mediaLayers"
     import { uid } from "uid"
     import type { OutData } from "../../../types/Output"
-    import type { Styles } from "../../../types/Settings"
+    import type { Resolution, Styles } from "../../../types/Settings"
     import type { AnimationData, Item, LayoutRef, OutBackground, OutScene, OutSlide, Slide, SlideData, Template, Overlays as TOverlays, Transition } from "../../../types/Show"
     import { allOutputs, colorbars, currentWindow, draw, drawSettings, drawTool, effects, media, outputs, overlays, showsCache, special, styles, templates, transitionData } from "../../stores"
     import { stageOutputs } from "./mainLock"
+    import { fitMirror } from "../stage/mirrorBox"
     import { wait } from "../../utils/common"
     import { custom } from "../../utils/transitions"
     import Draw from "../draw/Draw.svelte"
@@ -36,6 +37,7 @@
     export let ratio = 0
     export let mirror = false
     export let onStage = false // shown inside a stage layout
+    export let stageBox: Resolution | null = null // size of the stage item it is shown in
     export let preview = false
     export let styleIdOverride = ""
     export let outOverride: OutData | null = null
@@ -223,6 +225,7 @@
     // slide styling
     // currentSlide?.settings?.resolution
     $: resolution = getResolution(null, { currentOutput, currentStyle }, false, outputId, styleId)
+    $: zoomedStyle = onStage ? fitMirror(resolution, stageBox) : style
     $: transitions = getOutputTransitions(slideData, currentStyle.transition, $transitionData, mirror && !preview)
     $: slideFilter = getSlideFilter(slideData)
 
@@ -409,7 +412,7 @@
     }
 </script>
 
-<Zoomed id={outputId} background={backgroundColor} checkered={(preview || mirror) && backgroundColor === "transparent"} backgroundDuration={layerSwitching || transitions.media?.type === "none" ? 0 : (transitions.media?.duration ?? 800)} align={alignPosition} center {style} {resolution} styleIdOverride={styleId} {mirror} {drawZoom} {cropping} bind:ratio>
+<Zoomed id={outputId} background={backgroundColor} checkered={(preview || mirror) && backgroundColor === "transparent"} backgroundDuration={layerSwitching || transitions.media?.type === "none" ? 0 : (transitions.media?.duration ?? 800)} align={alignPosition} center style={zoomedStyle} {resolution} styleIdOverride={styleId} {mirror} {drawZoom} {cropping} bind:ratio>
     <!-- always show style background (behind other backgrounds) -->
     {#if styleBackground && actualSlide?.type !== "pdf"}
         <Background data={styleBackgroundData} {outputId} transition={transitions.media} {currentStyle} {slideFilter} {ratio} animationStyle={animationData.style?.background || ""} mirror />

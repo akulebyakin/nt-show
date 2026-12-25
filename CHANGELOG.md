@@ -2,6 +2,10 @@
 
 A short summary of what changes in each NT Show version. The same text goes into the GitHub release notes.
 
+## 0.1.4
+
+- **No more white strip on the stage screen.** When the stage shows the same picture as the main screen and the two displays have different proportions (for example, 16:9 and 16:10), the whole slide is now in the middle of the stage screen with black edges. Before, a strip of the slide's background color appeared below it, and on very wide displays the bottom of the slide was cut off.
+
 ## 0.1.3 — December 24, 2026
 
 - **Lock the main screen and keep working on the stage.** Press the lock under the main preview (Ctrl+L or Cmd+L). A click on a slide, the arrow keys, the phone and MIDI cues now change only the stage screen, and the main screen stays as it is: for example, a video plays for the church while the singers see the lyrics. To put something on the main screen on purpose, double-click it or click it with Alt held. Pictures and videos from the service list go there without the lyrics, and the stage keeps its text. The slide on the stage has a yellow frame, the one on the main screen a red one. Music and macros of a slide shown only on the stage do not start, except macros that switch the stage mode. After unlocking, the stage follows the main screen again. Without the lock everything works as before.
