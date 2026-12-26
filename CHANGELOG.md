@@ -2,8 +2,9 @@
 
 A short summary of what changes in each NT Show version. The same text goes into the GitHub release notes.
 
-## 0.1.4
+## 0.1.4 — December 26, 2026
 
+- **The Mac app opens without warnings.** NT Show for Mac is now signed with an Apple Developer ID and checked by Apple. Drag it to Applications and open it: no more "Apple could not verify..." message and no trip to System Settings. macOS may ask once more for access to the microphone, camera or screen, because the signature has changed.
 - **One window for import and export.** Press "Files" at the top of the window (Ctrl+I or Cmd+I to import, Ctrl+E or Cmd+E to export). "Choose files" takes several files of different formats at once and recognizes them by itself: ProPresenter songs (.pro) and playlists (.proPlaylist), PowerPoint, PDF, Word, text and NT Show files. Below it is every other format as a button, for example ChordPro, OpenLP or EasyWorship. A switch adds the songs to the open playlist, and an imported ProPresenter playlist opens right away. For export, choose what to save (a playlist, a song or the whole library) and the format, all on one page, and "Open the folder" shows the saved files. The same window opens from "+" in a playlist and from the playlist's menu.
 - **Save a playlist for ProPresenter.** A playlist can now be exported as .proPlaylist: the songs with their arrangements, the headings, the pictures, videos and sounds, in the same order. The media files can be put inside the file. Things ProPresenter has no place for, such as cameras, are listed before you export.
 - **No more frozen window after a message.** On a busy computer a closed message could stay invisible over the window and catch every click. It is now always removed.
