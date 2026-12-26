@@ -18,6 +18,7 @@ import { applyGraphicsDeviceSelection, scheduleGpuHealthCheck } from "./utils/gp
 import { isDraggableAreaVisible, isWithinDisplayBounds, mainWindowInitialize, openDevTools, parseCommandLineArgs } from "./utils/init"
 import { template } from "./utils/menuTemplate"
 import { spellcheck } from "./utils/spellcheck"
+import { isInstallingUpdate } from "./utils/updater"
 import { loadingOptions, mainOptions } from "./utils/windowOptions"
 
 // ----- STARTUP -----
@@ -361,6 +362,9 @@ export function setGlobalMenu(strings: Dictionary = {}) {
 
 // quit app when all windows have been closed
 app.on("window-all-closed", () => {
+    // exitApp() is still closing things and then lets the updater quit
+    if (isInstallingUpdate()) return
+
     cleanupBeforeQuit()
     app.quit()
 })

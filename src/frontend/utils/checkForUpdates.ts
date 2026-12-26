@@ -1,45 +1,60 @@
-import { get } from "svelte/store"
-import { activePopup, alertUpdates, isDev, popupData, special } from "./../stores"
+import { get, writable } from "svelte/store"
+import { Main } from "../../types/IPC/Main"
+import { ToMain } from "../../types/IPC/ToMain"
+import type { AppUpdateState } from "../../types/Updates"
+import { receiveToMain, requestMain, sendMain } from "../IPC/main"
+import { NT_SHOW_VERSION } from "../values/ntShow"
+import { alertUpdates, isDev, special } from "./../stores"
 
-interface UpdateData {
-    latestVersion: string
-    changelog: string
-    hasUpdate: boolean
+const RELEASES_PAGE = "https://github.com/akulebyakin/nt-show/releases/latest"
+// the app often stays open for days
+const CHECK_INTERVAL = 4 * 60 * 60 * 1000
+
+export const appUpdate = writable<AppUpdateState>({ status: "none", version: "", changelog: "", progress: 0, canInstall: false, installsOnClose: true })
+
+let listening = false
+function listen() {
+    if (listening) return
+    listening = true
+    receiveToMain(ToMain.NT_UPDATE_STATE, (state) => appUpdate.set(state))
 }
 
-export async function getUpdateData(currentVersion: string, includeBeta: boolean): Promise<UpdateData> {
-    const response = await fetch("https://api.github.com/repos/akulebyakin/nt-show/releases", { signal: AbortSignal.timeout(15_000) })
-    // only NT Show for Mac/Windows releases (tags v1.2.3): the phone app (mobile-v…) and previews have their own tags
-    const data = ((await response.json()) as any[]).filter((a) => /^v\d/.test(a.tag_name || ""))
+/** false when the check failed, for example without internet */
+export async function checkForUpdates() {
+    listen()
 
-    const latestAll = data.filter((a: any) => a.draft === false)[0]
-    const latestRelease = data.filter((a: any) => a.draft === false && a.prerelease === false)[0]
+    const includeBeta = NT_SHOW_VERSION.includes("-beta") || !!get(special).betaVersionAlert
+    const state = await requestMain(Main.NT_UPDATE_CHECK, { version: NT_SHOW_VERSION, includeBeta })
+    if (!state) return false
 
-    const latestVersionAll = latestAll?.tag_name?.slice(1) || ""
-    const latestVersionStable = latestRelease?.tag_name?.slice(1) || latestVersionAll
-    const latestVersion = includeBeta ? latestVersionAll : latestVersionStable
-    const changelog = includeBeta ? latestAll?.body || "" : latestRelease?.body || latestAll?.body || ""
-
-    return {
-        latestVersion,
-        changelog,
-        hasUpdate: !!latestVersion && currentVersion !== latestVersion
-    }
+    appUpdate.set(state)
+    return true
 }
 
-export function checkForUpdates(currentVersion: string) {
-    if (get(isDev) || get(alertUpdates) === false) return
-    const includeBeta = currentVersion.includes("-beta") || get(special).betaVersionAlert
+let interval: NodeJS.Timeout | null = null
+export function startUpdateChecks() {
+    if (interval) return
+    interval = setInterval(checkInBackground, CHECK_INTERVAL)
+    checkInBackground()
+}
 
-    getUpdateData(currentVersion, includeBeta)
-        .then(({ latestVersion, changelog, hasUpdate }) => {
-            if (get(activePopup) !== null) return
-            if (!hasUpdate) return
+async function checkInBackground() {
+    const download = !!get(special).autoUpdates
+    if (get(isDev) || (get(alertUpdates) === false && !download)) return
 
-            popupData.set({ changelog, latestVersion })
-            activePopup.set("new_update")
-        })
-        .catch((error) => {
-            console.warn(error)
-        })
+    await checkForUpdates()
+    if (download && get(appUpdate).status === "available" && get(appUpdate).canInstall) downloadUpdate()
+}
+
+export function downloadUpdate() {
+    if (get(appUpdate).canInstall) sendMain(Main.NT_UPDATE_DOWNLOAD)
+    else openDownloadPage()
+}
+
+export function restartToUpdate() {
+    sendMain(Main.NT_UPDATE_INSTALL)
+}
+
+export function openDownloadPage() {
+    sendMain(Main.URL, RELEASES_PAGE)
 }

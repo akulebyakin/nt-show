@@ -2,6 +2,10 @@
 
 A short summary of what changes in each NT Show version. The same text goes into the GitHub release notes.
 
+## 0.1.5
+
+- **Update NT Show without the website.** When a new version is out, a blue "Download update" button appears at the top of the window. Press it and keep working: the button shows the progress and then turns into "Restart to update". NT Show saves everything, closes, installs the new version and opens again. If the screens are on, it warns you first. If you don't have time, the update installs when you close NT Show. What's new is in Settings → Other → "Look for updates", where you can also turn on automatic downloads. Works on Mac, Windows and Linux (AppImage and .deb, the .deb asks for your password). This version still has to be installed by hand, the next ones update from inside the app.
+
 ## 0.1.4 — December 26, 2026
 
 - **The Mac app opens without warnings.** NT Show for Mac is now signed with an Apple Developer ID and checked by Apple. Drag it to Applications and open it: no more "Apple could not verify..." message and no trip to System Settings. macOS may ask once more for access to the microphone, camera or screen, because the signature has changed.

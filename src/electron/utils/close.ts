@@ -10,6 +10,7 @@ import { RtmpStreamer } from "../streaming/RtmpStreamer"
 import { stopApiListener } from "./api"
 import { stopMidi } from "./midi"
 import { stopMidiCues } from "./midiCues"
+import { installOnExit } from "./updater"
 import { SpeechToText } from "../ai/stt/SpeechToTextManager"
 import { unsetPlayingAudio } from "../audio/nowPlaying"
 
@@ -65,6 +66,8 @@ export async function exitApp() {
     if (powerSaveBlockerId !== null) {
         powerSaveBlocker.stop(powerSaveBlockerId)
     }
+
+    if (installOnExit()) return
 
     try {
         app.quit()

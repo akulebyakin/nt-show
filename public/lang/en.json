@@ -60,9 +60,6 @@
         "assets": "Assets used",
         "libraries": "Libraries used",
         "thanks": "Thanks to",
-        "new_update": "New update available",
-        "download_latest": "Download the latest version",
-        "download_auto": "You have auto update enabled, please wait a few minutes for the update to be downloaded and installed automatically, then restart the application.",
         "changes": "What's new"
     },
     "tooltip": {
@@ -1434,7 +1431,7 @@
         "active_style": "Use style",
         "alert_updates": "Alert when a new update is available",
         "alert_updates_beta": "Alert when a new beta version is available",
-        "auto_updates": "Auto updates",
+        "auto_updates": "Download updates automatically",
         "disable_labels": "Disable labels",
         "group_numbers": "Group numbers",
         "auto_group_numbers": "Auto assign group numbers",
@@ -2379,6 +2376,25 @@
         "transfer_no_song": "Open a song first",
         "transfer_skipped": "ProPresenter has no place for these, they are left out:",
         "transfer_folder": "Open the folder",
-        "transfer_folder_tip": "All exported files are saved here"
+        "transfer_folder_tip": "All exported files are saved here",
+        "update_download": "Download update",
+        "update_restart": "Restart to update",
+        "update_download_short": "Download",
+        "update_restart_short": "Restart",
+        "update_progress": "Downloading",
+        "update_preparing": "Preparing",
+        "update_tip": "NT Show $1 is out. Press to download it, you can keep working",
+        "update_details": "Press to see what is new",
+        "update_new": "New version",
+        "update_latest": "You have the latest version",
+        "update_whats_new": "What's new",
+        "update_open_site": "Open the download page",
+        "update_manual": "This copy of NT Show can't update itself. Download the new version from the website and install it over this one.",
+        "update_ready": "The update is downloaded. NT Show will save everything, close and open again by itself.",
+        "update_later": "No time now? It will be installed when you close NT Show.",
+        "update_live": "The screens are on. They will go dark until NT Show opens again.",
+        "update_failed": "The update could not be downloaded",
+        "update_retry": "Try again",
+        "update_check_failed": "Could not check for updates. Is the computer online?"
     }
 }
