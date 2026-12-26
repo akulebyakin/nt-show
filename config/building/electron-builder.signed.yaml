@@ -1,0 +1,17 @@
+extends: config/building/electron-builder.yaml
+
+# Mac release build: signed with "Developer ID Application" from the keychain and notarized by Apple.
+# Notarization reads an App Store Connect API key from the environment, see docs/CI.md:
+# APPLE_API_KEY (path to the .p8 file), APPLE_API_KEY_ID, APPLE_API_ISSUER
+
+win:
+    azureSignOptions: null
+
+# never fall back to an unsigned build without noticing
+forceCodeSigning: true
+
+mac:
+    notarize: true
+
+# electron-builder notarizes by itself (mac.notarize)
+afterSign: null

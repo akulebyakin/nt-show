@@ -2,8 +2,9 @@
 
 A short summary of what changes in each NT Show version. The same text goes into the GitHub release notes.
 
-## 0.1.4
+## 0.1.4 — December 26, 2026
 
+- **The Mac app opens without warnings.** NT Show for Mac is now signed with an Apple Developer ID and checked by Apple. Drag it to Applications and open it: no more "Apple could not verify..." message and no trip to System Settings. macOS may ask once more for access to the microphone, camera or screen, because the signature has changed.
 - **Linux: no more "Share Screen" windows by themselves.** On Linux with Wayland the system asked for access to the screen every time the "Screens" tab of the media inputs was open, even right after the start, and it asked twice. Now it asks once, and only when you press "Choose a screen or window". Nothing changes on Mac and Windows.
 - **A calmer right side of the main screen.** The previews of the main screen and the stage stay at the top. Everything else is now in one panel in the lower quarter: a row of icons for stage messages, light, macros, music, timers, stream and the groups of the song. Press an icon and that function takes the whole panel. A dot on an icon means something is on there, for example music is playing or a timer is running. Drag the top edge of the panel to make it taller, double-click the edge to go back to a quarter. NT Show remembers the icon and the height.
 - **No more white strip on the stage screen.** When the stage shows the same picture as the main screen and the two displays have different proportions (for example, 16:9 and 16:10), the whole slide is now in the middle of the stage screen with black edges. Before, a strip of the slide's background color appeared below it, and on very wide displays the bottom of the slide was cut off.
