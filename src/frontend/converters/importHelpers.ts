@@ -6,8 +6,9 @@ import type { Category } from "../../types/Tabs"
 import { history } from "../components/helpers/history"
 import { convertOldShowValues } from "../components/helpers/setShow"
 import { checkName } from "../components/helpers/show"
-import { actionTags, activeDrawerTab, activePopup, activeProject, activeRename, activeShow, alertMessage, categories, drawerTabsData, shows } from "../stores"
+import { actionTags, activeDrawerTab, activePopup, activeProject, activeRename, activeShow, alertMessage, categories, drawerTabsData, projects, shows } from "../stores"
 import { newToast } from "../utils/common"
+import { takeImportTarget } from "./importTarget"
 import { convertText } from "./txt"
 
 export function createCategory(name: string, icon = "song", { isDefault, isArchive }: { isDefault?: boolean; isArchive?: boolean } = {}) {
@@ -36,15 +37,28 @@ export function createCategory(name: string, icon = "song", { isDefault, isArchi
 }
 
 export function setTempShows(tempShows: { id: string; show: Show }[], options: { suppressFinishedToast?: boolean } = {}) {
+    // chosen in the "Import and export" window, otherwise a single song goes to the open playlist
+    const target = takeImportTarget()
+    const projectId = target === undefined ? get(activeProject) : target
+
     if (tempShows.length === 1) {
         const selectedIndex = get(activeShow)?.index === undefined ? undefined : get(activeShow)!.index! + 1
-        history({ id: "UPDATE", newData: { data: tempShows[0].show, remember: { project: get(activeProject), index: selectedIndex } }, oldData: { id: tempShows[0].id }, location: { page: "show", id: "show" } })
+        history({ id: "UPDATE", newData: { data: tempShows[0].show, remember: { project: projectId, index: selectedIndex } }, oldData: { id: tempShows[0].id }, location: { page: "show", id: "show" } })
     } else {
         history({ id: "SHOWS", newData: { data: tempShows, replace: true }, location: { page: "show" } })
+        if (target) addShowsToProject(target, tempShows)
     }
 
     activePopup.set(null)
     if (!options.suppressFinishedToast) newToast("main.finished")
+}
+
+function addShowsToProject(projectId: string, newShows: { id: string }[]) {
+    const project = get(projects)[projectId]
+    if (!project || !newShows.length) return
+
+    const data = [...(project.shows || []), ...newShows.map(({ id }) => ({ id }))]
+    history({ id: "UPDATE", newData: { key: "shows", data }, oldData: { id: projectId }, location: { page: "show", id: "project_ref" } })
 }
 
 export async function importShow(files: { content: string; name?: string; extension?: string }[]) {

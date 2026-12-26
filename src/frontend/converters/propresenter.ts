@@ -7,10 +7,11 @@ import { getExtension, getFileName, getMediaType } from "../components/helpers/m
 import { checkName, getGlobalGroup, initializeMetadata, newSlide } from "../components/helpers/show"
 import { translateText } from "../utils/language"
 import { ShowObj } from "./../classes/Show"
-import { activePopup, alertMessage, groups, shows } from "./../stores"
+import { activePopup, activeProject, alertMessage, groups, projectView, shows } from "./../stores"
 import { history } from "../components/helpers/history"
 import { newToast } from "../utils/common"
 import { createCategory, setTempShows } from "./importHelpers"
+import { takeImportTarget } from "./importTarget"
 import { buildTextStyle, getLocalFontLookup, type LocalFontLookup, type TextStyleResult } from "./propresenterStyle"
 import { xml2json } from "./xml"
 import { rtfToText } from "../../electron/data/propresenter/rtfText"
@@ -52,9 +53,17 @@ export function convertProPresenter(data: ImportFile[]) {
         const newProjects = playlists.flatMap((file) => importPlaylist(file, categoryId, tempShows, missing))
 
         if (tempShows.length) history({ id: "SHOWS", newData: { data: tempShows.map(({ id, show }) => ({ id, show })), replace: true }, location: { page: "show" } })
-        newProjects.forEach((project) => {
-            history({ id: "UPDATE", newData: { data: project }, oldData: { id: uid() }, location: { id: "project", page: "show" } })
+        const projectIds = newProjects.map((project) => {
+            const id = uid()
+            history({ id: "UPDATE", newData: { data: project }, oldData: { id }, location: { id: "project", page: "show" } })
+            return id
         })
+
+        // imported by a person: show the new playlist
+        if (takeImportTarget() !== undefined && projectIds[0]) {
+            activeProject.set(projectIds[0])
+            projectView.set(false)
+        }
 
         if (missing.length) {
             alertMessage.set(`${translateText("popup.pro_playlist_missing")}<br><br>${missing.map((name) => `• ${escapeHTML(name)}`).join("<br>")}`)

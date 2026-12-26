@@ -7,6 +7,7 @@ import fs, { type WriteFileOptions } from "fs"
 import { basename, dirname, extname, join } from "path"
 import { EXPORT, STARTUP } from "../../types/Channels"
 import { ToMain } from "../../types/IPC/ToMain"
+import type { ProjectShowRef } from "../../types/Projects"
 import type { Overlay, Show, Slide, Template } from "../../types/Show"
 import type { Message } from "../../types/Socket"
 import { isProd } from "../index"
@@ -16,6 +17,7 @@ import { getAllShows } from "../utils/shows"
 import { exportOptions } from "../utils/windowOptions"
 import { filePathHashCode } from "./thumbnails"
 import { encodeShowToPro } from "./propresenter/proEncode"
+import { buildProPlaylist, writeProPlaylist } from "./propresenter/proPlaylistExport"
 import { compressToZip } from "./zip"
 
 // SHOW: .show, PROJECT: .project, BIBLE: .fsb
@@ -70,6 +72,16 @@ export function startExport(_e: Electron.IpcMainEvent, msg: Message) {
 
     if (msg.channel === "ALL_SHOWS") {
         exportAllShows(msg.data)
+        return
+    }
+
+    if (msg.channel === "OPEN_FOLDER") {
+        openInSystem(getDataFolderPath("exports"), true)
+        return
+    }
+
+    if (msg.channel === "PRO_PLAYLIST") {
+        exportProPlaylist(msg.data)
         return
     }
 
@@ -215,6 +227,20 @@ export async function exportProPresenter(data: { path: string; shows: Show[] }) 
             console.error("ProPresenter export failed:", show.name, err)
             if (isLast) sendToMain(ToMain.ALERT, `ProPresenter export failed: ${String(err)}`)
         }
+    }
+}
+
+async function exportProPlaylist(data: { name: string; items: ProjectShowRef[]; showNames: string[]; includeMedia: boolean; resolvedPaths: Record<string, string> }) {
+    sendToMain(ToMain.ALERT, "export.exporting")
+    const exportFolder = getDataFolderPath("exports")
+    const shows = Object.fromEntries(getShowContent(data.showNames.map((name) => name + ".show")).map((show) => [show.id!, show]))
+
+    try {
+        await writeProPlaylist(await buildProPlaylist({ ...data, shows }), getUniquePath(join(exportFolder, data.name), ".proPlaylist"))
+        doneWritingFile(null, exportFolder)
+    } catch (err) {
+        console.error("Playlist export failed:", data.name, err)
+        doneWritingFile(err as Error, exportFolder)
     }
 }
 
