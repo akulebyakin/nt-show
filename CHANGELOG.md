@@ -5,6 +5,7 @@ A short summary of what changes in each NT Show version. The same text goes into
 ## 0.1.5
 
 - **Update NT Show without the website.** When a new version is out, a blue "Download update" button appears at the top of the window. Press it and keep working: the button shows the progress and then turns into "Restart to update". NT Show saves everything, closes, installs the new version and opens again. If the screens are on, it warns you first. If you don't have time, the update installs when you close NT Show. What's new is in Settings → Other → "Look for updates", where you can also turn on automatic downloads. Works on Mac, Windows and Linux (AppImage and .deb, the .deb asks for your password). This version still has to be installed by hand, the next ones update from inside the app.
+- **AI agents can import PowerPoint.** Ask Claude or another agent connected to NT Cloud to add a .pptx presentation, and it becomes slides with text you can edit, not pictures. Fonts, colors, pictures and notes stay, and the presentation can go straight into a playlist. A computer with NT Show open does the import. If none is on, it starts when NT Show is opened, and the agent can check how it went.
 
 ## 0.1.4 — December 26, 2026
 

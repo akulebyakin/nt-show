@@ -7,6 +7,7 @@ import { DurableObject } from "cloudflare:workers"
 import { applyOps, diffDoc, docHash, isDocKind, normalizeDoc, pathId, stableStringify, type ClientMessage, type DocKind, type DocMeta, type Op, type PresenceUser, type ServerMessage } from "../../src/frontend/utils/ntCloud/ops"
 import type { Env } from "./index"
 import { storeMedia, type StoredMedia } from "./media"
+import { insertInbox, listInbox } from "./inbox"
 import { runTool, type AgentStore, type Catalog, type CloudMedia, type ToolResult } from "./agent"
 
 export interface MemberInfo {
@@ -214,7 +215,12 @@ export class ChurchRoom extends DurableObject<Env> {
                 }
                 return files
             },
-            putMedia: (source, name, contentType, max) => room.putMedia(member, source, name, contentType, max)
+            putMedia: (source, name, contentType, max) => room.putMedia(member, source, name, contentType, max),
+            async queueImport(item) {
+                const id = await insertInbox(room.env, member, item)
+                return { id, computers: await room.inboxChanged() }
+            },
+            imports: (limit) => listInbox(room.env, member.churchId, limit)
         }
         return runTool(name, args, store, { memberId: member.memberId, memberName: member.memberName, role: member.role })
     }
