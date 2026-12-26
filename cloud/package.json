@@ -9,7 +9,7 @@
         "deploy": "wrangler deploy",
         "migrate": "wrangler d1 migrations apply nt-cloud --remote",
         "pretest": "wrangler d1 migrations apply nt-cloud --local && wrangler d1 execute nt-cloud --local --command \"DELETE FROM code_fails; DELETE FROM telegram_users\"",
-        "test": "node --test test/e2e.test.mjs",
+        "test": "node --test test/links.test.mjs test/e2e.test.mjs",
         "typecheck": "tsc --noEmit"
     },
     "devDependencies": {
