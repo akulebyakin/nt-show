@@ -8,6 +8,7 @@ import { applyOps, diffDoc, docHash, isDocKind, normalizeDoc, pathId, stableStri
 import type { Env } from "./index"
 import { storeMedia, type StoredMedia } from "./media"
 import { createUploadTables, finishUpload, savePart, startUpload, uploadTarget, type PartTarget } from "./uploads"
+import { insertInbox, listInbox } from "./inbox"
 import { runTool, type AgentStore, type Catalog, type CloudMedia, type ToolResult } from "./agent"
 
 export interface MemberInfo {
@@ -221,7 +222,12 @@ export class ChurchRoom extends DurableObject<Env> {
                 const upload = await startUpload(room.sql, room.env.BUCKET, member, name, contentType, size)
                 return { ...upload, url: `${origin}/api/uploads/${member.churchId}/${upload.id}` }
             },
-            finishUpload: (id) => finishUpload(room.sql, room.env.BUCKET, member, id)
+            finishUpload: (id) => finishUpload(room.sql, room.env.BUCKET, member, id),
+            async queueImport(item) {
+                const id = await insertInbox(room.env, member, item)
+                return { id, computers: await room.inboxChanged() }
+            },
+            imports: (limit) => listInbox(room.env, member.churchId, limit)
         }
         return runTool(name, args, store, { memberId: member.memberId, memberName: member.memberName, role: member.role })
     }

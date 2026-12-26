@@ -9,6 +9,7 @@
 
 import type { DocKind, Op } from "../../src/frontend/utils/ntCloud/ops"
 import { directLink } from "./links"
+import type { ImportStatus, InboxItem } from "./inbox"
 import { MediaEmpty, MediaTooBig, type StoredMedia } from "./media"
 import { uploadCommand, type FinishedUpload, type StartedUpload } from "./uploads"
 
@@ -42,6 +43,10 @@ export interface AgentStore {
     /** a big file in parts (see uploads.ts); `url` + "/1", "/2"... is where the parts go */
     startUpload(name: string, contentType: string, size: number): Promise<StartedUpload & { url: string }>
     finishUpload(id: string): Promise<FinishedUpload>
+    /** gives a file to the computers with NT Show to import (see inbox.ts); `computers`: how many can do it right now */
+    queueImport(item: InboxItem): Promise<{ id: string; computers: number }>
+    /** the newest imports, also those from the Telegram bot */
+    imports(limit: number): Promise<ImportStatus[]>
 }
 
 export interface CloudMedia {
@@ -590,9 +595,29 @@ async function checkMediaPaths(ctx: Ctx, doc: any, where: string, issues: string
 // UPLOADS
 
 const MAX_UPLOAD_MB = 1000
+const MAX_POWERPOINT_MB = 90
 const MAX_BASE64_MB = 8
 
-async function readUpload(args: any): Promise<{ source: ReadableStream<Uint8Array> | ArrayBuffer; max: number; name: string; contentType: string }> {
+/** which files a tool takes (by the file name) and what it says about the others */
+interface Accept {
+    /** biggest file by link */
+    maxMB: number
+    test(name: string): boolean
+    error(name: string): string
+}
+
+const MEDIA_FILE: Accept = {
+    maxMB: MAX_UPLOAD_MB,
+    test: (name) => !!mediaType(name),
+    error: (name) => `"${name}" is not a picture, video or audio file (by its extension). Give a name with the right extension.`
+}
+const POWERPOINT_FILE: Accept = {
+    maxMB: MAX_POWERPOINT_MB,
+    test: (name) => /\.pptx$/i.test(name),
+    error: (name) => (/\.ppt$/i.test(name) ? `"${name}" is the old PowerPoint format: save it as .pptx and send it again.` : `"${name}" is not a PowerPoint file (.pptx). Save the presentation as .pptx, or give a name that ends in .pptx if it is one.`)
+}
+
+async function readUpload(args: any, accept = MEDIA_FILE): Promise<{ source: ReadableStream<Uint8Array> | ArrayBuffer; max: number; name: string; contentType: string }> {
     let source: ReadableStream<Uint8Array> | ArrayBuffer
     let max = MAX_BASE64_MB * 1e6
     let name = String(args.name || "").trim()
@@ -625,29 +650,47 @@ async function readUpload(args: any): Promise<{ source: ReadableStream<Uint8Arra
         contentType = (res.headers.get("content-type") || "").split(";")[0].trim()
         if (contentType.startsWith("text/html")) throw new ToolError("The link opens a web page, not a file: use a direct link to the file. A Google Drive file must be open to anyone with the link.")
         const declared = Number(res.headers.get("content-length") || 0)
-        if (declared > MAX_UPLOAD_MB * 1e6) throw new ToolError(`The file is bigger than ${MAX_UPLOAD_MB} MB: add it in NT Show on a computer`)
+        if (declared > accept.maxMB * 1e6) throw new ToolError(`The file is bigger than ${accept.maxMB} MB: add it in NT Show on a computer`)
         // not read into memory here: the file streams into R2 (see media.ts)
         source = res.body
-        max = MAX_UPLOAD_MB * 1e6
+        max = accept.maxMB * 1e6
         if (!name) name = nameFromResponse(res, url)
     } else {
         throw new ToolError("Give url or data_base64")
     }
 
     name = safeFileName(name)
-    if (!name || !mediaType(name)) {
+    if (!name || !accept.test(name)) {
         const ext = EXTENSION_BY_TYPE[contentType]
         if (ext && name && !name.includes(".")) name += "." + ext
         else if (ext && !name) name = "file." + ext
     }
-    if (!mediaType(name)) {
+    if (!accept.test(name)) {
         if (source instanceof ReadableStream) await source.cancel()
-        throw new ToolError(`"${name}" is not a picture, video or audio file (by its extension). Give a name with the right extension.`)
+        throw new ToolError(accept.error(name))
     }
     return { source, max, name, contentType: contentType && contentType !== "application/octet-stream" ? contentType : typeByName(name) }
 }
 
-const EXTENSION_BY_TYPE: Record<string, string> = { "image/jpeg": "jpg", "image/png": "png", "image/gif": "gif", "image/webp": "webp", "video/mp4": "mp4", "video/quicktime": "mov", "video/webm": "webm", "audio/mpeg": "mp3", "audio/mp4": "m4a", "audio/wav": "wav", "audio/x-wav": "wav" }
+const EXTENSION_BY_TYPE: Record<string, string> = { "image/jpeg": "jpg", "image/png": "png", "image/gif": "gif", "image/webp": "webp", "video/mp4": "mp4", "video/quicktime": "mov", "video/webm": "webm", "audio/mpeg": "mp3", "audio/mp4": "m4a", "audio/wav": "wav", "audio/x-wav": "wav", "application/vnd.openxmlformats-officedocument.presentationml.presentation": "pptx" }
+
+/** reads the file of an upload tool and stores it in R2 */
+async function storeUpload(ctx: Ctx, args: any, accept?: Accept) {
+    const file = await readUpload(args, accept)
+    try {
+        return { name: file.name, stored: await ctx.store.putMedia(file.source, file.name, file.contentType, file.max) }
+    } catch (err) {
+        if (err instanceof MediaTooBig) throw new ToolError(`The file is bigger than ${Math.round(file.max / 1e6)} MB: ${file.source instanceof ArrayBuffer ? "send a link instead" : "add it in NT Show on a computer"}`)
+        if (err instanceof MediaEmpty) throw new ToolError("The file is empty")
+        throw err
+    }
+}
+
+const IMPORT_ERRORS: Record<string, string> = {
+    download: "the computer could not download the file from NT Cloud",
+    nothing: "no slides were found, or NT Show could not read the file",
+    media_off: "sending pictures and videos to NT Cloud is off on this computer (Settings, NT Cloud), so other computers would not see the slides: turn it on and send the file again"
+}
 
 function typeByName(name: string) {
     const ext = name.split(".").pop()?.toLowerCase()
@@ -1231,16 +1274,8 @@ export const TOOLS: ToolDef[] = [
             []
         ),
         run: async (args, ctx) => {
-            const file = await readUpload(args)
-            let stored: StoredMedia
-            try {
-                stored = await ctx.store.putMedia(file.source, file.name, file.contentType, file.max)
-            } catch (err) {
-                if (err instanceof MediaTooBig) throw new ToolError(`The file is bigger than ${Math.round(file.max / 1e6)} MB: ${file.source instanceof ArrayBuffer ? "send a link instead" : "add it in NT Show on a computer"}`)
-                if (err instanceof MediaEmpty) throw new ToolError("The file is empty")
-                throw err
-            }
-            return mediaResult(ctx, args, file.name, stored)
+            const { name, stored } = await storeUpload(ctx, args)
+            return mediaResult(ctx, args, name, stored)
         }
     },
     {
@@ -1276,6 +1311,62 @@ export const TOOLS: ToolDef[] = [
             const done = await ctx.store.finishUpload(String(args.upload || ""))
             if ("error" in done) throw new ToolError(done.error)
             return mediaResult(ctx, args, done.name, done.stored, done.repeated)
+        }
+    },
+    {
+        name: "import_presentation",
+        title: "Import PowerPoint",
+        description: `Turns a PowerPoint file (.pptx) into slides with editable text, keeping fonts, colors, positions, pictures, notes and hidden slides. Give an https link to the file (for Google Slides: https://docs.google.com/presentation/d/<id>/export/pptx) or base64 data. Optionally adds the new presentation to the end of a playlist. A computer running NT Show does the import: if none is online, it starts when NT Show is opened (within 14 days). Check the result with list_imports. Each call makes a new presentation, so don't send the same file twice. All slides are one group: to change the text, use the editor in NT Show, because set_group_text rewrites every slide and joins its text boxes. Up to ${MAX_POWERPOINT_MB} MB by link, ${MAX_BASE64_MB} MB as base64.`,
+        write: true,
+        inputSchema: obj(
+            {
+                url: { type: "string", description: "https link to the .pptx file itself (not a web page)" },
+                data_base64: { type: "string", description: "the file as base64 (instead of url)" },
+                name: { type: "string", description: "file name, like Проповедь.pptx: the presentation gets this name. Default: from the link" },
+                playlist: { type: "string", description: "playlist name or id to add the presentation to (optional)" }
+            },
+            []
+        ),
+        run: async (args, ctx) => {
+            // checked first: a wrong playlist should not leave a file in the cloud
+            const target = args.playlist ? findDoc(ctx, "project", args.playlist, "playlist") : null
+            const playlist = target ? { id: target.id, name: String(target.doc.name || "") } : undefined
+            const { name, stored } = await storeUpload(ctx, args, POWERPOINT_FILE)
+            const queued = await ctx.store.queueImport({ sha: stored.sha, name, format: "powerpoint", size: stored.size, playlist })
+            return {
+                importId: queued.id,
+                name,
+                sizeMB: Math.round(stored.size / 1e5) / 10,
+                playlist,
+                status: "waiting",
+                computersOnline: queued.computers,
+                note: queued.computers ? "NT Show on a computer is importing it now: check list_imports in about half a minute." : "No computer with NT Show is online: the import starts when NT Show is opened. Tell the person."
+            }
+        }
+    },
+    {
+        name: "list_imports",
+        title: "List imports",
+        description: "What became of the files sent to NT Show for import (import_presentation and the Telegram bot), newest first: waiting (no computer took it yet), importing, done (with the new presentations), failed (with the reason) or expired (nobody opened NT Show for 14 days).",
+        inputSchema: obj({ id: { type: "string", description: "importId from import_presentation: only this one" }, limit: { ...int, description: "default 10" } }),
+        run: async (args, ctx) => {
+            const all = await ctx.store.imports(args.id ? 200 : Math.max(1, Math.min(Number(args.limit) || 10, 50)))
+            const wanted = args.id ? all.filter((i) => i.id === String(args.id).trim()) : all
+            if (args.id && !wanted.length) throw new ToolError(`No import "${args.id}"`)
+            const songs = ctx.store.list("show").sort((a, b) => b.updatedAt - a.updatedAt)
+            return wanted.map((i) => ({
+                id: i.id,
+                name: i.name,
+                format: i.format,
+                status: i.status,
+                sent: new Date(i.createdAt).toISOString(),
+                computer: i.computer,
+                playlist: i.result?.playlist || (i.status === "waiting" || i.status === "importing" ? i.playlist : undefined),
+                // no songId yet: the computer is still sending it to the cloud
+                presentations: i.result?.ok ? (i.result.shows || []).map((s) => ({ name: s.name, slides: s.slides, songId: songs.find((song) => song.name === s.name)?.id })) : undefined,
+                newPlaylists: i.result?.playlists?.length ? i.result.playlists : undefined,
+                error: i.status === "failed" ? IMPORT_ERRORS[i.result?.error || ""] || i.result?.error || "unknown error" : undefined
+            }))
         }
     },
     {
