@@ -8,6 +8,7 @@
 // - folder: folders of playlists
 
 import type { DocKind, Op } from "../../src/frontend/utils/ntCloud/ops"
+import { countdownSlide, describeCountdown, makeTimerItem, parseClock, parseDuration, placeTimer, setAutoStart, timerItem, TITLE_STYLE, updateSlideRefs, type CountdownTime } from "./countdown"
 import { MediaEmpty, MediaTooBig, type StoredMedia } from "./media"
 
 export interface AgentMember {
@@ -271,6 +272,8 @@ function splitSlides(text: string): string[][] {
 function textLook(ctx: Ctx, show?: any) {
     const fromShow = (s: any) => {
         for (const slide of Object.values<any>(s?.slides || {})) {
+            // the text of a countdown is a small line above the timer, not a look for lyrics
+            if (timerItem(slide)) continue
             const item = (slide?.items || []).find((i: any) => (!i.type || i.type === "text") && i.lines?.length)
             if (item) return { item, template: s.settings?.template ?? null }
         }
@@ -375,6 +378,8 @@ function playlistItems(ctx: Ctx, project: any) {
                 const layoutId = item.layout && show.layouts?.[item.layout] ? item.layout : show.settings?.activeLayout
                 result.arrangement = show.layouts?.[layoutId]?.name
                 if (show.meta?.key) result.key = show.meta.key
+                const countdown = describeCountdown(show.slides?.[countdownSlide(show) || ""])
+                if (countdown) result.countdown = countdown
             }
         } else if (type === "section") {
             result.name = item.name || ""
@@ -524,6 +529,41 @@ function checkIndex(project: any, index: unknown) {
     return n
 }
 
+// COUNTDOWNS
+
+function countdownTime(args: any): CountdownTime | null {
+    if (args.duration && args.until) throw new ToolError("Give duration or until, not both")
+    if (args.until) {
+        const time = parseClock(args.until)
+        if (!time) throw new ToolError(`"${args.until}" is not a time of day: use 24 hours, like 10:30 or 18:00`)
+        return { type: "clock", time }
+    }
+    if (args.duration) {
+        const start = parseDuration(args.duration)
+        if (!start) throw new ToolError(`"${args.duration}" is not a duration: use minutes (10), minutes and seconds (5:30) or hours (1:15:00), up to 24 hours`)
+        return { type: "counter", start, end: 0 }
+    }
+    return null
+}
+
+function countdownBackground(ctx: Ctx, ref: unknown) {
+    const file = findMedia(ctx, ref)
+    if (file.type !== "video" && file.type !== "image") throw new ToolError(`"${file.name}" is not a picture or video`)
+    return { path: file.path, name: file.name, type: file.type, ...(file.type === "video" ? { repeat: true } : {}) }
+}
+
+function countdownResult(id: string, show: any) {
+    const slideId = countdownSlide(show)!
+    const countdown = describeCountdown(show.slides[slideId])
+    return {
+        id,
+        name: show.name,
+        ...countdown,
+        text: slideText(show.slides[slideId]) || undefined,
+        note: countdown?.until ? "Counts to this time by the clock of the computer that shows it, every day; after that it shows 00:00." : "Starts when the slide is shown and stops at 00:00."
+    }
+}
+
 // CHECKS
 
 const LATIN_LOOKALIKE = /[aceopxyABCEHKMOPTXy]/
@@ -549,7 +589,7 @@ function checkSong(id: string, show: any, layoutRef: string | undefined, limits:
             const where = `${group.label}${group.slideIds.length > 1 ? " slide " + (n + 1) : ""}`
             slides.push({ group: group.label, n: n + 1, text })
             const lines = text.split("\n").filter((l) => l.trim())
-            if (!text.trim()) issues.push(`${where}: empty slide`)
+            if (!text.trim() && !timerItem(show.slides[slideId])) issues.push(`${where}: empty slide`)
             if (lines.length > limits.lines) issues.push(`${where}: ${lines.length} lines (more than ${limits.lines})`)
             lines.forEach((line) => {
                 if (line.length > limits.chars) issues.push(`${where}: long line (${line.length} chars): "${line}"`)
@@ -904,6 +944,7 @@ export const TOOLS: ToolDef[] = [
             return {
                 ...songSummary(s.id, show),
                 info: Object.fromEntries(Object.entries(show.meta || {}).filter(([, v]) => v)),
+                countdown: describeCountdown(show.slides?.[countdownSlide(show) || ""]) || undefined,
                 groups: songGroups(show).map((g) => ({ label: g.label, id: g.id, slides: g.slideIds.map((id) => slideText(show.slides[id])) })),
                 arrangements: layoutList(show)
             }
@@ -1124,6 +1165,138 @@ export const TOOLS: ToolDef[] = [
             ref.actions = actions
             save(ctx, "show", s.id, s.version, [{ p: ["layouts", layoutId], v: layout }, touchShow()])
             return { ok: true, song: s.doc.name, arrangement: layout.name, position: position + 1, macro: args.macro ? findMacro(ctx, args.macro).name : null }
+        }
+    },
+    {
+        name: "create_countdown",
+        title: "Create countdown",
+        description: "Creates a slide with a countdown timer, e.g. before the service or for a break, and optionally puts it into a playlist. Give duration (starts when the slide is shown) or until (counts to a time of day by the clock of the computer). It is kept like a song: move it in the playlist, find it or give it a macro with the song tools.",
+        write: true,
+        inputSchema: obj(
+            {
+                name: { type: "string", description: "name in the library, e.g. Countdown before the service" },
+                duration: { type: "string", description: "minutes (10), minutes and seconds (5:30) or hours (1:15:00)" },
+                until: { type: "string", description: "time of day, 24 hours, e.g. 10:30 (instead of duration)" },
+                text: { type: "string", description: "text above the timer, e.g. The service starts in (optional)" },
+                background: { type: "string", description: "picture or video behind the timer: file name or ntcloud:// path from list_media (optional)" },
+                go_next: { ...bool, description: "at zero go to the next slide or playlist item. Default: stay at 00:00" },
+                playlist: { type: "string", description: "playlist name or id to add it to (optional)" },
+                position: { ...int, description: "insert before this index of the playlist (from 0); default: at the end" }
+            },
+            ["name"]
+        ),
+        run: async (args, ctx) => {
+            const name = String(args.name || "").trim()
+            if (!name) throw new ToolError("Missing name")
+            const time = countdownTime(args)
+            if (!time) throw new ToolError("Give duration (e.g. 10) or until (e.g. 10:30)")
+            if (args.background) await loadMedia(ctx)
+            const background = args.background ? countdownBackground(ctx, args.background) : null
+            // checked before anything is saved
+            const playlist = args.playlist ? findDoc(ctx, "project", args.playlist, "playlist") : null
+
+            const look = textLook(ctx)
+            const lines = splitSlides(String(args.text || "")).flat()
+            const items: any[] = [{ ...makeTimerItem(look.textStyle, lines.length > 0), timer: { id: uid(), name, ...time } }]
+            if (lines.length) items.unshift({ ...makeItem(look, lines), style: TITLE_STYLE })
+
+            const slideId = uid()
+            const mediaId = uid()
+            const layoutId = uid()
+            const ref: any = { id: slideId }
+            setAutoStart(ref, time.type, uid())
+            if (args.go_next) ref.actions.nextAfterMedia = true
+            if (background) ref.background = mediaId
+
+            const id = uid()
+            const now = Date.now()
+            save(ctx, "show", id, 0, [
+                { p: ["name"], v: name },
+                { p: ["category"], v: null },
+                // no template: it would move the text onto the timer
+                { p: ["settings"], v: { activeLayout: layoutId, template: null } },
+                { p: ["timestamps"], v: { created: now, modified: now, used: null } },
+                { p: ["quickAccess"], v: {} },
+                { p: ["meta"], v: { title: name } },
+                { p: ["slides"], v: { [slideId]: { group: name, color: "#f5a525", settings: {}, notes: "", items } } },
+                { p: ["layouts"], v: { [layoutId]: { name: "Default", notes: "", slides: [ref] } } },
+                { p: ["media"], v: background ? { [mediaId]: background } : {} }
+            ])
+            const result: any = countdownResult(id, ctx.store.get("show", id)!.doc)
+
+            if (playlist) {
+                const list = [...(playlist.doc.shows || [])]
+                const at = args.position === undefined ? list.length : Math.max(0, Math.min(Number(args.position) || 0, list.length))
+                list.splice(at, 0, { id })
+                save(ctx, "project", playlist.id, playlist.version, [
+                    { p: ["shows"], v: list },
+                    { p: ["modified"], v: now }
+                ])
+                result.playlist = { id: playlist.id, name: playlist.doc.name, index: at }
+            }
+            return result
+        }
+    },
+    {
+        name: "update_countdown",
+        title: "Change countdown",
+        description: "Changes the time of a countdown, the text above it, what happens at zero, or its background. If its slide is on the screen right now, computers may show the change only after the slide changes.",
+        write: true,
+        inputSchema: obj(
+            {
+                countdown: { type: "string", description: "countdown name or id" },
+                duration: { type: "string", description: "minutes (10), minutes and seconds (5:30) or hours (1:15:00)" },
+                until: { type: "string", description: "time of day, 24 hours, e.g. 10:30 (instead of duration)" },
+                text: { type: "string", description: "text above the timer; empty removes it" },
+                go_next: { ...bool, description: "at zero go to the next slide or playlist item" },
+                background: { type: "string", description: "picture or video from list_media; empty removes it" }
+            },
+            ["countdown"]
+        ),
+        run: async (args, ctx) => {
+            const time = countdownTime(args)
+            if (!time && args.text === undefined && args.go_next === undefined && args.background === undefined) throw new ToolError("Nothing to change")
+            if (args.background) await loadMedia(ctx)
+            const background = args.background ? countdownBackground(ctx, args.background) : null
+
+            const s = findDoc(ctx, "show", args.countdown, "countdown")
+            const show = clone(s.doc)
+            const slideId = countdownSlide(show)
+            if (!slideId) throw new ToolError(`"${show.name}" has no countdown timer`)
+
+            const ops: Op[] = []
+            const slide = show.slides[slideId]
+            const item = timerItem(slide)
+            if (args.text !== undefined) {
+                const lines = splitSlides(String(args.text)).flat()
+                const old = slide.items.find((i: any) => (!i.type || i.type === "text") && Array.isArray(i.lines))
+                const others = slide.items.filter((i: any) => i !== old)
+                const look = textLook(ctx)
+                slide.items = lines.length ? [old ? makeItem(look, lines, old) : { ...makeItem(look, lines), style: TITLE_STYLE }, ...others] : others
+                placeTimer(item, lines.length > 0)
+            }
+            if (time) {
+                const { start: _s, end: _e, time: _t, event: _v, startDynamic: _sd, endDynamic: _ed, pco: _p, ...rest } = item.timer || {}
+                // a new id, or computers that know this timer keep the old time (see countdown.ts)
+                item.timer = { name: show.name, ...rest, ...time, id: uid() }
+                delete item.timerId
+            }
+            if (time || args.text !== undefined) ops.push({ p: ["slides", slideId], v: slide })
+            const mediaId = uid()
+            if (background) ops.push({ p: ["media", mediaId], v: background })
+            updateSlideRefs(show, slideId, (ref) => {
+                if (time) setAutoStart(ref, time.type, uid())
+                if (args.go_next !== undefined) {
+                    ref.actions = { ...(ref.actions || {}) }
+                    if (args.go_next) ref.actions.nextAfterMedia = true
+                    else delete ref.actions.nextAfterMedia
+                }
+                if (background) ref.background = mediaId
+                else if (args.background !== undefined) delete ref.background
+            })
+            Object.entries(show.layouts || {}).forEach(([id, layout]) => ops.push({ p: ["layouts", id], v: layout }))
+            save(ctx, "show", s.id, s.version, [...ops, touchShow()])
+            return countdownResult(s.id, ctx.store.get("show", s.id)!.doc)
         }
     },
     {

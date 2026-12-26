@@ -529,6 +529,51 @@ test("AI agent: sign in with an invite code (OAuth + PKCE) and manage a service 
     assert.ok((await call("upload_media", { data_base64: png.toString("base64"), name: "x.png" }, viewer)).error)
     await ok("remove_playlist_item", { playlist: playlist.id, index: withMedia.items.length - 1 })
 
+    // countdowns: the timer is inside the slide, so every computer can add it to its own list
+    const showDoc = async (id) => (await api(`/api/docs/show/${id}`, { token: owner })).data.doc
+    const timerOf = (show) => Object.values(show.slides)[0].items.find((i) => i.type === "timer").timer
+    const refOf = (show) => show.layouts[show.settings.activeLayout].slides[0]
+    const countdown = await ok("create_countdown", { name: "Отсчёт до служения", duration: "5:30", text: "Начинаем через", background: "рождество", go_next: true, playlist: playlist.id, position: 0 })
+    assert.equal(countdown.duration, "05:30")
+    assert.equal(countdown.playlist.index, 0)
+    let shown = await showDoc(countdown.id)
+    const firstTimer = timerOf(shown)
+    assert.deepEqual({ ...firstTimer, id: "" }, { id: "", name: "Отсчёт до служения", type: "counter", start: 330, end: 0 })
+    assert.deepEqual(refOf(shown).actions.slideActions[0].triggers, ["start_slide_timers"])
+    assert.equal(refOf(shown).actions.nextAfterMedia, true)
+    assert.equal(shown.media[refOf(shown).background].path, loose.path)
+    const withCountdown = await ok("get_playlist", { playlist: playlist.id })
+    assert.deepEqual(withCountdown.items[0].countdown, { duration: "05:30" })
+
+    const until = await ok("update_countdown", { countdown: "отсчёт до", until: "9:30", go_next: false, background: "" })
+    assert.equal(until.until, "09:30")
+    shown = await showDoc(countdown.id)
+    assert.equal(timerOf(shown).type, "clock")
+    assert.equal(timerOf(shown).time, "09:30")
+    assert.equal(timerOf(shown).start, undefined)
+    assert.notEqual(timerOf(shown).id, firstTimer.id)
+    assert.deepEqual(refOf(shown).actions, { slideActions: [] })
+    assert.equal(refOf(shown).background, undefined)
+    await ok("set_group_text", { song: countdown.id, group: "Отсчёт до служения", text: "Скоро начнём" })
+    assert.equal(timerOf(await showDoc(countdown.id)).time, "09:30")
+    assert.equal((await ok("update_countdown", { countdown: countdown.id, text: "" })).text, undefined)
+    assert.equal(Object.values((await showDoc(countdown.id)).slides)[0].items.length, 1)
+    assert.equal((await ok("update_countdown", { countdown: countdown.id, text: "Мы начинаем" })).text, "Мы начинаем")
+    shown = await showDoc(countdown.id)
+    assert.match(Object.values(shown.slides)[0].items[1].style, /top:400px/)
+    assert.equal(timerOf(shown).time, "09:30")
+
+    const plain = await ok("create_countdown", { name: "Перерыв", duration: "10" })
+    assert.equal(plain.duration, "10:00")
+    assert.equal((await ok("check_slides", { song: plain.id })).issues, 0)
+    for (const args of [{}, { duration: "0" }, { duration: "abc" }, { duration: "5:75" }, { until: "25:00" }, { duration: "5", until: "10:00" }, { duration: "5", background: "нет такого" }, { duration: "5", playlist: "нет такого" }]) assert.ok((await call("create_countdown", { name: "x", ...args })).error, JSON.stringify(args))
+    assert.ok((await call("update_countdown", { countdown: song.id, duration: "5" })).error)
+    assert.ok((await call("create_countdown", { name: "x", duration: "5" }, viewer)).error)
+    // a new song looks like the other songs, not like the text above a timer
+    const after = await ok("create_song", { name: "После отсчёта", lyrics: "Строка" })
+    const songItem = Object.values((await showDoc(after.id)).slides)[0].items[0]
+    assert.equal(songItem.style, Object.values((await showDoc(song.id)).slides)[0].items[0].style)
+
     // read-only devices can look but not change
     const denied = await call("create_playlist", { name: "x" }, viewer)
     assert.ok(denied.error)

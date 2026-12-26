@@ -5,6 +5,7 @@ A short summary of what changes in each NT Show version. The same text goes into
 ## 0.1.5
 
 - **Update NT Show without the website.** When a new version is out, a blue "Download update" button appears at the top of the window. Press it and keep working: the button shows the progress and then turns into "Restart to update". NT Show saves everything, closes, installs the new version and opens again. If the screens are on, it warns you first. If you don't have time, the update installs when you close NT Show. What's new is in Settings → Other → "Look for updates", where you can also turn on automatic downloads. Works on Mac, Windows and Linux (AppImage and .deb, the .deb asks for your password). This version still has to be installed by hand, the next ones update from inside the app.
+- **AI agents can make a countdown.** Ask Claude or another AI agent connected to NT Cloud for "a 10 minute countdown before the service" or "a countdown to 10:30", with your own text and a background from the cloud. The slide goes into the service playlist. A countdown of minutes starts when you show the slide, a countdown to a time of day follows the computer's clock, and at zero NT Show can go to the next song by itself. The countdown also works when you start it from the phone or with a macro.
 
 ## 0.1.4 — December 26, 2026
 

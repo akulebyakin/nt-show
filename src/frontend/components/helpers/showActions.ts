@@ -21,7 +21,7 @@ import { convertRSSToString, getRSS } from "../../utils/rss"
 import { runAction, slideHasAction } from "../actions/actions"
 import type { API_output_style } from "../actions/api"
 import { getInteraction } from "../drawer/pages/interactions"
-import { getCurrentTimerValue, getTimeUntilClock, playPauseGlobal } from "../drawer/timers/timers"
+import { createGlobalTimerFromLocalTimer, getCurrentTimerValue, getTimeUntilClock, playPauseGlobal } from "../drawer/timers/timers"
 import { getDynamicValue } from "../edit/scripts/itemHelpers"
 import { getTextLines } from "../edit/scripts/textStyle"
 import { clearBackground, clearOverlays, clearTimers } from "../output/clear"
@@ -325,6 +325,8 @@ export function updateOut(showId: string, index: number, layout: LayoutRef[], ex
     if (get(activePage) !== "edit") activeEdit.set({ slide: index, items: [] })
 
     _show(showId).set({ key: "timestamps.used", value: new Date().getTime() })
+    // a countdown from NT Cloud has its timer inside the slide: also when this show was never opened here (remote, macro)
+    createGlobalTimerFromLocalTimer(showId)
     if (!layout) return
     const data = layout[index]?.data
 
