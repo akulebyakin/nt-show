@@ -29,11 +29,23 @@
         if (popupId !== $activePopup) clearPopupSubmit()
 
         popupId = $activePopup
-        popupTimeout = setTimeout(() => {
+        const changedAt = Date.now()
+        popupTimeout = setTimeout(showNext, 250)
+
+        // a busy computer needs longer to fade the old popup out: changing it before that
+        // leaves an invisible popup over the whole window that catches every click
+        function showNext() {
+            if (leaving > 0 && Date.now() - changedAt < 3000) {
+                popupTimeout = setTimeout(showNext, 50)
+                return
+            }
+            leaving = 0
             popupTimeout = null
             if (popupId !== $activePopup) updatePopup()
-        }, 250)
+        }
     }
+    /** popups that are still fading out */
+    let leaving = 0
 
     $: isWindows = $os.platform === "win32"
 
@@ -49,7 +61,7 @@
 {#if popupId !== null}
     {#key popupId}
         <div style={isWindows ? `height: calc(100% - ${MENU_BAR_HEIGHT}px);` : null} class="popup" class:isOptimized transition:fade={{ duration: isOptimized ? 20 : 100 }} on:mousedown={mousedown}>
-            <div class="card" transition:scale={{ duration: isOptimized ? 50 : 200 }}>
+            <div class="card" transition:scale={{ duration: isOptimized ? 50 : 200 }} on:outrostart={() => leaving++} on:outroend={() => leaving--}>
                 {#if popupId !== "alert"}
                     <div class="headerContent" style="border-bottom: 1px solid var(--primary-lighter);{scrolled ? 'box-shadow: 2px 2px 4px 5px rgb(0 0 0 / 0.1);' : ''}">
                         <div class="headerMargin">
@@ -60,6 +72,8 @@
                                         {translateText($popupData.popupTitle)}
                                     {:else if popupId === "new_update"}
                                         <T id="about.new_update" />: <span style="color: var(--secondary);">v{$popupData.latestVersion}</span>
+                                    {:else if popupId === "import" || popupId === "export"}
+                                        <T id="nt.transfer" />
                                     {:else if popupId === "pco_picker"}
                                         Planning Center
                                     {:else if popupId === "audio_effect" && $popupData?.effect}

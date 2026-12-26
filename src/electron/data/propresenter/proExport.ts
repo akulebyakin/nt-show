@@ -345,7 +345,7 @@ export function getProMediaKind(media: { path?: string; type?: string }): "image
     return "video"
 }
 
-function buildMediaAction(media: { path?: string; type?: string; loop?: boolean }, seed: string) {
+export function buildMediaAction(media: { path?: string; type?: string; loop?: boolean }, seed: string) {
     const kind = getProMediaKind(media)
     const typeData: any = {}
     if (kind === "image") typeData.image = {}
@@ -397,6 +397,16 @@ function getGroupColor(slide: Slide): RGBA {
 
 // ----- presentation -----
 
+export const APPLICATION_INFO = {
+    platform: process.platform === "win32" ? 2 : 1,
+    platformVersion: { majorVersion: 14 },
+    application: 1, // ProPresenter
+    applicationVersion: { majorVersion: 7, minorVersion: 16, build: "NT Show" }
+}
+
+/** a layout of a song has the same id in its .pro file and in a playlist that uses it */
+export const getArrangementUUID = (showSeed: string, layoutId: string) => proUUID(`${showSeed}-arrangement-${layoutId}`)
+
 export function showToPresentation(show: Show, showId = show.id || "") {
     const seed = showId || show.name
     const cues: any[] = []
@@ -444,7 +454,7 @@ export function showToPresentation(show: Show, showId = show.id || "") {
     // the "every group" layout only keeps media of unused groups, it is not a ProPresenter arrangement
     const arrangementLayouts = layouts.filter(([, layout]) => !layout.allGroups)
     const arrangements = arrangementLayouts.map(([layoutId, layout]) => ({
-        uuid: proUUID(`${seed}-arrangement-${layoutId}`),
+        uuid: getArrangementUUID(seed, layoutId),
         name: layout.name || "",
         groupIdentifiers: (layout.slides || []).map(({ id }) => groupIdBySlide[id]).filter(Boolean)
     }))
@@ -460,12 +470,7 @@ export function showToPresentation(show: Show, showId = show.id || "") {
     const timestamp = (ms?: number | null) => ({ seconds: ms ? Math.floor(ms / 1000) : now })
 
     return {
-        applicationInfo: {
-            platform: process.platform === "win32" ? 2 : 1,
-            platformVersion: { majorVersion: 14 },
-            application: 1, // ProPresenter
-            applicationVersion: { majorVersion: 7, minorVersion: 16, build: "NT Show" }
-        },
+        applicationInfo: APPLICATION_INFO,
         uuid: proUUID(`${seed}-presentation`),
         name: show.name || "",
         lastDateUsed: timestamp(show.timestamps?.used),

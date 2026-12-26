@@ -1,32 +1,24 @@
 import { get } from "svelte/store"
-import type { Option } from "../../../../../types/Main"
 import { activeProject, activeShow, projects, selected, shows, showsCache } from "../../../../stores"
 import { getSlideThumbnail } from "../../../helpers/media"
 import { getLayoutRef } from "../../../helpers/show"
 
-export const exportFormats: Option[] = [
-    { name: "export.project", id: "project" }, // many shows in one file
-    { name: "formats.show", id: "show" }, // (json) - can also just be copied from the Shows folder
-    { name: "edit.text", id: "txt" },
-    { name: "PDF", id: "pdf" },
-    { name: "items.image", id: "image" },
-    { name: "ProPresenter 7", id: "pro" }
-    // {name: "CSV", id: "csv"} // probably not needed
-    // {name: "ChordPro", id: "chordpro"}
-]
-
-export const exportTypes: Option[] = [
-    { name: "export.current_project", id: "project", icon: "project" },
-    { name: "export.selected_shows", id: "selected_shows", icon: "slide" }, // selected or currently opened
-    { name: "export.all_shows", id: "all_shows", icon: "shows" }
-    // {name: "export.all_projects", id: "all_projects"}
+/** `logo`: file name in public/import-logos, `icon`: an icon of the app instead */
+export const exportFormats: { id: string; name: string; hint: string; logo?: string; icon?: string }[] = [
+    { id: "project", name: "nt.transfer_playlist", hint: ".project", icon: "project" }, // many shows in one file
+    { id: "proPlaylist", name: "nt.transfer_pro_playlist", hint: ".proPlaylist", logo: "propresenter" },
+    { id: "show", name: "nt.transfer_song", hint: ".show", icon: "slide" }, // (json) - can also just be copied from the Shows folder
+    { id: "pro", name: "nt.transfer_pro_song", hint: ".pro", logo: "propresenter" },
+    { id: "pdf", name: "PDF", hint: ".pdf", logo: "pdf" },
+    { id: "txt", name: "formats.text", hint: ".txt", logo: "txt" },
+    { id: "image", name: "nt.transfer_images", hint: ".jpg", logo: "jpg" }
 ]
 
 export const getShowIdsFromType = {
-    project: (onlyShows = true) => {
-        if (!get(activeProject)) return
+    project: (onlyShows = true, projectId = get(activeProject)) => {
+        if (!projectId) return
 
-        const projectShows = (get(projects)[get(activeProject)!]?.shows || []).filter((a) => (onlyShows ? (a?.type || "show") === "show" : true))
+        const projectShows = (get(projects)[projectId]?.shows || []).filter((a) => (onlyShows ? (a?.type || "show") === "show" : true))
         return projectShows.map(({ id }) => id)
     },
     selected_shows: () => {

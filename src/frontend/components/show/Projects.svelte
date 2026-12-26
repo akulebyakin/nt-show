@@ -4,7 +4,7 @@
     import { Main } from "../../../types/IPC/Main"
     import type { Project, Tree } from "../../../types/Projects"
     import { sendMain } from "../../IPC/main"
-    import { activePopup, activeProject, activeRename, contentProviderData, dictionary, drawer, editingProjectTemplate, focusMode, folders, openedFolders, pcoPlansWithUpdates, projects, projectTemplates, projectView, providerConnections, showRecentlyUsedProjects, sorted, special } from "../../stores"
+    import { activePopup, activeProject, activeRename, contentProviderData, dictionary, drawer, editingProjectTemplate, focusMode, folders, openedFolders, pcoPlansWithUpdates, popupData, projects, projectTemplates, projectView, providerConnections, showRecentlyUsedProjects, sorted, special } from "../../stores"
     import { translateText } from "../../utils/language"
     import { getAccess } from "../../utils/profile"
     import { exportProject } from "../export/project"
@@ -232,10 +232,13 @@
         return folder?.parent
     }
 
+    function openExport() {
+        popupData.set({ projectId: $activeProject || "" })
+        activePopup.set("export")
+    }
+
     function importProject() {
-        const extensions = ["project", "shows", "json", "zip"]
-        const name = translateText("formats.project")
-        sendMain(Main.IMPORT, { channel: "freeshow_project", format: { extensions, name } })
+        activePopup.set("import")
     }
 
     let addMenuOpen = false
@@ -399,8 +402,7 @@
                                     {/if}
 
                                     <!-- export -->
-                                    <!-- WIP set sourcePath to export path -->
-                                    <MaterialButton title="actions.export" icon="export" on:click={() => exportProject(currentProject, $activeProject || "")} white>
+                                    <MaterialButton title="actions.export" icon="export" on:click={openExport} white>
                                         <T id="actions.export" />
                                     </MaterialButton>
 
@@ -509,7 +511,7 @@
 
                     <div class="group-spacer" />
 
-                    <MaterialButton variant="outlined" icon="import" title="actions.import: formats.project" on:click={importProject} white>
+                    <MaterialButton variant="outlined" icon="import" title="nt.transfer_import_tip" on:click={importProject} white>
                         <T id="actions.import" />
 
                         <div class="actionType">

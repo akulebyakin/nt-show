@@ -46,10 +46,9 @@ import EditChart from "../components/main/popups/EditChart.svelte"
 import EditEvent from "../components/main/popups/EditEvent.svelte"
 import EffectItems from "../components/main/popups/EffectItems.svelte"
 import Emitters from "../components/main/popups/Emitters.svelte"
-import Export from "../components/main/popups/export/Export.svelte"
 import FindReplace from "../components/main/popups/FindReplace.svelte"
 import History from "../components/main/popups/History.svelte"
-import Import from "../components/main/popups/Import.svelte"
+import ImportExport from "../components/main/popups/transfer/ImportExport.svelte"
 import ImportCalendar from "../components/main/popups/ImportCalendar.svelte"
 import ImportScripture from "../components/main/popups/ImportScripture.svelte"
 import Initialize from "../components/main/popups/Initialize.svelte"
@@ -104,8 +103,8 @@ export const popups: { [key in Popups]: ComponentType } = {
     initialize: Initialize,
     confirm: Confirm,
     custom_text: CustomText,
-    import: Import,
-    export: Export,
+    import: ImportExport,
+    export: ImportExport,
     show: CreateShow,
     delete_show: DeleteShow,
     select_show: SelectShow,
