@@ -28,6 +28,8 @@ export interface OS {
     name: string
     arch: string
     wayland?: boolean
+    /** Linux with Wayland: only the system window can choose a screen to capture */
+    screenPortal?: boolean
     locale?: string
 }
 

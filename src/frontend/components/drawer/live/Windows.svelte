@@ -2,6 +2,7 @@
     import { createEventDispatcher, onMount } from "svelte"
     import { Main } from "../../../../types/IPC/Main"
     import { requestMain } from "../../../IPC/main"
+    import { os } from "../../../stores"
     import { clone } from "../../helpers/array"
     import T from "../../helpers/T.svelte"
     import Center from "../../system/Center.svelte"
@@ -41,7 +42,8 @@
             />
         {/each}
     {/key}
-{:else}
+{:else if !$os.screenPortal}
+    <!-- with the system window, windows are chosen together with the screens (PickedScreens) -->
     <Center size={1.2} faded>
         {#if windows.length}
             <T id="empty.search" />

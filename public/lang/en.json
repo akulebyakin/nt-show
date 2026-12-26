@@ -2286,6 +2286,8 @@
         "light_no_scene": "This light scene no longer exists.",
         "light_error": "The command to Lightkey was not sent:",
         "macros": "Macros",
+        "pick_screen": "Choose a screen or window…",
+        "pick_screen_tip": "Your system will ask what NT Show may capture",
         "macro_hint": "Click to run. Drag onto a slide to run it together with the slide.",
         "no_macros": "Create your first macro",
         "music_none": "No music chosen",

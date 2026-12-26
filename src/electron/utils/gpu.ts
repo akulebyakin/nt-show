@@ -100,6 +100,12 @@ function getOptimalLinuxRenderNode(): string | null {
     }
 }
 
+// In a Wayland session (also when the app itself runs through XWayland) every request for the list of
+// screens or windows opens the "Share Screen" window of the system (xdg-desktop-portal).
+export function usesScreenPortal(): boolean {
+    return isLinux && Boolean(process.env.WAYLAND_DISPLAY || process.env.XDG_SESSION_TYPE === "wayland")
+}
+
 export function isNativeWayland(): boolean {
     if (!isLinux) return false
     const isWayland = Boolean(process.env.WAYLAND_DISPLAY || process.env.XDG_SESSION_TYPE === "wayland")

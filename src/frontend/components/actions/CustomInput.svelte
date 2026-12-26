@@ -6,8 +6,9 @@
     import { dbToGain, gainToDb, MIN_DB } from "../../audio/dBUtils"
     import { AudioRoutingManager } from "../../audio/routing/audioRoutingManager"
     import { cameraManager } from "../../media/cameraManager"
-    import { actions, activePopup, audioPlaylists, audioRouting, audioStreams, effects, effectsLibrary, groups, interactions, outputs, overlays, popupData, projects, scenes, shows, stageShows, styles, templates, timers, variables } from "../../stores"
+    import { actions, activePopup, audioPlaylists, audioRouting, audioStreams, effects, effectsLibrary, groups, interactions, os, outputs, overlays, popupData, projects, scenes, shows, stageShows, styles, templates, timers, variables } from "../../stores"
     import { translateText } from "../../utils/language"
+    import { pickingScreen, pickScreen } from "../drawer/live/pickScreen"
     import { obsGetScenes } from "../../utils/obsTalk"
     import MetronomeInputs from "../drawer/audio/MetronomeInputs.svelte"
     import T from "../helpers/T.svelte"
@@ -193,6 +194,19 @@
             updateValue("", mic)
         }}
     />
+{:else if inputId === "screen" && $os.screenPortal}
+    <MaterialButton
+        variant="outlined"
+        icon="screen"
+        style="width: 100%;"
+        disabled={$pickingScreen}
+        on:click={async () => {
+            const screen = await pickScreen()
+            if (screen) updateValue("", screen)
+        }}
+    >
+        {value?.name || translateText("nt.pick_screen")}
+    </MaterialButton>
 {:else if inputId === "screen"}
     <MaterialDropdown
         label="items.screen"

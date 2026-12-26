@@ -2,7 +2,9 @@
     import { createEventDispatcher, onMount } from "svelte"
     import { Main } from "../../../../types/IPC/Main"
     import { requestMain } from "../../../IPC/main"
+    import { os } from "../../../stores"
     import Capture from "./Capture.svelte"
+    import PickedScreens from "./PickedScreens.svelte"
 
     let screens: { name: string; id: string }[] = []
     export let streams: MediaStream[]
@@ -16,6 +18,10 @@
         dispatch("click", { event, screen })
     }
 </script>
+
+{#if $os.screenPortal}
+    <PickedScreens on:click />
+{/if}
 
 {#each screens as screen}
     <Capture

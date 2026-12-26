@@ -12,7 +12,7 @@ import type { ErrorLog, LyricSearchResult, OS } from "../../types/Main"
 import { completeLLM, fetchProviderModels } from "../ai/llm/llmProviders"
 import { setAiKey } from "../ai/setup/aiKeys"
 import { aiHandleLocalSetup, LocalModelManager } from "../ai/setup/LocalModelManager"
-import { isNativeWayland } from "../utils/gpu"
+import { isNativeWayland, usesScreenPortal } from "../utils/gpu"
 import { aiGetModelStatus } from "../ai/setup/status"
 import { SpeechToText } from "../ai/stt/SpeechToTextManager"
 import { getAudioMetadata } from "../audio/audio"
@@ -131,6 +131,7 @@ export const mainResponses: MainResponses = {
     // OUTPUT
     [Main.GET_SCREENS]: () => getScreens(),
     [Main.GET_WINDOWS]: () => getScreens("window"),
+    [Main.PICK_SCREEN]: () => pickScreen(),
     [Main.GET_DISPLAYS]: () => screen.getAllDisplays(),
     [Main.GET_GRAPHICS_DEVICES]: async () => await listGraphicsDevices(),
     [Main.GET_PERFORMANCE_METRICS]: () => getPerformanceMetrics(),
@@ -416,7 +417,7 @@ function getOS() {
         locale = app.getSystemLocale() || ""
     } catch {}
 
-    return { platform: os.platform(), name: os.hostname(), arch: os.arch(), wayland: isNativeWayland(), locale } as OS
+    return { platform: os.platform(), name: os.hostname(), arch: os.arch(), wayland: isNativeWayland(), screenPortal: usesScreenPortal(), locale } as OS
 }
 
 function getDeviceName() {
@@ -471,7 +472,23 @@ function getPermission(id: "camera" | "microphone" | "screen") {
     else systemPreferences.askForMediaAccess(id)
 }
 
+// opens the "Share Screen" window of the system, so only call this when the user asked for it
+async function pickScreen(): Promise<{ name: string; id: string }[]> {
+    try {
+        // both types in one request, otherwise the system asks twice
+        const sources = await desktopCapturer.getSources({ types: ["screen", "window"] })
+        return sources.map(({ name, id }) => ({ name, id }))
+    } catch (err) {
+        // also when the user pressed "Cancel"
+        console.info("No screen chosen:", err)
+        return []
+    }
+}
+
 function getScreens(type: "window" | "screen" = "screen"): Promise<{ name: string; id: string }[]> {
+    // listing would ask the user to share the screen, see pickScreen()
+    if (usesScreenPortal()) return Promise.resolve([])
+
     return new Promise((resolve) => {
         desktopCapturer
             .getSources({ types: [type] })
