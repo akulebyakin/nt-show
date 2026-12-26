@@ -15,7 +15,9 @@
 
 Настройки репозитория, на которых это держится: Allow auto-merge, Automatically delete head branches, защита `main` с обязательной проверкой `ci-ok` (без обязательного ревью).
 
-Сборки для компьютеров (`desktop-builds.yml`): Mac (Apple Silicon), Windows и Linux. Версию для Mac workflow после сборки открывает и проходит по ней (`scripts/ci/check-app.js`: песня, редактор, шрифты). Запуск: вручную с тегом релиза (`preview` — тестовый выпуск) или push в `claude/**` с правкой этого файла. Версия для Mac подписана без сертификата Apple, поэтому при первом запуске её нужно разрешить в настройках macOS.
+Сборки для компьютеров (`desktop-builds.yml`): Mac (Apple Silicon), Windows и Linux. Версию для Mac workflow после сборки открывает и проходит по ней (`scripts/ci/check-app.js`: песня, редактор, шрифты). Запуск: вручную с тегом релиза (`preview` — тестовый выпуск) или push в `claude/**` с правкой этого файла. Тестовая версия для Mac из этого workflow подписана без сертификата Apple, поэтому при первом запуске её нужно разрешить в настройках macOS.
+
+Релизная версия для Mac собирается на Mac с сертификатом Developer ID Application и проверяется у Apple (нотаризация), поэтому открывается без предупреждений. После `npm run build`: `npx electron-builder --config config/building/electron-builder.signed.yaml --mac --publish never`. Сертификат берётся из связки ключей или из `CSC_LINK` и `CSC_KEY_PASSWORD`; для нотаризации нужен ключ App Store Connect: `APPLE_API_KEY` (путь к `.p8`), `APPLE_API_KEY_ID`, `APPLE_API_ISSUER`. Без сертификата сборка останавливается с ошибкой. Ключи и пароли в репозиторий не кладём.
 
 Приложение для iPhone и iPad (`mobile-ios.yml`) собирается и проверяется на симуляторе в каждом PR с правкой `mobile/`; отправка в TestFlight — вручную, см. `mobile/README.md`.
 
