@@ -1,4 +1,5 @@
 // Opens a built NT Show on this computer and walks through it: adds a song, opens the editor, selects all slides, opens the font list.
+// GitHub does this for the Mac test build (.github/workflows/desktop-builds.yml).
 //   node scripts/ci/check-app.js [path to the installed app's executable] [--out <folder for screenshots>]
 // Without a path it runs the code in this checkout (after `npm run build`). It uses a temporary settings and data folder.
 const { _electron: electron } = require("playwright")
@@ -42,7 +43,7 @@ async function main() {
         await page.addLocatorHandler(warning, () => warning.locator("button").last().click())
         console.log("App:", await app.evaluate(({ app }) => `${app.getName()}, packaged: ${app.isPackaged}, ${process.platform} ${process.arch}`))
 
-        await page.getByText("Macros", { exact: true }).first().waitFor()
+        await page.locator("#quick_macros").waitFor()
         // clicks right after the start get lost
         await page.waitForTimeout(4000)
         console.log("✓ main screen with macros")
