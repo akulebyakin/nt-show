@@ -6,6 +6,7 @@
 //   computer gets it), downloads it like any cloud file, imports it with its own converters and reports
 //   the result (POST /api/inbox/<id>/done); the songs and playlists it made reach the cloud by the usual sync
 // - the bot writes the result into the Telegram message where the person chose the playlist
+// - an AI agent adds PowerPoint files the same way (import_presentation in agent.ts) and asks for the result (list_imports)
 
 import type { Env } from "./index"
 import { json, type MemberInfo } from "./room"
@@ -32,7 +33,7 @@ export interface InboxItem {
 }
 
 /** what the computer reports */
-interface DoneReport {
+export interface DoneReport {
     ok?: boolean
     /** songs (shows) it made */
     shows?: { name?: string; slides?: number }[]
@@ -46,13 +47,54 @@ interface DoneReport {
 
 /** adds a file and tells the computers; returns how many computers that can import it are online */
 export async function addToInbox(env: Env, member: MemberInfo, item: InboxItem): Promise<number> {
+    await insertInbox(env, member, item)
+    return env.ROOM.get(env.ROOM.idFromName(member.churchId)).inboxChanged()
+}
+
+/** only the row: whoever calls it tells the computers (the church's Durable Object does it itself) */
+export async function insertInbox(env: Env, member: MemberInfo, item: InboxItem): Promise<string> {
     const now = Date.now()
     const id = crypto.randomUUID()
     await env.DB.batch([
         env.DB.prepare("DELETE FROM inbox WHERE church_id = ? AND created_at < ?").bind(member.churchId, now - KEEP_ROWS),
         env.DB.prepare("INSERT INTO inbox (id, church_id, sha, name, format, size, playlist_id, playlist_name, by_name, chat_id, message_id, created_at) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)").bind(id, member.churchId, item.sha, item.name.slice(0, 300), item.format, item.size, item.playlist?.id ?? null, item.playlist?.name.slice(0, 200) ?? null, member.memberName.slice(0, 80), item.chatId === undefined ? null : String(item.chatId), item.messageId ?? null, now)
     ])
-    return env.ROOM.get(env.ROOM.idFromName(member.churchId)).inboxChanged()
+    return id
+}
+
+export interface ImportStatus {
+    id: string
+    name: string
+    format: InboxFormat
+    playlist?: string
+    status: "waiting" | "importing" | "done" | "failed" | "expired"
+    computer?: string
+    createdAt: number
+    result?: DoneReport
+}
+
+/** the newest files of the inbox with what became of them */
+export async function listInbox(env: Env, churchId: string, limit: number): Promise<ImportStatus[]> {
+    const now = Date.now()
+    const { results } = await env.DB.prepare("SELECT * FROM inbox WHERE church_id = ? AND created_at > ? ORDER BY created_at DESC LIMIT ?")
+        .bind(churchId, now - KEEP_ROWS, limit)
+        .all<Row>()
+    return results.map((row) => {
+        let status = row.status as ImportStatus["status"]
+        // the computer went quiet: the file is offered again
+        if (status === "importing" && (row.claimed_at || 0) < now - CLAIM_TIMEOUT) status = "waiting"
+        if (status === "waiting" && row.created_at <= now - WAIT_LIMIT) status = "expired"
+        return {
+            id: row.id,
+            name: row.name,
+            format: row.format,
+            playlist: row.playlist_name || undefined,
+            status,
+            computer: status === "waiting" || status === "expired" ? undefined : row.claimed_name || undefined,
+            createdAt: row.created_at,
+            result: row.result ? (JSON.parse(row.result) as DoneReport) : undefined
+        }
+    })
 }
 
 type Row = {
@@ -68,6 +110,9 @@ type Row = {
     message_id: number | null
     status: string
     claimed_by: string | null
+    claimed_name: string | null
+    claimed_at: number | null
+    result: string | null
     created_at: number
 }
 

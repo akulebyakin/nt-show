@@ -529,6 +529,43 @@ test("AI agent: sign in with an invite code (OAuth + PKCE) and manage a service 
     assert.ok((await call("upload_media", { data_base64: png.toString("base64"), name: "x.png" }, viewer)).error)
     await ok("remove_playlist_item", { playlist: playlist.id, index: withMedia.items.length - 1 })
 
+    // PowerPoint: the file waits in the inbox, a computer with NT Show imports it and the agent sees the result
+    const pptx = Buffer.from("PK pptx " + Date.now())
+    const data_base64 = pptx.toString("base64")
+    const sent = await ok("import_presentation", { data_base64, name: "Проповедь.pptx", playlist: playlist.id })
+    assert.equal(sent.status, "waiting")
+    assert.equal(sent.playlist.id, playlist.id)
+    assert.ok(sent.computersOnline >= 1)
+    await mac.next((m) => m.type === "inbox")
+    const importStatus = async () => (await ok("list_imports", { id: sent.importId }))[0]
+    assert.equal((await importStatus()).status, "waiting")
+
+    const waiting = (await api("/api/inbox", { token: owner })).data.items.find((i) => i.id === sent.importId)
+    assert.equal(waiting.format, "powerpoint")
+    assert.equal(waiting.sha, createHash("sha256").update(pptx).digest("hex"))
+    assert.equal(waiting.playlistId, playlist.id)
+    assert.equal((await api(`/api/inbox/${sent.importId}/claim`, { token: owner, method: "POST" })).status, 200)
+    assert.equal((await importStatus()).status, "importing")
+    await api(`/api/inbox/${sent.importId}/done`, { token: owner, method: "POST", body: { ok: true, shows: [{ name: song.name, slides: 7 }], playlist: "Воскресенье" } })
+    const imported = await importStatus()
+    assert.equal(imported.status, "done")
+    assert.ok(imported.computer)
+    assert.deepEqual(imported.presentations, [{ name: song.name, slides: 7, songId: song.id }])
+
+    const broken = await ok("import_presentation", { data_base64, name: "Сломанный.PPTX" })
+    await api(`/api/inbox/${broken.importId}/claim`, { token: owner, method: "POST" })
+    await api(`/api/inbox/${broken.importId}/done`, { token: owner, method: "POST", body: { ok: false, error: "nothing" } })
+    const [failed] = await ok("list_imports", { limit: 1 })
+    assert.equal(failed.id, broken.importId)
+    assert.equal(failed.status, "failed")
+    assert.match(failed.error, /could not read/)
+
+    assert.match((await call("import_presentation", { data_base64, name: "Старая.ppt" })).text, /old PowerPoint format/)
+    assert.ok((await call("import_presentation", { data_base64, name: "фото.png" })).error)
+    assert.ok((await call("import_presentation", { data_base64, name: "a.pptx", playlist: "нет такого" })).error)
+    assert.ok((await call("import_presentation", { data_base64, name: "a.pptx" }, viewer)).error)
+    assert.ok((await call("upload_media", { data_base64, name: "a.pptx" })).error)
+
     // read-only devices can look but not change
     const denied = await call("create_playlist", { name: "x" }, viewer)
     assert.ok(denied.error)
