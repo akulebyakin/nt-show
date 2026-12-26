@@ -95,6 +95,7 @@ export enum Main {
     FULL_SHOWS_LIST = "FULL_SHOWS_LIST",
     GET_SCREENS = "GET_SCREENS",
     GET_WINDOWS = "GET_WINDOWS",
+    PICK_SCREEN = "PICK_SCREEN",
     GET_DISPLAYS = "GET_DISPLAYS",
     GET_GRAPHICS_DEVICES = "GET_GRAPHICS_DEVICES",
     GET_PERFORMANCE_METRICS = "GET_PERFORMANCE_METRICS",
@@ -405,6 +406,7 @@ export interface MainReturnPayloads {
     [Main.GET_GRAPHICS_DEVICES]: Promise<{ value: string; label: string }[]>
     [Main.GET_PERFORMANCE_METRICS]: PerformanceMetrics
     [Main.GET_WINDOWS]: Promise<{ name: string; id: string }[]>
+    [Main.PICK_SCREEN]: Promise<{ name: string; id: string }[]>
     [Main.DOES_MEDIA_EXIST]: Promise<{ path: string; exists: boolean; creationTime?: number }>
     [Main.GET_THUMBNAIL]: Promise<{ output: string; input: string; size: number }>
     // [Main.PDF_TO_IMAGE]: Promise<string[]>

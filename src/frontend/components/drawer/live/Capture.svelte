@@ -2,7 +2,7 @@
     import { onDestroy, onMount } from "svelte"
     import { Main } from "../../../../types/IPC/Main"
     import { sendMain } from "../../../IPC/main"
-    import { outputs } from "../../../stores"
+    import { os, outputs } from "../../../stores"
     import { findMatchingOut } from "../../helpers/output"
     import SelectElem from "../../system/SelectElem.svelte"
     import Card from "../Card.svelte"
@@ -80,6 +80,9 @@
                 // if (err.name === "NotReadableError") {
                 sendMain(Main.ACCESS_SCREEN_PERMISSION)
                 // }
+
+                // every new try would open the system window again
+                if ($os.screenPortal) return
 
                 // retry
                 retryTimeout = setTimeout(capture, 5000)

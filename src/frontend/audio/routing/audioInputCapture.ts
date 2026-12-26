@@ -1,3 +1,5 @@
+import { get } from "svelte/store"
+import { os } from "../../stores"
 import { AudioAnalyser } from "../audioAnalyser"
 import { AudioMicrophone } from "../audioMicrophone"
 import { calculatePeakDb, MIN_DB } from "../dBUtils"
@@ -36,6 +38,7 @@ export class AudioInputCapture {
     private windowStreams = new Map<string, MediaStream>()
     private resultCache = new Map<string, InputVisualizerData>()
     private pendingCaptures = new Set<string>()
+    private declinedCaptures = new Set<string>()
 
     private get context(): AudioContext | null {
         return AudioAnalyser.getAudioContext()
@@ -50,6 +53,8 @@ export class AudioInputCapture {
     async captureDesktopAudio(nodeId: string, mediaId = "screen:0:0") {
         const ctx = this.context
         if (!ctx || this.windowStreams.has(mediaId)) return
+        // each try opens the system window: ask once, and again only after it has been turned off and on
+        if (get(os).screenPortal && (this.pendingCaptures.has(mediaId) || this.declinedCaptures.has(mediaId))) return
 
         this.pendingCaptures.add(mediaId)
 
@@ -81,6 +86,7 @@ export class AudioInputCapture {
                 AudioRoutingManager.getInstance().registerInputNode(parentId, sourceNode)
             }
         } catch (e) {
+            if (this.pendingCaptures.has(mediaId)) this.declinedCaptures.add(mediaId)
             console.warn(`[AudioInputCapture] Could not capture desktop audio for ${nodeId}:`, e)
         } finally {
             this.pendingCaptures.delete(mediaId)
@@ -89,6 +95,7 @@ export class AudioInputCapture {
 
     stopDesktopAudio(mediaId = "screen:0:0") {
         this.pendingCaptures.delete(mediaId)
+        this.declinedCaptures.delete(mediaId)
 
         const stream = this.windowStreams.get(mediaId)
         if (stream) {
