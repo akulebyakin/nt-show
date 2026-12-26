@@ -7,6 +7,7 @@ import { DurableObject } from "cloudflare:workers"
 import { applyOps, diffDoc, docHash, isDocKind, normalizeDoc, pathId, stableStringify, type ClientMessage, type DocKind, type DocMeta, type Op, type PresenceUser, type ServerMessage } from "../../src/frontend/utils/ntCloud/ops"
 import type { Env } from "./index"
 import { storeMedia, type StoredMedia } from "./media"
+import { createUploadTables, finishUpload, savePart, startUpload, uploadTarget, type PartTarget } from "./uploads"
 import { runTool, type AgentStore, type Catalog, type CloudMedia, type ToolResult } from "./agent"
 
 export interface MemberInfo {
@@ -91,6 +92,7 @@ export class ChurchRoom extends DurableObject<Env> {
             backed_up INTEGER NOT NULL DEFAULT 0
         )`)
         this.sql.exec(`CREATE TABLE IF NOT EXISTS meta (k TEXT PRIMARY KEY, v TEXT)`)
+        createUploadTables(this.sql)
         // answer keep-alive pings without waking the object
         ctx.setWebSocketAutoResponse(new WebSocketRequestResponsePair('{"type":"ping"}', '{"type":"pong"}'))
     }
@@ -174,7 +176,7 @@ export class ChurchRoom extends DurableObject<Env> {
 
     // AI AGENTS (MCP tools, see agent.ts and mcp.ts), called by the Worker over RPC
 
-    async agentTool(member: MemberInfo, name: string, args: unknown): Promise<ToolResult> {
+    async agentTool(member: MemberInfo, name: string, args: unknown, origin = ""): Promise<ToolResult> {
         this.rememberChurch(member)
         const room = this
         const store: AgentStore = {
@@ -214,7 +216,12 @@ export class ChurchRoom extends DurableObject<Env> {
                 }
                 return files
             },
-            putMedia: (source, name, contentType, max) => room.putMedia(member, source, name, contentType, max)
+            putMedia: (source, name, contentType, max) => room.putMedia(member, source, name, contentType, max),
+            async startUpload(name, contentType, size) {
+                const upload = await startUpload(room.sql, room.env.BUCKET, member, name, contentType, size)
+                return { ...upload, url: `${origin}/api/uploads/${member.churchId}/${upload.id}` }
+            },
+            finishUpload: (id) => finishUpload(room.sql, room.env.BUCKET, member, id)
         }
         return runTool(name, args, store, { memberId: member.memberId, memberName: member.memberName, role: member.role })
     }
@@ -222,6 +229,14 @@ export class ChurchRoom extends DurableObject<Env> {
     /** stores a media file (also from the Telegram bot): hashed here, where a request gets 30 s of CPU, not in the Worker (10 ms on the free plan) */
     async putMedia(member: MemberInfo, source: ReadableStream<Uint8Array> | ArrayBuffer, name: string, contentType: string, max: number): Promise<StoredMedia> {
         return storeMedia(this.env.BUCKET, source, { churchId: member.churchId, name, contentType, by: member.memberName, max })
+    }
+
+    /** parts of a big file (uploads.ts): the Worker streams them to R2 itself */
+    uploadTarget(id: string, part: number): PartTarget {
+        return uploadTarget(this.sql, id, part)
+    }
+    saveUploadPart(id: string, part: number, etag: string) {
+        savePart(this.sql, id, part, etag)
     }
 
     catalog(): Catalog | null {

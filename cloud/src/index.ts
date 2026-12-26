@@ -7,6 +7,7 @@ import { handleInbox } from "./inbox"
 import { handleMcp } from "./mcp"
 import { authorize, oauthMetadata, register, resourceMetadata, token } from "./oauth"
 import { handleTelegram, setupTelegram } from "./telegram"
+import { handleUploadPart } from "./uploads"
 import { clientAddress, codeFailed, codeTryAllowed, DAY, inviteCode, normalizeCode, randomToken, sha256 } from "./util"
 
 export { ChurchRoom }
@@ -69,6 +70,10 @@ async function route(request: Request, env: Env, ctx: ExecutionContext): Promise
     if (path === "/oauth/register" && method === "POST") return register(request, env)
     if (path === "/oauth/authorize" && (method === "GET" || method === "POST")) return authorize(request, env)
     if (path === "/oauth/token" && method === "POST") return token(request, env)
+
+    // parts of a big file from an AI agent (the secret upload id in the address is the permission)
+    const partMatch = path.match(/^\/api\/uploads\/([a-f0-9-]{36})\/([\w-]{20,64})\/(\d{1,4})$/)
+    if (partMatch) return handleUploadPart(request, env, partMatch[1], partMatch[2], Number(partMatch[3]))
 
     // MEMBERS ONLY
 

@@ -1,6 +1,6 @@
 // Stores a media file in R2 under its SHA-256 without holding the whole file in memory.
 //
-// A Worker or Durable Object isolate has 128 MB of memory, shared by every church room it runs, so a 90 MB
+// A Worker or Durable Object isolate has 128 MB of memory, shared by every church room it runs, so a big
 // video must not be read into memory (reading it in chunks and joining them needed twice the file size).
 // The file is hashed while it streams: small files (one part) are written at once; bigger ones go to a
 // temporary key as a multipart upload (8 MiB in memory at a time) and are then moved to their real key,
@@ -100,12 +100,7 @@ export async function storeMedia(bucket: R2Bucket, source: ReadableStream<Uint8A
         await upload.complete(parts)
         upload = null
         try {
-            if (await bucket.head(key)) return { sha, size, existed: true }
-            const temp = await bucket.get(tempKey)
-            if (!temp) throw new Error("The uploaded file is gone")
-            // R2 checks the content against sha256 again while it copies
-            await bucket.put(key, temp.body.pipeThrough(new FixedLengthStream(temp.size)), { sha256: sha, ...meta })
-            return { sha, size, existed: false }
+            return { sha, size, existed: await moveMedia(bucket, tempKey, key, sha, meta) }
         } finally {
             await bucket.delete(tempKey)
         }
@@ -115,6 +110,23 @@ export async function storeMedia(bucket: R2Bucket, source: ReadableStream<Uint8A
         if (upload) await upload.abort().catch(() => {})
         throw err
     }
+}
+
+/** SHA-256 of a stream, without holding it in memory */
+export async function hashStream(stream: ReadableStream<Uint8Array>): Promise<string> {
+    const digest = new crypto.DigestStream("SHA-256")
+    await stream.pipeTo(digest)
+    return hex(await digest.digest)
+}
+
+/** copies a temporary file to its real key; true when the file was there already. The caller deletes the temporary one. */
+export async function moveMedia(bucket: R2Bucket, tempKey: string, key: string, sha: string, meta: R2PutOptions): Promise<boolean> {
+    if (await bucket.head(key)) return true
+    const temp = await bucket.get(tempKey)
+    if (!temp) throw new Error("The uploaded file is gone")
+    // R2 checks the content against sha256 again while it copies
+    await bucket.put(key, temp.body.pipeThrough(new FixedLengthStream(temp.size)), { sha256: sha, ...meta })
+    return false
 }
 
 async function putOnce(bucket: R2Bucket, key: string, sha: string, data: ArrayBuffer | Uint8Array, meta: R2PutOptions): Promise<StoredMedia> {
