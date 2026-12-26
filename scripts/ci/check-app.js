@@ -56,6 +56,15 @@ async function main() {
         console.log("✓ new song")
         await page.screenshot({ path: join(out, "main.png") })
 
+        await page.locator(".top .transfer button").click()
+        await page.locator(".popup .tile", { hasText: "ProPresenter playlist" }).waitFor()
+        await page.locator("#transfer_export").click()
+        await page.locator(".popup .tile", { hasText: "Whole library" }).waitFor()
+        await page.screenshot({ path: join(out, "import-export.png") })
+        await page.locator(".popup .popup-close").click()
+        await page.locator(".popup").waitFor({ state: "detached" })
+        console.log("✓ import and export window")
+
         // on a small screen the button is only an icon
         await page.locator('.top button.mode[data-title^="Editor"]').click()
         await page.getByText("Edit all slides at once").first().click()

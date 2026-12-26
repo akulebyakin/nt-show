@@ -1,5 +1,5 @@
 <script lang="ts">
-    import { activeEdit, activePage, activeProfile, activeProject, activeShow, cloudUsers, dictionary, draw, drawTool, labelsDisabled, os, paintCache, profiles, quickSearchActive, saved, shows, special } from "../../stores"
+    import { activeEdit, activePage, activePopup, activeProfile, activeProject, activeShow, cloudUsers, dictionary, draw, drawTool, labelsDisabled, os, paintCache, profiles, quickSearchActive, saved, shows, special } from "../../stores"
     import { getActionKeys } from "../../utils/keybindings/listener"
     import { getCloudUsers } from "../../utils/cloudSync"
     import { translateText } from "../../utils/language"
@@ -9,6 +9,7 @@
     import { settingsTabs } from "../../values/tabs"
     import Icon from "../helpers/Icon.svelte"
     import T from "../helpers/T.svelte"
+    import MaterialButton from "../inputs/MaterialButton.svelte"
     import TopButton from "../inputs/TopButton.svelte"
     import CloudStatus from "./CloudStatus.svelte"
     import LiveButton from "./LiveButton.svelte"
@@ -95,6 +96,12 @@
         {/if}
 
         <div class="tools">
+            <span class="transfer">
+                <MaterialButton title="nt.transfer_tip [Ctrl+I]" isActive={$activePopup === "import" || $activePopup === "export"} on:click={() => activePopup.set("import")}>
+                    <Icon id="swap" size={1.5} />
+                    <span><T id="nt.transfer_files" /></span>
+                </MaterialButton>
+            </span>
             {#if !settingsDisabled}
                 <span class="screens"><TopButton id="outputs" icon="screen" hideLabel={false} /></span>
             {/if}
@@ -261,7 +268,8 @@
         font-size: 0.88em;
         white-space: nowrap;
     }
-    .screens {
+    .screens,
+    .transfer {
         display: flex;
     }
     .tools :global(button.isActive) {

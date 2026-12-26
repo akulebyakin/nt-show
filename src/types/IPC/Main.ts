@@ -65,6 +65,7 @@ export enum Main {
     GET_CONFIG_DATA = "GET_CONFIG_DATA",
     IMPORT = "IMPORT",
     IMPORT_FILES = "IMPORT_FILES",
+    NT_PICK_FILES = "NT_PICK_FILES",
     BIBLE = "BIBLE",
     SHOW = "SHOW",
     SAVE = "SAVE",
@@ -232,6 +233,7 @@ export interface MainSendPayloads {
     [Main.GET_CONFIG_DATA]: { key: string }
     [Main.IMPORT]: { channel: string; format: { name: string; extensions: string[] } }
     [Main.IMPORT_FILES]: { id: string; paths: string[] }
+    [Main.NT_PICK_FILES]: { name: string; extensions: string[] }
     [Main.BIBLE]: { id: string; name: string }
     [Main.SHOW]: { id: string; name: string }
     [Main.SAVE]: SaveData
@@ -444,6 +446,7 @@ export interface MainReturnPayloads {
     [Main.SEND_SOCKET_MESSAGE]: Promise<boolean>
     [Main.S3_SYNC_GET_CONFIG]: S3PublicConfig | null
     [Main.S3_SYNC_SET_CONFIG]: Promise<{ success: boolean; error?: string }>
+    [Main.NT_PICK_FILES]: Promise<string[]>
     [Main.NT_MEDIA_INFO]: Promise<NtMediaFile[]>
     [Main.NT_MEDIA_HASH]: Promise<string>
     [Main.NT_MEDIA_UPLOAD]: Promise<NtMediaResult>
