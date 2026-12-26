@@ -26,6 +26,8 @@
     import DropArea from "../system/DropArea.svelte"
     import SelectElem from "../system/SelectElem.svelte"
     import { clipboardToProject, isProjectLinked } from "./project"
+    import ServicePart from "./ServicePart.svelte"
+    import { isServicePart } from "./servicePart"
 
     export let tree: Tree[]
     export let recentlyUsedList: any[] = []
@@ -130,7 +132,7 @@
 
     $: projectSelectData = projectItemsList.map((show, index) => (typeof show === "object" ? { ...show, name: show.name || removeExtension(getFileName(show.id)), index } : null))
 
-    let splittedProjectsList: { color: string; items: ProjectShowRef[] }[] = []
+    let splittedProjectsList: { color: string; items: ProjectShowRef[]; isPart?: boolean }[] = []
     $: if (projectItemsList) splitProjectItemsToSections()
     function splitProjectItemsToSections() {
         splittedProjectsList = []
@@ -151,6 +153,7 @@
             if (currentType === "image" || currentType === "video") currentType = "image"
 
             if (!splittedProjectsList.at(-1)) newSection()
+            else if (isServicePart(projectItemsList, index)) newSection()
             else if (currentType === "section" && (a.color || previousType === "section" || nextType === "section")) newSection()
             else if (currentType !== "section" && previousType !== "section" && projectItemsList[index - 2]?.type !== "section" && currentType !== previousType) {
                 if (splittedProjectsList.at(-1)?.color === "") newSection()
@@ -161,7 +164,7 @@
             splittedProjectsList.at(-1)!.items.push(a)
 
             function newSection() {
-                splittedProjectsList.push({ color: a.color || "", items: [] })
+                splittedProjectsList.push({ color: a.color || "", items: [], isPart: isServicePart(projectItemsList, index) })
             }
         })
     }
@@ -281,10 +284,10 @@
         <!-- WIP dragging content to this sometimes does not drop it -->
         <DropArea id="project" selectChildren hoverTimeout={150} let:fileOver file>
             {#if projectItemsList.length}
-                {#each splittedProjectsList as splittedItemsList}
+                {#each splittedProjectsList as splittedItemsList, listIndex}
                     {@const isCollapsed = currentProject?.sectionsCollapsed && splittedItemsList.items?.[0]?.type === "section" && !splittedItemsList.items?.some((a) => (activeIndex === undefined ? a.id === activeId : a.index === activeIndex))}
 
-                    <div class="listSection">
+                    <div class="listSection" class:joined={splittedItemsList.isPart && splittedProjectsList[listIndex + 1]?.isPart}>
                         {#each splittedItemsList.items as show, i}
                             {@const index = show.index ?? 0}
                             {@const triggerAction = show.data?.settings?.triggerAction || $special.sectionTriggerAction}
@@ -300,7 +303,20 @@
                                 <div style="border-top: 1px solid var(--primary-lighter);margin: 5px 8px;"></div>
                             {:else}
                                 <SelectElem id="show" dropAbove={isFirst} triggerOnHover data={projectSelectData[index]} shiftRange={projectSelectData} {fileOver} borders={show.type === "show_placeholder" ? "all" : "edges"} trigger="column" draggable={!isLocked} selectable={!isLocked}>
-                                    {#if show.type === "section"}
+                                    {#if show.type === "section" && splittedItemsList.isPart}
+                                        <ServicePart
+                                            {show}
+                                            {isActive}
+                                            action={triggerAction}
+                                            timeLeft={sectionTime > 0 && closestTime === sectionTime ? sectionTime : 0}
+                                            class={projectReadOnly || isLocked ? "" : "context #project_section"}
+                                            on:click={(e) => {
+                                                if (e.detail.ctrl) return
+                                                if ($focusMode) activeFocus.set({ id: show.id, index, type: show.type })
+                                                else activeShow.set({ ...show, index })
+                                            }}
+                                        />
+                                    {:else if show.type === "section"}
                                         <MaterialButton
                                             {isActive}
                                             class="section {projectReadOnly || isLocked ? '' : `context #project_section ${show.color ? 'color-border' : ''}`}"
@@ -538,6 +554,9 @@
         flex-direction: column;
         gap: 2px;
         margin-bottom: 8px;
+    }
+    .listSection.joined {
+        margin-bottom: 2px;
     }
 
     .list#projectArea :global(.droparea) {
