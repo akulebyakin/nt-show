@@ -1,24 +1,20 @@
 <script lang="ts">
     import { onMount } from "svelte"
-    import { Main } from "../../../../types/IPC/Main"
-    import { sendMain } from "../../../IPC/main"
-    import { alertUpdates, special } from "../../../stores"
+    import { alertUpdates, outputDisplay, special } from "../../../stores"
+    import { appUpdate, checkForUpdates, downloadUpdate, openDownloadPage, restartToUpdate } from "../../../utils/checkForUpdates"
+    import { registerPopupSubmit } from "../../../utils/popup"
+    import { releaseNotesToHtml } from "../../../utils/releaseNotes"
     import { NT_SHOW_VERSION } from "../../../values/ntShow"
-    import { getUpdateData } from "../../../utils/checkForUpdates"
-    import Loader from "../Loader.svelte"
     import T from "../../helpers/T.svelte"
+    import InputRow from "../../input/InputRow.svelte"
     import MaterialButton from "../../inputs/MaterialButton.svelte"
     import MaterialToggleSwitch from "../../inputs/MaterialToggleSwitch.svelte"
-    import InputRow from "../../input/InputRow.svelte"
-    import { registerPopupSubmit } from "../../../utils/popup"
+    import Loader from "../Loader.svelte"
 
-    registerPopupSubmit(downloadLatest)
+    registerPopupSubmit(submit)
 
     let loading = true
-    let hasError = false
-    let latestVersion = ""
-    let changelog = ""
-    let hasUpdate = false
+    let checkFailed = false
 
     function updateSpecial(value: any, key: string) {
         special.update((a) => {
@@ -29,40 +25,21 @@
         })
     }
 
-    async function checkUpdates() {
-        loading = true
-        hasError = false
-        latestVersion = ""
-        changelog = ""
-        hasUpdate = false
-
-        try {
-            const currentVersion = NT_SHOW_VERSION
-            const includeBeta = currentVersion.includes("-beta") || $special.betaVersionAlert
-            const updateData = await getUpdateData(currentVersion, includeBeta)
-
-            latestVersion = updateData.latestVersion
-            changelog = (updateData.changelog || "").replaceAll("\r\n", "<br>").replaceAll("-", "•")
-            hasUpdate = updateData.hasUpdate
-        } catch (error) {
-            console.warn(error)
-            hasError = true
-        }
-
+    async function check() {
+        loading = $appUpdate.status === "none"
+        checkFailed = !(await checkForUpdates())
         loading = false
     }
 
-    function downloadLatest() {
-        if (!hasUpdate || !latestVersion) return
-
-        sendMain(Main.URL, "https://github.com/akulebyakin/nt-show/releases")
+    function submit() {
+        if (status === "ready") restartToUpdate()
+        else if (status === "available" || status === "error") downloadUpdate()
     }
 
-    onMount(checkUpdates)
+    onMount(check)
 
-    // NT Show compares its own version with the release tags (package.json keeps the FreeShow version)
     const isBeta = NT_SHOW_VERSION.includes("-beta")
-    $: versionsMatch = !!latestVersion && NT_SHOW_VERSION === latestVersion
+    $: status = $appUpdate.status
 </script>
 
 <div class="settings">
@@ -76,38 +53,71 @@
     <MaterialToggleSwitch label="settings.auto_updates" checked={$special.autoUpdates} on:change={(e) => updateSpecial(e.detail, "autoUpdates")} />
 </div>
 
-{#if !loading && !versionsMatch && latestVersion}
+{#if status !== "none"}
     <div class="versions">
-        <span class="value">v{NT_SHOW_VERSION}</span>
-        <span class="label" style="color: var(--secondary);font-weight: bold;">→</span>
-        <span class="value">v{latestVersion}</span>
+        <span class="value">{NT_SHOW_VERSION}</span>
+        <span class="mark">→</span>
+        <span class="value">{$appUpdate.version}</span>
     </div>
-{/if}
 
-{#if hasUpdate}
-    <MaterialButton variant="contained" style="margin-top: 10px;" icon="download" on:click={downloadLatest}>
-        <T id="about.download_latest" />
-    </MaterialButton>
-{:else if !loading && !hasError}
-    <div class="versions">
-        <span class="label" style="color: var(--secondary);font-weight: bold;">✓</span>
-        <span class="value">v{latestVersion}</span>
-    </div>
-{/if}
+    {#if status === "downloading"}
+        <div class="progress">
+            <div class="bar" style="width: {$appUpdate.progress}%;" />
+            <span><T id="nt.{$appUpdate.progress < 100 ? 'update_progress' : 'update_preparing'}" />{$appUpdate.progress < 100 ? ` ${$appUpdate.progress}%` : "…"}</span>
+        </div>
+    {:else if status === "ready"}
+        <p class="text"><T id="nt.update_ready" /></p>
+        {#if $outputDisplay}<p class="text live"><T id="nt.update_live" /></p>{/if}
 
-{#if loading}
+        <MaterialButton variant="contained" icon="restart" on:click={restartToUpdate}>
+            <T id="nt.update_restart" />
+        </MaterialButton>
+
+        {#if $appUpdate.installsOnClose}<p class="text faded"><T id="nt.update_later" /></p>{/if}
+    {:else if !$appUpdate.canInstall}
+        <p class="text"><T id="nt.update_manual" /></p>
+
+        <MaterialButton variant="contained" icon="download" on:click={openDownloadPage}>
+            <T id="nt.update_open_site" />
+        </MaterialButton>
+    {:else}
+        {#if status === "error"}
+            <p class="text live"><T id="nt.update_failed" /></p>
+            {#if $appUpdate.error}<p class="text faded">{$appUpdate.error}</p>{/if}
+        {/if}
+
+        <MaterialButton variant="contained" icon="download" on:click={downloadUpdate}>
+            <T id="nt.{status === 'error' ? 'update_retry' : 'update_download'}" />
+        </MaterialButton>
+
+        {#if status === "error"}
+            <MaterialButton variant="outlined" style="margin-top: 8px;" on:click={openDownloadPage}>
+                <T id="nt.update_open_site" />
+            </MaterialButton>
+        {/if}
+    {/if}
+
+    {#if $appUpdate.changelog}
+        <div class="changelog">
+            <h3><T id="nt.update_whats_new" /></h3>
+            <!-- everything from the release text is escaped in releaseNotesToHtml -->
+            {@html releaseNotesToHtml($appUpdate.changelog)}
+        </div>
+    {/if}
+{:else if loading}
     <div class="loading">
         <Loader />
     </div>
-{:else if hasError || hasUpdate}
-    <div class="changelog">
-        <h3><T id="about.changes" /></h3>
+{:else if checkFailed}
+    <p class="text live"><T id="nt.update_check_failed" /></p>
 
-        {#if hasError}
-            <p>Error: Could not check for updates right now.</p>
-        {:else if changelog}
-            <div class="changelog-content">{@html changelog}</div>
-        {/if}
+    <MaterialButton variant="outlined" icon="loop" on:click={check}>
+        <T id="nt.update_retry" />
+    </MaterialButton>
+{:else}
+    <div class="versions">
+        <span class="mark">✓</span>
+        <span class="value"><T id="nt.update_latest" />: {NT_SHOW_VERSION}</span>
     </div>
 {/if}
 
@@ -121,13 +131,52 @@
     .versions {
         display: flex;
         justify-content: center;
-        gap: 5px;
-        margin-top: 5px;
+        gap: 8px;
+        margin: 12px 0;
+    }
+    .value {
+        font-weight: 600;
+    }
+    .mark {
+        color: var(--secondary);
+        font-weight: bold;
     }
 
-    .value {
-        color: var(--text);
+    .text {
+        max-width: 600px;
+        margin: 8px 0;
+        font-size: 0.9em;
+        white-space: normal;
+    }
+    .text.live {
+        color: #ff8a80;
+    }
+    .text.faded {
+        opacity: 0.6;
+    }
+
+    .progress {
+        position: relative;
+        height: 38px;
+        display: flex;
+        align-items: center;
+        justify-content: center;
+
+        background-color: var(--primary-darkest);
+        border-radius: 8px;
+        overflow: hidden;
+    }
+    .progress .bar {
+        position: absolute;
+        inset-block: 0;
+        inset-inline-start: 0;
+        background-color: var(--secondary);
+        transition: width 0.3s;
+    }
+    .progress span {
+        position: relative;
         font-weight: 600;
+        font-variant-numeric: tabular-nums;
     }
 
     .loading {
@@ -137,21 +186,34 @@
     }
 
     .changelog {
+        max-width: 700px;
+        max-height: 300px;
         margin-top: 15px;
         padding: 16px;
+
+        font-size: 0.85em;
+        line-height: 1.45;
+
         background-color: var(--primary-darker);
         border-radius: 8px;
-        max-height: 300px;
         overflow-y: auto;
+        user-select: text;
     }
-
     h3 {
-        color: var(--text);
-        text-decoration: underline solid var(--secondary);
         margin-bottom: 8px;
     }
-
-    .changelog-content {
-        line-height: 1.4;
+    .changelog :global(h4) {
+        margin: 12px 0 6px;
+    }
+    .changelog :global(ul) {
+        padding-inline-start: 18px;
+    }
+    .changelog :global(li) {
+        margin-bottom: 6px;
+        white-space: normal;
+    }
+    .changelog :global(p) {
+        margin-bottom: 6px;
+        white-space: normal;
     }
 </style>

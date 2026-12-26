@@ -2,6 +2,10 @@
 
 A short summary of what changes in each NT Show version. The same text goes into the GitHub release notes.
 
+## 0.1.5
+
+- **Update NT Show without the website.** When a new version is out, a blue "Download update" button appears at the top of the window. Press it and keep working: the button shows the progress and then turns into "Restart to update". NT Show saves everything, closes, installs the new version and opens again. If the screens are on, it warns you first. If you don't have time, the update installs when you close NT Show. What's new is in Settings → Other → "Look for updates", where you can also turn on automatic downloads. Works on Mac, Windows and Linux (AppImage and .deb, the .deb asks for your password). This version still has to be installed by hand, the next ones update from inside the app.
+
 ## 0.1.4
 
 - **One window for import and export.** Press "Files" at the top of the window (Ctrl+I or Cmd+I to import, Ctrl+E or Cmd+E to export). "Choose files" takes several files of different formats at once and recognizes them by itself: ProPresenter songs (.pro) and playlists (.proPlaylist), PowerPoint, PDF, Word, text and NT Show files. Below it is every other format as a button, for example ChordPro, OpenLP or EasyWorship. A switch adds the songs to the open playlist, and an imported ProPresenter playlist opens right away. For export, choose what to save (a playlist, a song or the whole library) and the format, all on one page, and "Open the folder" shows the saved files. The same window opens from "+" in a playlist and from the playlist's menu.

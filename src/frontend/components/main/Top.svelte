@@ -13,6 +13,7 @@
     import TopButton from "../inputs/TopButton.svelte"
     import CloudStatus from "./CloudStatus.svelte"
     import LiveButton from "./LiveButton.svelte"
+    import UpdateButton from "./UpdateButton.svelte"
 
     export let isWindows = false
 
@@ -76,6 +77,7 @@
     </button>
 
     <div class="side right">
+        <UpdateButton />
         <CloudStatus />
 
         {#if users.length}

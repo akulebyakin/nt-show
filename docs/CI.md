@@ -21,6 +21,8 @@
 
 Проверка на секреты локально: `brew install gitleaks && scripts/ci/secret-scan.sh`. Ложное срабатывание добавляется в `.gitleaksignore` с причиной.
 
+Обновление прямо в приложении (`src/electron/utils/updater.ts`) берёт файл из релиза с тегом `vX.Y.Z`: `NTShow-arm64.zip` на Mac, `NTShow-x64.exe` на Windows, `NTShow-amd64.deb` или `NTShow-x86_64.AppImage` на Linux. Имена файлов не менять и не забывать `.zip` для Mac: без файла для своей системы программа не предложит версию. Контрольную сумму считает сам GitHub, файлы `latest*.yml` не нужны. На Mac обновляется только версия, подписанная сертификатом Developer ID.
+
 Релиз (`release.yml`) запускается только вручную из вкладки Actions.
 
 ## Выкладка NT Cloud (`cloud-deploy.yml`)

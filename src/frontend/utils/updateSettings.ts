@@ -99,12 +99,11 @@ import {
     variables,
     videoMarkers
 } from "./../stores"
-import { checkForUpdates } from "./checkForUpdates"
+import { startUpdateChecks } from "./checkForUpdates"
 import { DEFAULT_WIDTH, isMainWindow, PANEL_WIDTHS, startAutosave } from "./common"
 import { setLanguage } from "./language"
 import { startRemoteController } from "./remoteController"
 import { send } from "./request"
-import { NT_SHOW_VERSION } from "../values/ntShow"
 
 export function updateSyncedSettings(data: any) {
     if (!data || !Object.keys(data).length) return
@@ -325,7 +324,7 @@ const updateList: { [key in SaveListSettings | SaveListSyncedSettings]: any } = 
     alertUpdates: (v: any) => {
         alertUpdates.set(v !== false)
         // make sure "special" is set before checking
-        setTimeout(() => checkForUpdates(NT_SHOW_VERSION), 50)
+        setTimeout(startUpdateChecks, 50)
     },
     autoOutput: (v: any) => autoOutput.set(v),
     maxConnections: (v: any) => maxConnections.set(v),
@@ -433,7 +432,6 @@ const updateList: { [key in SaveListSettings | SaveListSyncedSettings]: any } = 
     customMetadata: (v: any) => customMetadata.set(v),
     special: (v: any) => {
         if (v.capitalize_words === undefined) v.capitalize_words = "Jesus, Lord" // God
-        if (v.autoUpdates) sendMain(Main.AUTO_UPDATE)
         // don't backup when just initialized (or reset)
         if (!v.autoBackupPrevious) v.autoBackupPrevious = Date.now()
         if (v.startupProjectsList) {

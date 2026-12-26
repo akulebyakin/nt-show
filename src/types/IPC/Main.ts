@@ -23,6 +23,7 @@ import type { Dictionary, Resolution, Themes } from "../Settings"
 import type { Overlays, Show, Shows, Templates, TrimmedShows } from "../Show"
 import type { ServerData } from "../Socket"
 import type { StageLayouts } from "../Stage"
+import type { AppUpdateState } from "../Updates"
 import type { Event } from "./../Calendar"
 import type { History } from "./../History"
 import type { SaveData, SaveListSyncedSettings } from "./../Save"
@@ -75,7 +76,9 @@ export enum Main {
     SPELLCHECK = "SPELLCHECK",
     ////
     SHOWS = "SHOWS",
-    AUTO_UPDATE = "AUTO_UPDATE",
+    NT_UPDATE_CHECK = "NT_UPDATE_CHECK",
+    NT_UPDATE_DOWNLOAD = "NT_UPDATE_DOWNLOAD",
+    NT_UPDATE_INSTALL = "NT_UPDATE_INSTALL",
     URL = "URL",
     LANGUAGE = "LANGUAGE",
     GET_PATHS = "GET_PATHS",
@@ -240,6 +243,7 @@ export interface MainSendPayloads {
     ////////////
     [Main.DELETE_BACKUP]: { path: string }
     [Main.SPELLCHECK]: { addToDictionary?: string; fixSpelling?: string }
+    [Main.NT_UPDATE_CHECK]: { version: string; includeBeta: boolean }
     [Main.URL]: string
     [Main.LANGUAGE]: { lang: string; strings: Dictionary }
     [Main.UPDATE_DATA_PATH]: { newPath: string; oldPath: string }
@@ -447,6 +451,7 @@ export interface MainReturnPayloads {
     [Main.S3_SYNC_GET_CONFIG]: S3PublicConfig | null
     [Main.S3_SYNC_SET_CONFIG]: Promise<{ success: boolean; error?: string }>
     [Main.NT_PICK_FILES]: Promise<string[]>
+    [Main.NT_UPDATE_CHECK]: Promise<AppUpdateState | null>
     [Main.NT_MEDIA_INFO]: Promise<NtMediaFile[]>
     [Main.NT_MEDIA_HASH]: Promise<string>
     [Main.NT_MEDIA_UPLOAD]: Promise<NtMediaResult>
