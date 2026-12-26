@@ -37,11 +37,11 @@
             {#if status === "downloading"}
                 {#if $appUpdate.progress < 100}{$appUpdate.progress}%{:else}<T id="nt.update_preparing" />{/if}
             {:else if status === "ready"}
-                <T id="nt.update_restart" />
+                <span class="long"><T id="nt.update_restart" /></span><span class="short"><T id="nt.update_restart_short" /></span>
             {:else if status === "error"}
                 <T id="nt.update_failed" />
             {:else}
-                <T id="nt.update_download" />
+                <span class="long"><T id="nt.update_download" /></span><span class="short"><T id="nt.update_download_short" /></span>
             {/if}
         </span>
     </button>
@@ -94,7 +94,19 @@
         position: relative;
     }
 
-    @media screen and (max-width: 1400px) {
+    .short {
+        display: none;
+    }
+
+    @media screen and (max-width: 1480px) {
+        .long {
+            display: none;
+        }
+        .short {
+            display: inline;
+        }
+    }
+    @media screen and (max-width: 1160px) {
         .label:not(.always) {
             display: none;
         }

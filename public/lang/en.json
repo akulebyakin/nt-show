@@ -2379,6 +2379,8 @@
         "transfer_folder_tip": "All exported files are saved here",
         "update_download": "Download update",
         "update_restart": "Restart to update",
+        "update_download_short": "Download",
+        "update_restart_short": "Restart",
         "update_progress": "Downloading",
         "update_preparing": "Preparing",
         "update_tip": "NT Show $1 is out. Press to download it, you can keep working",

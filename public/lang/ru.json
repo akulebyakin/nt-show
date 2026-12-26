@@ -2284,6 +2284,8 @@
         "transfer_folder_tip": "Сюда сохраняются все экспортированные файлы",
         "update_download": "Загрузить обновление",
         "update_restart": "Перезапустить и обновить",
+        "update_download_short": "Загрузить",
+        "update_restart_short": "Перезапустить",
         "update_progress": "Загрузка",
         "update_preparing": "Подготовка",
         "update_tip": "Вышла версия NT Show $1. Нажмите, чтобы загрузить: работать можно дальше",
