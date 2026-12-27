@@ -2447,6 +2447,11 @@
         "church_planning_no_access": "Church Planning does not allow this. The church may have turned off access for apps, or your role can't see it.",
         "church_planning_offline": "Church Planning is not answering. Is the computer online? Songs you already have keep working.",
         "church_planning_failed": "Could not get data from Church Planning. Try again later.",
-        "church_planning_add": "Add"
+        "church_planning_add": "Add",
+        "transition_scope_show": "This presentation",
+        "transition_scope_all": "Everywhere",
+        "transition_mixed": "The slides have different transitions. Your choice will be set for all of them.",
+        "transition_own": "This presentation has its own transitions, so this choice does not change it.",
+        "transition_use_common": "Use it here too"
     }
 }

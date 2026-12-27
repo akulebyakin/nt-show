@@ -6,6 +6,7 @@
     import { activeEdit, activePopup, activeShow, overlays, popupData, selected, showsCache, styles, templates, transitionData } from "../../../stores"
     import { translateText } from "../../../utils/language"
     import { send } from "../../../utils/request"
+    import { changeTransitionType, DEFAULT_TRANSITIONS, getShowTransition, hasOwnTransitions, type TransitionKey } from "../../../utils/showTransitions"
     import { easings, transitionTypes } from "../../../utils/transitions"
     import { clone } from "../../helpers/array"
     import { history } from "../../helpers/history"
@@ -101,6 +102,8 @@
             if (!$styles[popupDataId]) return
 
             history({ id: "UPDATE", newData: { key: "transition", data: value }, oldData: { id: popupDataId }, location: { page: "settings", id: "settings_style", override: "style_" + key } })
+        } else if (isShowScope) {
+            setShowTransition(id, updateSpecific(currentTransitionFull, key, value, reset))
         } else {
             // global
             transitionData.update((a: any) => {
@@ -113,9 +116,7 @@
     // let updated: string[] = []
     // let updatedTimeout: NodeJS.Timeout | null = null
     function updateSpecific(data: Transition, key: "type" | "duration" | "easing" | "fadeInOffset" | "custom", value: any, reset = false) {
-        if (!enableSpecific) {
-            return { ...data, [key]: value }
-        }
+        if (!enableSpecific) return setValue(data, key, value)
 
         // change all matches if changing "in"
         let changeSpecific = [selectedSpecific]
@@ -133,7 +134,7 @@
                 delete data[sKey]
             } else {
                 if (!data[sKey]) data[sKey] = copyTransition(data)
-                data[sKey][key] = value
+                data[sKey] = setValue(data[sKey], key, value)
             }
         })
 
@@ -149,6 +150,11 @@
         return data
     }
 
+    function setValue(data: any, key: string, value: any) {
+        if (key === "type") return changeTransitionType(data, value, DEFAULT_TRANSITIONS[selectedType].duration)
+        return { ...data, [key]: value }
+    }
+
     function copyTransition(data: Transition) {
         let delay = data.delay
         data = { type: data.type, duration: data.duration, easing: data.easing }
@@ -159,7 +165,7 @@
     let isItem: boolean = $popupData.action === "transition"
     let isStyle: boolean = $popupData.action === "style_transition" || $popupData.id === "style"
     let popupDataId: string = $popupData.id
-    let isSlide: boolean = $selected.id === "slide"
+    let isSlide: boolean = $selected.id === "slide" && !$popupData.wholeShow
     let ref = isSlide || isItem ? getLayoutRef() : []
 
     onMount(() => {
@@ -192,16 +198,40 @@
     $: styleTextTransition = styleTransition.text || {}
     $: styleMediaTransition = styleTransition.media || {}
 
+    // SCOPE (NT Show): the open presentation or everywhere
+
+    const openShowId = !isItem && !isSlide && !isStyle && !$popupData.trigger && $activeShow && ($activeShow.type || "show") === "show" ? $activeShow.id : ""
+    $: showRef = $showsCache[openShowId] ? _show(openShowId).layouts("active").ref()[0] || [] : []
+    $: showText = getShowTransition(showRef, "transition")
+    $: showMedia = getShowTransition(showRef, "mediaTransition")
+    $: showOwn = selectedType === "text" ? showText : showMedia
+
+    // the common transition does nothing in a presentation with its own ones, so start where a choice works
+    let scope: string = openShowId && hasOwnTransitions(getLayoutRef(openShowId)) ? "show" : "all"
+    $: isShowScope = scope === "show" && !!showRef.length
+
+    const scopeTabs = {
+        show: { id: "show", name: translateText("nt.transition_scope_show"), icon: "show" },
+        all: { id: "all", name: translateText("nt.transition_scope_all"), icon: "screen" }
+    }
+
+    // sets all slides, or removes their own transitions when there is no value
+    function setShowTransition(id: TransitionTypes, value: Transition | undefined) {
+        const key: TransitionKey = id === "text" ? "transition" : "mediaTransition"
+        const override = "show#" + openShowId + "layout#" + _show().get("settings.activeLayout") + "all#" + key
+        history({ id: "SHOW_LAYOUT", newData: { key, data: value }, location: { page: "show", override } })
+    }
+
     // CURRENT TRANSITION
 
-    $: currentTextTransition = clone(isItem ? slideItemTransition : isSlide ? slideTextTransition : isStyle ? styleTextTransition : $transitionData.text)
-    $: currentMediaTransition = clone(isSlide ? slideMediaTransition : isStyle ? styleMediaTransition : $transitionData.media)
+    $: currentTextTransition = clone(isItem ? slideItemTransition : isSlide ? slideTextTransition : isStyle ? styleTextTransition : (isShowScope && showText.first) || $transitionData.text)
+    $: currentMediaTransition = clone(isSlide ? slideMediaTransition : isStyle ? styleMediaTransition : (isShowScope && showMedia.first) || $transitionData.media)
 
     type TransitionTypes = "text" | "media"
     const slideLabel = isSlide ? translateText(" transition.current_slide") : ""
     const transitionTabs = {
-        text: { id: "text", name: translateText("transition.text") + slideLabel, icon: "text" },
-        media: { id: "media", name: translateText("transition.media") + slideLabel, icon: "image" }
+        text: { id: "text", name: translateText("transition.slide_transition") + slideLabel, icon: "slide" },
+        media: { id: "media", name: translateText("transition.background_transition") + slideLabel, icon: "image" }
     }
     let selectedType: TransitionTypes = "text"
 
@@ -244,11 +274,12 @@
 
     // RESET
 
-    const DEFAULT_TRANSITIONS = {
-        text: { type: "fade", duration: 500, easing: "sine", custom: {} },
-        media: { type: "fade", duration: 800, easing: "sine", custom: {} }
-    }
     function reset() {
+        if (isShowScope) {
+            setShowTransition(selectedType, undefined)
+            return
+        }
+
         // delete any custom slide transitions
         if (isSlide) {
             let type = selectedType === "text" ? "transition" : "mediaTransition"
@@ -303,9 +334,25 @@
     <MaterialButton class="popup-reset" icon="reset" iconSize={1.1} title="actions.reset" on:click={reset} white />
 {/if}
 
+<!-- SCOPE -->
+{#if showRef.length}
+    <Tabs tabs={scopeTabs} bind:active={scope} style="font-weight: normal;margin-bottom: 10px;" />
+{/if}
+
 <!-- ITEM (TEXT) / MEDIA -->
 {#if !isItem}
     <Tabs tabs={transitionTabs} bind:active={selectedType} style="font-weight: normal;" />
+{/if}
+
+{#if showOwn.first && (!isShowScope || showOwn.mixed)}
+    <div class="note">
+        <p><T id={isShowScope ? "nt.transition_mixed" : "nt.transition_own"} /></p>
+        {#if !isShowScope}
+            <MaterialButton variant="outlined" on:click={() => setShowTransition(selectedType, undefined)}>
+                <T id="nt.transition_use_common" />
+            </MaterialButton>
+        {/if}
+    </div>
 {/if}
 
 <!-- SPECIFIC -->
@@ -348,6 +395,23 @@
 {/if}
 
 <style>
+    .note {
+        display: flex;
+        align-items: center;
+        justify-content: space-between;
+        gap: 10px;
+        margin-top: 10px;
+    }
+    .note p {
+        opacity: 0.8;
+        font-size: 0.9em;
+        white-space: normal;
+    }
+    .note :global(button) {
+        flex-shrink: 0;
+        font-weight: normal;
+    }
+
     .types {
         display: flex;
         flex-wrap: wrap;

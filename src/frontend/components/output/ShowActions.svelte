@@ -127,7 +127,8 @@
     <MaterialButton
         title="popup.transition"
         on:click={() => {
-            popupData.set({})
+            // the whole presentation or everywhere, also when a slide is still selected
+            popupData.set({ wholeShow: true })
             activePopup.set("transition")
         }}
     >
