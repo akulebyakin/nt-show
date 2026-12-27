@@ -48,7 +48,7 @@
         padding: 5px 10px;
         background-color: var(--primary-darker);
         border: 1px solid var(--primary-lighter);
-        border-radius: 8px;
+        border-radius: var(--radius);
         color: var(--text);
         box-sizing: border-box;
         user-select: none;

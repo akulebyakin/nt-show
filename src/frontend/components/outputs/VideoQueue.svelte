@@ -120,7 +120,7 @@
         color: var(--text);
         background-color: var(--primary);
         border: 1px solid var(--border);
-        border-radius: 8px;
+        border-radius: var(--radius);
         cursor: pointer;
     }
     button:hover:not(:disabled) {
@@ -139,7 +139,7 @@
         width: 100%;
         aspect-ratio: 16 / 9;
         background-color: black;
-        border-radius: 6px;
+        border-radius: var(--radius);
         overflow: hidden;
     }
     img {

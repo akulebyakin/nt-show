@@ -509,12 +509,12 @@
         /* height: fit-content; */
         /* border: 2px solid var(--primary-lighter); */
 
-        border-radius: 8px;
+        border-radius: var(--radius);
     }
 
     /* NT: rounded thumbnails with the group plate underneath (ProPresenter-like) */
     .slide :global(.selectElem#slide) {
-        border-radius: 8px;
+        border-radius: var(--radius);
         overflow: hidden;
     }
 

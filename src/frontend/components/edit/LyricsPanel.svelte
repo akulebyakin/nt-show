@@ -143,7 +143,7 @@
         position: relative;
         background-color: var(--primary-darkest);
         border: 1px solid var(--border);
-        border-radius: 6px;
+        border-radius: var(--radius);
     }
     .text:focus-within {
         border-color: var(--secondary);

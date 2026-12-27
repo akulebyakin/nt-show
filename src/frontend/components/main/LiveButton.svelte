@@ -100,7 +100,7 @@
         color: var(--text);
         background-color: var(--primary-lighter) !important;
         border: 1px solid rgb(255 255 255 / 0.1) !important;
-        border-radius: 8px;
+        border-radius: var(--radius);
     }
     .live :global(button.display.on) {
         color: #ff6b61;
@@ -134,7 +134,7 @@
         white-space: nowrap;
         background-color: var(--primary-darkest);
         border: 1px solid var(--live);
-        border-radius: 6px;
+        border-radius: var(--radius);
     }
 
     .noOutputs {

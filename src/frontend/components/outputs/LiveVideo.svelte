@@ -91,7 +91,7 @@
         margin: 0 auto;
 
         background-color: black;
-        border-radius: 8px;
+        border-radius: var(--radius);
         overflow: hidden;
         outline: 1px solid var(--border);
     }
@@ -139,7 +139,7 @@
         color: var(--text);
         background-color: var(--control);
         border: none;
-        border-radius: 6px;
+        border-radius: var(--radius);
     }
     .marker {
         color: #ffd166;

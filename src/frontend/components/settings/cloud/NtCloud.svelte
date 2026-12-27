@@ -232,7 +232,7 @@
         white-space: normal;
         color: #ff8a80;
         background-color: #331715;
-        border-radius: 8px;
+        border-radius: var(--radius);
     }
 
     .stats {
@@ -249,7 +249,7 @@
 
         background-color: var(--primary);
         border: 1px solid var(--border);
-        border-radius: 10px;
+        border-radius: var(--radius);
     }
     .stat span {
         font-size: 12px;
@@ -318,7 +318,7 @@
         white-space: normal;
         color: #ffe0a3;
         background-color: #2a2410;
-        border-radius: 10px;
+        border-radius: var(--radius);
     }
 
     .settings {

@@ -40,7 +40,7 @@
         margin-bottom: 16px;
 
         background-color: var(--primary-darkest);
-        border-radius: 8px;
+        border-radius: var(--radius);
     }
     .tabs button {
         flex: 1;
@@ -55,7 +55,7 @@
         color: var(--text);
         background-color: transparent;
         border: none;
-        border-radius: 6px;
+        border-radius: var(--radius);
         opacity: 0.7;
         cursor: pointer;
     }

@@ -88,7 +88,7 @@
         overflow: auto;
 
         background-color: var(--primary-darker);
-        border-radius: 8px;
+        border-radius: var(--radius);
         border: 2px solid var(--primary-lighter);
     }
 

@@ -352,7 +352,7 @@
 
         background: var(--primary-darkest);
         border: 1px solid var(--primary-lighter);
-        border-radius: 8px;
+        border-radius: var(--radius);
         /* padding: 8px 5px; */
         padding: 5px;
         box-shadow: 0 4px 12px rgba(0, 0, 0, 0.4);

@@ -87,7 +87,7 @@
     .row :global(button.small_add) {
         transform: translateY(4px);
 
-        border-radius: 15px;
+        border-radius: var(--tab-radius);
         height: 40px;
         aspect-ratio: 1;
     }
@@ -96,7 +96,7 @@
     }
 
     .tabs {
-        --radius: 15px;
+        --tab-radius: 4px;
 
         display: flex;
 
@@ -104,7 +104,7 @@
 
         overflow-x: auto;
 
-        padding: 0 var(--radius);
+        padding: 0 var(--tab-radius);
     }
 
     button.tab {
@@ -128,7 +128,7 @@
 
         transition: background-color 0.12s ease;
 
-        border-radius: 0 0 6px 6px;
+        border-radius: 0 0 var(--radius) var(--radius);
 
         /* border-bottom: 2px solid var(--primary); */
     }
@@ -138,10 +138,10 @@
 
     .tab :global(.color) {
         position: absolute;
-        left: var(--radius);
+        left: var(--tab-radius);
         bottom: 5px;
 
-        width: calc(100% - var(--radius) * 2);
+        width: calc(100% - var(--tab-radius) * 2);
         height: 2px;
 
         background-color: var(--color);
@@ -160,7 +160,7 @@
     }
 
     .tab.active {
-        border-radius: 0 0 var(--radius) var(--radius);
+        border-radius: 0 0 var(--tab-radius) var(--tab-radius);
         background-color: var(--primary-darker);
         z-index: 1;
 
@@ -175,15 +175,15 @@
         content: "";
         position: absolute;
         top: 0;
-        width: var(--radius);
-        height: var(--radius);
+        width: var(--tab-radius);
+        height: var(--tab-radius);
     }
     .tabs .tab.active::before {
-        left: calc(var(--radius) * -1);
-        background: radial-gradient(circle at 0 100%, transparent var(--radius), var(--primary-darker) 0px);
+        left: calc(var(--tab-radius) * -1);
+        background: radial-gradient(circle at 0 100%, transparent var(--tab-radius), var(--primary-darker) 0px);
     }
     .tabs .tab.active::after {
-        right: calc(var(--radius) * -1);
-        background: radial-gradient(circle at 100% 100%, transparent var(--radius), var(--primary-darker) 0px);
+        right: calc(var(--tab-radius) * -1);
+        background: radial-gradient(circle at 100% 100%, transparent var(--tab-radius), var(--primary-darker) 0px);
     }
 </style>

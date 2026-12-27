@@ -379,7 +379,7 @@
         </Link>
 
         {#if errorMsg}
-            <div style="margin-top: 20px;color: #ef4444;background: rgba(239, 68, 68, 0.1);border: 1px solid rgba(239, 68, 68, 0.2);padding: 0.75em 1.25em;border-radius: 6px;font-size: 0.9em;font-weight: 500;max-width: 340px;">
+            <div style="margin-top: 20px;color: #ef4444;background: rgba(239, 68, 68, 0.1);border: 1px solid rgba(239, 68, 68, 0.2);padding: 0.75em 1.25em;border-radius: var(--radius);font-size: 0.9em;font-weight: 500;max-width: 340px;">
                 {errorMsg}
             </div>
         {/if}
@@ -404,7 +404,7 @@
     }
     .obs-dock {
         background: #1f232a;
-        border-radius: 6px;
+        border-radius: var(--radius);
         padding: 0;
         flex: 1;
         min-width: 0;
@@ -416,8 +416,8 @@
         width: 100%;
         background: #2b303c;
         font-size: 0.9em;
-        border-top-left-radius: 5px;
-        border-top-right-radius: 5px;
+        border-top-left-radius: var(--radius);
+        border-top-right-radius: var(--radius);
         padding: 0.3em 0.7em;
         display: flex;
         align-items: center;

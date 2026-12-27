@@ -65,7 +65,7 @@
         color: white;
         background-color: var(--secondary);
         border: none;
-        border-radius: 14px;
+        border-radius: var(--radius);
         overflow: hidden;
         cursor: pointer;
     }

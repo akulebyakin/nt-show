@@ -111,7 +111,7 @@
         /* the accent, darker: white text stays easy to read */
         background-color: color-mix(in srgb, var(--secondary) 72%, black);
         border: none;
-        border-radius: 10px;
+        border-radius: var(--radius);
         cursor: pointer;
     }
     .any:hover {

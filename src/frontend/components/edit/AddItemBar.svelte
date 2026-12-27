@@ -121,7 +121,7 @@
         color: var(--text);
         background-color: var(--control);
         border: 1px solid var(--border);
-        border-radius: 6px;
+        border-radius: var(--radius);
         cursor: pointer;
     }
     button:hover:not(:disabled),
@@ -149,7 +149,7 @@
 
         background-color: var(--control);
         border: 1px solid var(--border);
-        border-radius: 8px;
+        border-radius: var(--radius);
         box-shadow: 0 8px 24px rgb(0 0 0 / 0.4);
     }
     .menu button {

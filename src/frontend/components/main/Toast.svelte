@@ -62,9 +62,9 @@
         color: var(--text);
         border: 2px solid var(--secondary);
 
-        border-radius: 8px;
+        border-radius: var(--radius);
         /* border-top-left-radius: 8px;
-        border-bottom-left-radius: 8px;
+        border-bottom-left-radius: var(--radius);
         border-inline-end: none; */
         border-bottom-left-radius: 0;
         border-bottom-right-radius: 0;

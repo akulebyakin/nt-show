@@ -224,7 +224,7 @@
         padding: 9px 10px;
         background-color: var(--control);
         border: none;
-        border-radius: 6px;
+        border-radius: var(--radius);
     }
     .found:hover {
         background-color: var(--focus);
@@ -248,7 +248,7 @@
         min-height: 34px;
         padding: 0 6px;
         background-color: var(--control);
-        border-radius: 6px;
+        border-radius: var(--radius);
     }
     .scene .name {
         flex: 1;
@@ -290,7 +290,7 @@
         resize: vertical;
         background-color: var(--control);
         border: 1px solid var(--border);
-        border-radius: 6px;
+        border-radius: var(--radius);
     }
     textarea:focus {
         outline: none;

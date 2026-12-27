@@ -21,7 +21,7 @@
     import StageLayouts from "./components/stage/StageLayouts.svelte"
     import Resizeable from "./components/system/Resizeable.svelte"
     import Timeline from "./components/timeline/Timeline.svelte"
-    import { activeEdit, activePage, activeProfile, activeProject, activeShow, activeStage, ai, currentWindow, editMode, focusMode, loaded, os, projectView, resized, showChangeProfileMenu, showsCache, special } from "./stores"
+    import { activeEdit, activePage, activeProfile, activeProject, activeShow, activeStage, ai, currentWindow, editMode, focusMode, loaded, os, resized, showChangeProfileMenu, showsCache, special } from "./stores"
     import { DEFAULT_WIDTH, PANEL_WIDTHS } from "./utils/common"
     import { viewMode } from "./utils/viewModes"
 
@@ -99,7 +99,7 @@
                     {/if}
                 </div>
 
-                {#if page === "show" && $special.projectTimelineActive && $activeProject && !$projectView}
+                {#if page === "show" && $special.projectTimelineActive && $activeProject}
                     <Resizeable id="project_timeline" side="bottom" maxWidth={DEFAULT_WIDTH} minWidth={40}>
                         {#key $activeProject}
                             <Timeline type="project" isClosed={$resized.project_timeline <= 40} />
@@ -257,7 +257,7 @@
         position: relative;
         height: 480px;
         border: 1px solid var(--border);
-        border-radius: 6px;
+        border-radius: var(--radius);
         overflow: hidden;
     }
 
