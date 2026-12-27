@@ -1,9 +1,10 @@
 <script lang="ts">
-    import { createEventDispatcher, onDestroy, onMount } from "svelte"
+    import { createEventDispatcher, onDestroy } from "svelte"
     import type { MediaStyle } from "../../../types/Main"
     import { currentWindow, media, playingVideoState, renderGroups } from "../../stores"
     import { findGroupRendererId, getMirrorVideo, MirrorCloneDrawer, MirrorRegistration, mirrorRegistryTick, mirrorVideoKey } from "./video/mirrorVideoRegistry"
     import { enableSubtitle, encodeFilePath, isVideoSupported } from "../helpers/media"
+    import BlurFill from "./BlurFill.svelte"
     import { SoftLoopSync } from "./video/softLoop"
     import { clampPlaybackRate, clearVideoSyncState, syncVideoToAudio, videoSync } from "./video/videoSync"
 
@@ -22,12 +23,6 @@
     export let pauseCenter = false
 
     let dispatch = createEventDispatcher()
-
-    // values for deciding whether we need the blurred video overlay
-    let container: HTMLDivElement | null = null
-    let containerAspect: number | null = null
-    let videoAspect: number | null = null
-    let perfectFit = false
 
     let softLoopVideo: HTMLVideoElement | null = null
     let softLoopOpacity = 0
@@ -56,7 +51,6 @@
         unsubscribeSync?.()
         unsubscribeSync = null
         clearVideoSyncState(video)
-        clearVideoSyncState(blurVideo)
         clearVideoSyncState(softLoopVideo)
         if (!pauseCenter && targetPath && outputId) {
             let lastSyncedTime: number | null = null
@@ -82,14 +76,6 @@
             })
         }
     }
-
-    onMount(() => {
-        if (!container) return
-
-        const w = container.clientWidth
-        const h = container.clientHeight
-        containerAspect = w && h ? w / h : null
-    })
 
     let hasLoaded = false
     function loaded() {
@@ -177,7 +163,6 @@
         }
 
         cleanupVideo(video)
-        cleanupVideo(blurVideo)
         cleanupVideo(softLoopVideo)
     })
 
@@ -227,23 +212,6 @@
     }
 
     $: mediaStyleString = `width: 100%;height: 100%;object-fit: ${mediaStyle.fit === "blur" ? "contain" : mediaStyle.fit || "contain"};object-position: ${mediaStyle.fit === "cover" ? mediaStyle.fitOptions?.fitPosition || "center" : "center"};filter: ${mediaStyle.filter || ""};transform: scale(${mediaStyle.flipped ? "-1" : "1"}, ${mediaStyle.flippedY ? "-1" : "1"});mix-blend-mode: ${mediaStyle.blend || "normal"};`
-    $: mediaStyleBlurString = `position: absolute;filter: ${mediaStyle.filter || ""} blur(${mediaStyle.fitOptions?.blurAmount ?? 6}px) opacity(${mediaStyle.fitOptions?.blurOpacity || 0.3});object-fit: cover;width: 100%;height: 100%;transform: scale(${mediaStyle.flipped ? "-1" : "1"}, ${mediaStyle.flippedY ? "-1" : "1"});`
-
-    let blurVideo: HTMLVideoElement | null = null
-    $: if (blurVideo && (videoTime < blurVideo.currentTime - 0.1 || videoTime > blurVideo.currentTime + 0.1)) blurVideo.currentTime = videoTime
-    $: if (blurVideo) {
-        if (!videoData.paused && blurVideo.paused && !blurVideo.error) {
-            blurVideo.play().catch(() => {})
-        } else if (videoData.paused && !blurVideo.paused) {
-            blurVideo.pause()
-        }
-    }
-    $: if (blurVideo && blurVideo.playbackRate !== safeTargetPlaybackRate) blurVideo.playbackRate = safeTargetPlaybackRate
-
-    // update computed aspects and determine whether the blurred video is necessary
-    $: videoAspect = video && video.videoWidth && video.videoHeight ? video.videoWidth / video.videoHeight : null
-    // 1% tolerance
-    $: perfectFit = containerAspect && videoAspect ? Math.abs(containerAspect - videoAspect) <= 0.01 : false
 
     // Soft loop
 
@@ -259,13 +227,13 @@
     $: if (softLoopVideo && softLoopVideo.playbackRate !== safeTargetPlaybackRate) softLoopVideo.playbackRate = safeTargetPlaybackRate
 </script>
 
-<div bind:this={container} style="display: flex;width: 100%;height: 100%;place-content: center;{animationStyle}">
+<div style="position: relative;display: flex;width: 100%;height: 100%;place-content: center;{animationStyle}">
+    {#if mediaStyle.fit === "blur"}
+        <BlurFill source={cloneSource || video} {mediaStyle} />
+    {/if}
     {#if cloneSource}
         <canvas class="media" style="width: 100%;height: 100%;filter: {mediaStyle.filter || ''};transform: scale({mediaStyle.flipped ? '-1' : '1'}, {mediaStyle.flippedY ? '-1' : '1'});" bind:this={cloneCanvas} />
     {:else}
-        {#if mediaStyle.fit === "blur" && !perfectFit}
-            <video class="media" style={mediaStyleBlurString} src={encodeFilePath(path)} bind:this={blurVideo} muted loop={videoData.loop} />
-        {/if}
         <video class="media" style={mediaStyleString} bind:this={video} on:loadedmetadata={loaded} on:playing={playing} on:error bind:currentTime={videoTime} muted src={encodeFilePath(path)} loop={videoData.loop}>
             {#each tracks as track}
                 <track label={track.name} srclang={track.lang} kind="subtitles" src="data:text/vtt;charset=utf-8,{encodeURIComponent(track.vtt)}" />

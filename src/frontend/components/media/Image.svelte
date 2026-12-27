@@ -2,6 +2,7 @@
     import { createEventDispatcher } from "svelte"
     import type { MediaStyle } from "../../../types/Main"
     import { cropImageToBase64, encodeFilePath } from "../helpers/media"
+    import BlurFill from "./BlurFill.svelte"
 
     export let path: string
     export let mediaStyle: MediaStyle = {}
@@ -12,7 +13,8 @@
     }
 
     $: mediaStyleString = `width: 100%;height: 100%;object-fit: ${mediaStyle.fit === "blur" ? "contain" : mediaStyle.fit || "contain"};object-position: ${mediaStyle.fit === "cover" ? mediaStyle.fitOptions?.fitPosition || "center" : "center"};filter: ${mediaStyle.filter || ""};transform: scale(${mediaStyle.flipped ? "-1" : "1"}, ${mediaStyle.flippedY ? "-1" : "1"});image-rendering: ${mediaStyle.rendering || "initial"};mix-blend-mode: ${mediaStyle.blend || "normal"};`
-    $: mediaStyleBlurString = `position: absolute;filter: ${mediaStyle.filter || ""} blur(${mediaStyle.fitOptions?.blurAmount ?? 6}px) opacity(${mediaStyle.fitOptions?.blurOpacity || 0.3});object-fit: cover;width: 100%;height: 100%;transform: scale(${mediaStyle.flipped ? "-1" : "1"}, ${mediaStyle.flippedY ? "-1" : "1"});image-rendering: ${mediaStyle.rendering || "initial"};`
+
+    let image: HTMLImageElement | null = null
 
     let croppedImage = ""
     $: croppingActive = mediaStyle.cropping?.bottom || mediaStyle.cropping?.left || mediaStyle.cropping?.top || mediaStyle.cropping?.right
@@ -23,9 +25,9 @@
 </script>
 
 {#if mediaStyle.fit === "blur"}
-    <img class="media" style={mediaStyleBlurString} src={croppingActive ? croppedImage : encodeFilePath(path)} alt="" draggable="false" />
+    <BlurFill source={image} {mediaStyle} />
 {/if}
-<img class="media" style={mediaStyleString} src={croppingActive ? croppedImage : encodeFilePath(path)} alt="" draggable="false" on:error on:load={loaded} />
+<img class="media" bind:this={image} style={mediaStyleString} src={croppingActive ? croppedImage : encodeFilePath(path)} alt="" draggable="false" on:error on:load={loaded} />
 
 <style>
     /* hide alt text */
