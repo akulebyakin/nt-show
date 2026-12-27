@@ -141,6 +141,11 @@ function createMediaItem({ element, media, isVideo }: ProElement, fit: SlideFit,
     return item
 }
 
+/** a text box without text and color */
+export function isBlankItem(item: Item): boolean {
+    return (item.type || "text") === "text" && !/background|border/.test(item.style) && (item.lines || []).every((line) => line.text.every(({ value }) => !value))
+}
+
 /** an element can be text, a shape, a picture, or a picture or shape with text on top */
 export function convertElement(proElement: ProElement, fit: SlideFit, defaultStyle: string, getText: () => Partial<Item> & { lines: Line[] }): Item[] {
     const { element, media } = proElement

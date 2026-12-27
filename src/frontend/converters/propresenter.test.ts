@@ -169,7 +169,17 @@ describe("ProPresenter 7 import", () => {
         const { slides } = convertProToSlides(song)
         const items = Object.values(slides)[0].items
         expect(items[0]).toMatchObject({ type: "media", src: "/m/Logo 1.png", style: "left:10px;top:20px;width:300px;height:200px;" })
-        // a disabled fill is not an image: only an (empty) text box is kept
+        // a disabled fill is not an image, and its empty text box is left out
         expect(items.filter((i: any) => i.type === "media")).toHaveLength(1)
+    })
+    it("keeps the text in front of the picture", () => {
+        const bounds = { origin: { x: 0, y: 0 }, size: { width: 1920, height: 1080 } }
+        // ProPresenter lists the front element first
+        const text = { element: { bounds, text: { rtfData: Buffer.from("{\\rtf1\\ansi Text}").toString("base64") } } }
+        const picture = { element: { bounds, fill: { enable: true, media: { url: { absoluteString: "file:///m/bg.png" }, image: {} } } } }
+        const song = { cues: [{ uuid: uuid("a"), actions: [{ slide: { presentation: { baseSlide: { elements: [text, picture] } } } }] }], cueGroups: [group("g1", "Slide", ["a"])], arrangements: [] }
+
+        const items = Object.values(convertProToSlides(song).slides)[0].items
+        expect(items.map((item: any) => item.type || "text")).toEqual(["media", "text"])
     })
 })

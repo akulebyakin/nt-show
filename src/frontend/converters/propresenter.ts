@@ -12,7 +12,7 @@ import { history } from "../components/helpers/history"
 import { newToast } from "../utils/common"
 import { createCategory, setTempShows } from "./importHelpers"
 import { takeImportTarget } from "./importTarget"
-import { convertElement, getSlideFit, type SlideFit } from "./propresenterElements"
+import { convertElement, getSlideFit, isBlankItem, type SlideFit } from "./propresenterElements"
 import { buildStyledLines, buildTextStyle, getLocalFontLookup, type LocalFontLookup, type TextStyleResult } from "./propresenterStyle"
 import { getProPresenterTransition } from "./slideTransition"
 import { xml2json } from "./xml"
@@ -987,7 +987,7 @@ export function convertProToSlides(song: any): ConvertedShow {
             color: null,
             settings: tempSlide.backgroundColor ? { color: tempSlide.backgroundColor } : {},
             notes: "",
-            items: tempSlide.items.flatMap((item: any) => convertItems(item, tempSlide.fit))
+            items: convertAllItems(tempSlide.items, tempSlide.fit)
         }
 
         if (isParent) {
@@ -1044,6 +1044,14 @@ function buildTimeline(cues: any[], layouts: any[], slides: Record<string, Slide
         .filter(Boolean)
 
     return { actions } as Timeline
+}
+
+function convertAllItems(elements: ReturnType<typeof getItem>[], fit: SlideFit): Item[] {
+    // ProPresenter lists the front element first, here the last item is in front
+    const items = [...elements].reverse().flatMap((element) => convertItems(element, fit))
+    // placeholders of PowerPoint that were never filled in
+    const filled = items.filter((item) => !isBlankItem(item))
+    return filled.length ? filled : items
 }
 
 function convertItems(item: ReturnType<typeof getItem>, fit: SlideFit): Item[] {

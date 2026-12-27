@@ -62,6 +62,27 @@ describe("ProPresenter import paths", () => {
         expect(decodeURIComponent(url)).toBe("file://" + path.join(workspace, "Media", "Assets", "Фон 1.mp4"))
     })
 
+    it("copies a picture without a real extension next to the import", async () => {
+        const source = path.join(workspace, "Media", "Assets", "Song_image5.fna&_nc_gid=8v0f&oe=6B36")
+        fs.writeFileSync(source, Buffer.from([0xff, 0xd8, 0xff, 0xe0, 0, 0, 0, 0, 0, 0, 0, 0]))
+        const file = path.join(workspace, "Libraries", "Songs", "Web picture.pro")
+        fs.writeFileSync(file, await encodeShowToPro(song("Web picture", source), PROTO_DIR))
+        const mediaFolder = path.join(tmp, "imports")
+
+        const doc = await readProPresentation(file, undefined, PROTO_DIR, mediaFolder)
+        const copy = path.join(mediaFolder, "Web picture", "Song_image5.jpg")
+        expect(JSON.stringify(doc)).toContain("Web%20picture/Song_image5.jpg")
+        expect(fs.existsSync(copy)).toBe(true)
+        expect(fs.existsSync(source)).toBe(true)
+    })
+
+    it("finds a file whose accents are saved in the other way", () => {
+        const file = path.join(workspace, "Media", "Assets", "Božić.png".normalize("NFC"))
+        fs.writeFileSync(file, "png")
+        const found = resolveURL({ absoluteString: "", local: { root: "ROOT_SHOW", path: "Media/Assets/" + "Božić.png".normalize("NFD") } }, getResolveContext(path.join(workspace, "Libraries", "Songs", "a.pro"), home))
+        expect(found && fs.existsSync(found)).toBe(true)
+    })
+
     it("unpacks the media of a bundle", async () => {
         const bundle = path.join(tmp, "Christmas.proBundle")
         const content = await encodeShowToPro(song("Song", "/Users/someone/Pictures/Star.jpg"), "song", path.join(PROTO_DIR, "presentation.proto"))
