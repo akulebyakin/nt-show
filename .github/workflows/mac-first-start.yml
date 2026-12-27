@@ -1,0 +1,33 @@
+name: Mac first start
+# Temporary, only on this branch: installs the published test build the way a person does (with the download mark)
+on:
+    push:
+        branches: ["claude/project-thread-lcbj40"]
+        paths: [".github/workflows/mac-first-start.yml"]
+permissions:
+    contents: read
+jobs:
+    first_start:
+        runs-on: macos-latest
+        timeout-minutes: 10
+        steps:
+            - name: Install with the download mark
+              run: |
+                  sw_vers
+                  curl -fsSL -o t.dmg "https://github.com/${{ github.repository }}/releases/download/preview-mac/NTShow-mac-0.1.5-test.dmg"
+                  hdiutil verify t.dmg 2>&1 | tail -1
+                  hdiutil attach t.dmg -mountpoint /tmp/d -nobrowse > /dev/null
+                  cp -R "/tmp/d/NT Show.app" /Applications/
+                  hdiutil detach /tmp/d
+                  xattr -r -w com.apple.quarantine "0083;$(printf %x $(date +%s));Chrome;" "/Applications/NT Show.app"
+                  codesign -dvv --entitlements - "/Applications/NT Show.app" 2>&1 | head -40
+                  codesign --verify --deep --strict --verbose=2 "/Applications/NT Show.app" 2>&1 | tail -3
+                  spctl -a -vv "/Applications/NT Show.app" || true
+            - name: Remove the mark and open like in Terminal
+              run: |
+                  xattr -cr "/Applications/NT Show.app" && open "/Applications/NT Show.app"; echo "open: $?"
+                  sleep 25
+                  pgrep -fl "NT Show.app" | cut -c1-200 && echo "RUNNING" || echo "NOT RUNNING"
+                  codesign --verify --deep --strict "/Applications/NT Show.app" && echo "signature still fine"
+                  ls ~/Library/Logs/DiagnosticReports | head
+                  log show --last 2m --predicate 'process == "syspolicyd" OR process == "amfid"' 2>/dev/null | grep -i ntshow | cut -c1-300 | tail -20 || true
