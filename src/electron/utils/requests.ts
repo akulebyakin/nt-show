@@ -2,6 +2,7 @@ import fs from "fs"
 import http from "http"
 import https from "https"
 import { dirname } from "path"
+import { StringDecoder } from "string_decoder"
 import type { ErrorLog } from "../../types/Main"
 import { createLog, logError } from "../IPC/responsesMain"
 import { createFolder } from "./files"
@@ -133,9 +134,11 @@ export function httpsRequest(hostname: string, path: string, method: "POST" | "G
             } else {
                 // Buffer in memory for JSON parsing
                 let data = ""
+                // a letter can be split between two chunks (every Cyrillic letter is two bytes)
+                const decoder = new StringDecoder("utf8")
 
                 response.on("data", (chunk: Buffer | string) => {
-                    data += chunk.toString()
+                    data += decoder.write(chunk as Buffer)
                 })
 
                 response.on("end", () => {

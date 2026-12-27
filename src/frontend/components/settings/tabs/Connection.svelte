@@ -306,9 +306,15 @@
     <MaterialToggleSwitch label="" checked={midiCues.enabled} on:change={(e) => toggleMidiCues(e.detail)} />
 </InputRow>
 
-{#if !$providerConnections.planningcenter && (!$providerConnections.churchApps || cloudOnly.churchApps) && !$providerConnections.amazinglife && !$providerConnections.onstage}
+{#if !$providerConnections.planningcenter && (!$providerConnections.churchApps || cloudOnly.churchApps) && !$providerConnections.amazinglife && !$providerConnections.onstage && !$providerConnections.churchplanning}
     <!-- No provider connected - show connection options -->
     <Title label="settings.content_provider" icon="list" />
+
+    <InputRow>
+        <MaterialButton on:click={() => contentProviderConnect("churchplanning")} style="flex: 1;" icon="login">
+            <T id="settings.connect_to" replace={["Church Planning"]} />
+        </MaterialButton>
+    </InputRow>
 
     <InputRow>
         <MaterialButton on:click={() => contentProviderConnect("planningcenter")} style="flex: 1;" icon="login">
@@ -422,6 +428,25 @@
     {/if}
 
     <MaterialDropdown label="Song origin" options={providerOriginOptions} value={$contentProviderData.onstage?.songOrigin || ""} on:change={(e) => updateProvider("onstage", "songOrigin", e.detail)} />
+{:else if $providerConnections.churchplanning}
+    <!-- Church Planning connected -->
+    <Title label="Church Planning" icon="list" />
+
+    <InputRow>
+        <MaterialButton on:click={() => contentProviderConnect("churchplanning")} style="flex: 1;border-bottom: 2px solid var(--connected) !important;" icon="logout">
+            <T id="settings.disconnect_from" replace={["Church Planning"]} />
+        </MaterialButton>
+        <MaterialButton icon="cloud_sync" on:click={() => sendMain(Main.PROVIDER_LOAD_SERVICES, { providerId: "churchplanning" })}>
+            <T id="nt.church_planning_update" />
+        </MaterialButton>
+        <MaterialButton on:click={() => sendMain(Main.URL, "https://app.churchplanning.app")} title="Church Planning" white>
+            <Icon id="launch" white />
+        </MaterialButton>
+    </InputRow>
+
+    <MaterialToggleSwitch label="nt.church_planning_startup" checked={$contentProviderData.churchplanning?.autoSync !== false} on:change={(e) => updateProvider("churchplanning", "autoSync", e.detail)} />
+
+    <MaterialDropdown label="Song origin" options={providerOriginOptions} value={$contentProviderData.churchplanning?.songOrigin || ""} on:change={(e) => updateProvider("churchplanning", "songOrigin", e.detail)} />
 {/if}
 
 <!-- OBS Studio Controller -->
