@@ -131,23 +131,38 @@ export function getOutputLayers(styleId: string | undefined, stylesList = get(st
     return Array.isArray(layers) ? layers : defaultLayers
 }
 
-/** layers belong to the style: an output that shares its style with another one gets its own copy */
 export function setOutputLayer(outputId: string, layer: string, isOn: boolean) {
+    const layers = toggleLayer(getOutputLayers(get(outputs)[outputId]?.style), layer, isOn)
+    updateOutputStyle(outputId, { layers })
+}
+
+// EMPTY EDGES
+
+/** are the empty edges around pictures and videos filled with a blurred copy */
+export function hasBlurFill(styleId: string | undefined, stylesList = get(styles)) {
+    return stylesList[styleId || ""]?.fit === "blur"
+}
+
+export function setBlurFill(outputId: string, isOn: boolean) {
+    updateOutputStyle(outputId, { fit: isOn ? "blur" : "contain" })
+}
+
+/** these settings belong to the style: an output that shares its style with another one gets its own copy */
+function updateOutputStyle(outputId: string, changes: Partial<Styles>) {
     const output = get(outputs)[outputId]
     if (!output) return
 
-    const layers = toggleLayer(getOutputLayers(output.style), layer, isOn)
     const style = get(styles)[output.style || ""]
     const isShared = Object.entries(get(outputs)).some(([id, a]) => id !== outputId && !a.stageOutput && a.style === output.style)
 
     if (style && !isShared) {
-        styles.update((a) => ({ ...a, [output.style!]: { ...a[output.style!], layers } }))
+        styles.update((a) => ({ ...a, [output.style!]: { ...a[output.style!], ...changes } }))
         refreshOut([outputId])
         return
     }
 
     const styleId = uid()
-    const newStyle: Styles = { ...(style ? clone(style) : {}), name: output.name || translateText("main.unnamed"), layers }
+    const newStyle: Styles = { ...(style ? clone(style) : {}), name: output.name || translateText("main.unnamed"), ...changes }
     styles.update((a) => ({ ...a, [styleId]: newStyle }))
     changeSingleOutputStyle(outputId, styleId)
 }

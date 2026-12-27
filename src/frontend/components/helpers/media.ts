@@ -1,6 +1,7 @@
 // ----- FreeShow -----
 // This is for media/file functions
 
+import { DEFAULT_BLUR_AMOUNT, DEFAULT_BLUR_OPACITY } from "../media/blurFill"
 import { get, writable } from "svelte/store"
 import type { ContentProviderId } from "../../../electron/contentProviders/base/types"
 import { Main } from "../../../types/IPC/Main"
@@ -408,8 +409,8 @@ export function addVideoMarker(id: string, time: number, name: string = "") {
 
 export function getMediaStyle(mediaObj: MediaStyle | undefined, currentStyle: Styles | undefined) {
     const fitOptions = {
-        blurAmount: currentStyle?.blurAmount ?? 6,
-        blurOpacity: currentStyle?.blurOpacity || 0.3,
+        blurAmount: currentStyle?.blurAmount ?? DEFAULT_BLUR_AMOUNT,
+        blurOpacity: currentStyle?.blurOpacity || DEFAULT_BLUR_OPACITY,
         fitPosition: currentStyle?.fitPosition === "start" ? "0% 0%" : currentStyle?.fitPosition === "end" ? "100% 100%" : "center"
     }
 
