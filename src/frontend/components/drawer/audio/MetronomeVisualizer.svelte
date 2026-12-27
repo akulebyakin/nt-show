@@ -100,7 +100,7 @@
         height: 12px;
         position: relative;
         background-color: var(--primary-darkest);
-        border-radius: 20px;
+        border-radius: var(--radius);
 
         padding: 0 10px;
     }

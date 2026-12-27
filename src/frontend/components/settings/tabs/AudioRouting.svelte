@@ -571,7 +571,17 @@
                     {@const dy = Math.abs(line.y2 - line.y1)}
                     {@const dx = isBackward ? Math.max(120, dy * 0.7) : Math.max(20, Math.abs(line.x2 - line.x1) / 2)}
 
-                    <path d="M {line.x1} {line.y1} C {line.x1 + dx} {line.y1}, {line.x2 - dx} {line.y2}, {line.x2} {line.y2}" stroke={visual.color} class="connection-path" class:sidechain-path={isSidechain} class:disabled={visual.isDisabled} class:highlighted={isHighlighted} class:dimmed={isDimmed} style={isHighlighted ? "z-index: 10;" : isDimmed ? "z-index: 1;" : isSidechain ? "z-index: 4;" : ""} on:dblclick={() => removeConnection(line.fromId, line.toId, line.type, line.fromChannelIndex, line.toChannelIndex)} />
+                    <path
+                        d="M {line.x1} {line.y1} C {line.x1 + dx} {line.y1}, {line.x2 - dx} {line.y2}, {line.x2} {line.y2}"
+                        stroke={visual.color}
+                        class="connection-path"
+                        class:sidechain-path={isSidechain}
+                        class:disabled={visual.isDisabled}
+                        class:highlighted={isHighlighted}
+                        class:dimmed={isDimmed}
+                        style={isHighlighted ? "z-index: 10;" : isDimmed ? "z-index: 1;" : isSidechain ? "z-index: 4;" : ""}
+                        on:dblclick={() => removeConnection(line.fromId, line.toId, line.type, line.fromChannelIndex, line.toChannelIndex)}
+                    />
                 {/each}
 
                 {#if isConnecting && dragStartId}
@@ -692,7 +702,7 @@
         flex: 1;
         width: 100%;
         min-height: 450px;
-        border-radius: 8px;
+        border-radius: var(--radius);
         border: 1px solid rgba(255, 255, 255, 0.1);
         overflow: auto;
         cursor: grab;
@@ -780,7 +790,7 @@
         background: rgb(0 0 0 / 0.2);
         height: fit-content;
         padding: 10px;
-        border-radius: 12px;
+        border-radius: var(--radius);
     }
     .space-column:first-child {
         justify-self: start;
@@ -796,7 +806,7 @@
         /* background: rgba(0, 0, 0, 0.3); */
         border: 1px solid rgba(255, 255, 255, 0.1);
         padding: 6px 12px;
-        border-radius: 6px;
+        border-radius: var(--radius);
         backdrop-filter: blur(4px);
     }
     .column-title h3 {
@@ -824,7 +834,7 @@
 
     /* .node-card-group.has-subnodes {
         background: rgba(255, 255, 255, 0.03);
-        border-radius: 6px;
+        border-radius: var(--radius);
     } */
 
     .sub-nodes-list {
@@ -832,7 +842,7 @@
         flex-direction: column;
         gap: 3px;
 
-        border-radius: 6px;
+        border-radius: var(--radius);
     }
     .sub-nodes-list.input {
         padding-left: 5px;

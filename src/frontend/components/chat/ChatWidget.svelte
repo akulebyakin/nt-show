@@ -142,7 +142,7 @@
         height: 460px;
         max-width: 90vw;
         max-height: 75vh;
-        border-radius: 16px;
+        border-radius: var(--radius);
         transform: translate(0, 0);
     }
 

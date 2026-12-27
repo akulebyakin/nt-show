@@ -98,7 +98,7 @@
         padding: 0 10px;
         background-color: var(--control);
         border: 1px solid var(--border);
-        border-radius: 6px;
+        border-radius: var(--radius);
     }
     input:focus {
         outline: none;
@@ -109,7 +109,7 @@
         background-color: var(--secondary);
         color: var(--secondary-text);
         border: none;
-        border-radius: 6px;
+        border-radius: var(--radius);
         font-weight: 600;
     }
 
@@ -127,7 +127,7 @@
         padding: 0 6px 0 10px;
 
         font-size: 13px;
-        border-radius: 6px;
+        border-radius: var(--radius);
         background-color: var(--control);
     }
     .item.shown {

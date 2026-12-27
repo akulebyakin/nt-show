@@ -259,7 +259,7 @@
         gap: 10px;
 
         background-color: var(--primary);
-        border-radius: 12px;
+        border-radius: var(--radius);
         padding: 12px;
 
         box-shadow:
@@ -291,7 +291,7 @@
         padding-left: 47px;
         font-size: 1.4em;
 
-        border-radius: 8px;
+        border-radius: var(--radius);
         background: rgba(255, 255, 255, 0.05);
         transition: background 0.2s ease;
     }
@@ -373,7 +373,7 @@
 
         background: rgb(255 255 255 / 0.1);
         border: 1px solid var(--focus);
-        border-radius: 14px;
+        border-radius: var(--radius);
         padding: 4px 6px 4px 8px;
         box-shadow: 0 2px 4px rgba(0, 0, 0, 0.1);
     }

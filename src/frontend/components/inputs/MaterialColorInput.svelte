@@ -195,7 +195,7 @@
     {#if pickerOpen || alwaysVisible}
         <div class="picker" class:isOverflowing class:alwaysVisible style={noLabel && !isOverflowing ? "left: 0;transform: initial;" : ""}>
             {#if allowGradients || editMode}
-                <Tabs {tabs} bind:active={selectedMode} style="flex: 1;border-top-left-radius: 8px;border-top-right-radius: 8px;" />
+                <Tabs {tabs} bind:active={selectedMode} style="flex: 1;border-top-left-radius: var(--radius);border-top-right-radius: var(--radius);" />
             {/if}
 
             <div class="pickerContent">
@@ -382,7 +382,7 @@
         left: 50%;
         background: var(--primary-darker);
         border: 1px solid var(--primary-lighter);
-        border-radius: 8px;
+        border-radius: var(--radius);
         /* display: flex;
         flex-wrap: wrap; */
         z-index: 10;

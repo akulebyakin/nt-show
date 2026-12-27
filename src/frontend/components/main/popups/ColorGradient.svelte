@@ -137,7 +137,7 @@
         height: 80px;
 
         margin-bottom: 20px;
-        border-radius: 5px;
+        border-radius: var(--radius);
         border: 2px solid var(--text);
     }
 

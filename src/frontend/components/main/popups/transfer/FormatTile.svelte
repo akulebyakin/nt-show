@@ -42,7 +42,7 @@
         color: var(--text);
         background-color: var(--primary-darker);
         border: 1px solid var(--primary-lighter);
-        border-radius: 8px;
+        border-radius: var(--radius);
         cursor: pointer;
     }
     .tile:hover:not(:disabled) {

@@ -246,7 +246,7 @@
         background-color: var(--control);
         color: var(--text);
         border: 1px solid var(--border);
-        border-radius: 6px;
+        border-radius: var(--radius);
     }
     .clearLayer:not(:disabled):hover,
     .scene:not(:disabled):hover {

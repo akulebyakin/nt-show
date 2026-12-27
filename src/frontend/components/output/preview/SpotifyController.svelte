@@ -178,7 +178,7 @@
         background: var(--bg-1, #1e1e1e);
         background-image: linear-gradient(180deg, var(--dynamic-bg, transparent) 0%, transparent 100%);
         border: 1px solid var(--border-1, #333);
-        border-radius: 8px;
+        border-radius: var(--radius);
         padding: 9px 15px;
         color: var(--text-1, #fff);
         box-sizing: border-box;

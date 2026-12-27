@@ -146,7 +146,7 @@
 
     .chat-message {
         padding: 10px 14px;
-        border-radius: 12px;
+        border-radius: var(--radius);
         font-size: 0.92rem;
         line-height: 1.45;
         display: flex;

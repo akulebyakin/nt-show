@@ -1567,7 +1567,7 @@
         border: 1px solid var(--primary-lighter);
         background-color: var(--primary-darkest);
         font-size: 0.7em;
-        border-radius: 20px;
+        border-radius: var(--radius);
         opacity: 0.9;
     }
 </style>

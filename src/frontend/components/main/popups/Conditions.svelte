@@ -368,7 +368,7 @@
     .preview .slide {
         zoom: 0.25;
         background-color: black;
-        border-radius: 18px;
+        border-radius: var(--radius);
         padding: 20px;
         /* aspect-ratio: 16/9; */
 
@@ -389,7 +389,7 @@
 
         background-color: var(--primary);
         border: 2px solid var(--primary-lighter);
-        border-radius: 8px;
+        border-radius: var(--radius);
 
         min-height: 350px;
 
@@ -493,7 +493,7 @@
         display: flex;
         gap: 5px;
 
-        border-radius: 22px;
+        border-radius: var(--radius);
         padding: 4px;
     }
     .buttons :global(button) {

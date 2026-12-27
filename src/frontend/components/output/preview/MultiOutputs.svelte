@@ -494,7 +494,7 @@ aria-label={fullscreen ? "Exit fullscreen preview" : "Toggle fullscreen preview"
         padding: 10px 12px;
         transition: opacity ease-in-out 0.2s;
 
-        border-radius: 6px;
+        border-radius: var(--radius);
         border: 1px solid var(--primary-lighter);
         background-color: rgba(0, 0, 0, 0.6);
         opacity: 0.8;
@@ -521,7 +521,7 @@ aria-label={fullscreen ? "Exit fullscreen preview" : "Toggle fullscreen preview"
         position: relative;
         width: 100%;
         height: 100%;
-        border-radius: 6px;
+        border-radius: var(--radius);
         overflow: hidden;
     }
 
@@ -557,7 +557,7 @@ aria-label={fullscreen ? "Exit fullscreen preview" : "Toggle fullscreen preview"
         position: absolute;
         inset: 0;
         border: 2px solid var(--live, #ff453a);
-        border-radius: 6px;
+        border-radius: var(--radius);
         pointer-events: none;
         z-index: 9;
     }

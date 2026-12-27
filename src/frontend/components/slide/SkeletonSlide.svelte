@@ -65,8 +65,8 @@
         position: relative;
         display: flex;
 
-        border-top-left-radius: 8px;
-        border-top-right-radius: 8px;
+        border-top-left-radius: var(--radius);
+        border-top-right-radius: var(--radius);
     }
 
     /* .loader {

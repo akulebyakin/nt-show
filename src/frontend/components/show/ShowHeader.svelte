@@ -329,7 +329,7 @@
         font-size: 12px;
         font-weight: normal;
         background-color: var(--control);
-        border-radius: 7px;
+        border-radius: var(--radius);
     }
     .arrangement:hover {
         background-color: var(--control-hover);
@@ -344,7 +344,7 @@
     .arrangement :global(.textfield.inline .input) {
         padding: 5px 6px;
         font-size: 12px;
-        border-radius: 7px;
+        border-radius: var(--radius);
     }
 
     .size {
@@ -494,7 +494,7 @@
         background-color: rgb(0 0 10 / 0.3); */
 
         background-color: var(--primary-darkest);
-        border-radius: 6px;
+        border-radius: var(--radius);
 
         border: 1px solid var(--primary-lighter);
 

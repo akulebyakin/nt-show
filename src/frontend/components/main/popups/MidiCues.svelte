@@ -149,7 +149,7 @@
         min-width: 0;
         background-color: var(--primary-darker);
         border: 1px solid var(--border);
-        border-radius: 10px;
+        border-radius: var(--radius);
         overflow: hidden;
     }
     h3 {
@@ -209,7 +209,7 @@
         color: var(--text);
         background-color: var(--control);
         border: 1px solid var(--border);
-        border-radius: 6px;
+        border-radius: var(--radius);
         cursor: pointer;
     }
     button:hover {

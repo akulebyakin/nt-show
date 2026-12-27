@@ -180,7 +180,6 @@
         if (ctrlKey === "f") {
             if ($activePopup === "show" || shouldOpenReplace()) return
             focusSearch()
-
         } else if (ctrlKey === "d" && !isTypingTarget(document.activeElement)) {
             if (!$selected?.id && !$activeEdit.items.length) click(null)
         } else if (e.key === "Enter") {
@@ -412,7 +411,7 @@
         color: #b4b4bc;
         background: none;
         border: none;
-        border-radius: 6px;
+        border-radius: var(--radius);
         cursor: pointer;
     }
     .tab.iconOnly {
@@ -445,7 +444,7 @@
         color: var(--text);
         background-color: var(--primary-darkest);
         border: 1px solid var(--border);
-        border-radius: 6px;
+        border-radius: var(--radius);
     }
     input.search:focus {
         outline: none;

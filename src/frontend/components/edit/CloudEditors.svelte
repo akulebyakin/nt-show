@@ -32,7 +32,7 @@
         font-size: 12px;
         color: #ffd166;
         background-color: #2a2410;
-        border-radius: 8px;
+        border-radius: var(--radius);
     }
 
     .avatar {
