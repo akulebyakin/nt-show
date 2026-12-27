@@ -25,64 +25,6 @@ concurrency:
     cancel-in-progress: true
 
 jobs:
-    build_windows:
-        name: "Build Windows x64"
-        runs-on: windows-2022
-        steps:
-            - uses: actions/checkout@v5
-            - uses: actions/setup-node@v5
-              with:
-                  node-version: 22
-            - name: Install dependencies
-              run: npm ci
-            - name: Build app
-              run: npm run build
-            # local config: same as the release config, but without FreeShow's Azure code signing
-            - name: Package installer
-              run: npx electron-builder --config config/building/electron-builder.local.yaml --win --x64 --publish never
-            - name: List output
-              shell: bash
-              run: ls -la dist
-            - uses: actions/upload-artifact@v4
-              with:
-                  name: windows
-                  path: |
-                      dist/*.exe
-                      dist/*.blockmap
-                      dist/latest.yml
-
-    build_linux:
-        name: "Build Linux x64"
-        runs-on: ubuntu-22.04
-        steps:
-            - uses: actions/checkout@v5
-            - uses: actions/setup-node@v5
-              with:
-                  node-version: 22
-            - name: Install libraries
-              run: |
-                  sudo apt-get update
-                  sudo apt-get install -y libfontconfig1-dev uuid-dev libltc-dev libusb-1.0-0-dev libudev-dev libegl1-mesa-dev libgles2-mesa-dev --fix-missing
-            # osr-capture misses #include <cstddef> and does not compile with GCC 11 (Ubuntu 22.04);
-            # 22.04 is kept on purpose so the .deb also runs on older Ubuntu (glibc 2.35)
-            - name: Install dependencies
-              env:
-                  CXXFLAGS: "-include cstddef"
-              run: npm ci
-            - name: Build app
-              run: npm run build
-            - name: Package installers
-              run: npx electron-builder --config config/building/electron-builder.local.yaml --linux deb AppImage --x64 --publish never
-            - name: List output
-              run: ls -la dist
-            - uses: actions/upload-artifact@v4
-              with:
-                  name: linux
-                  path: |
-                      dist/*.deb
-                      dist/*.AppImage
-                      dist/latest-linux.yml
-
     build_mac:
         name: "Build Mac (Apple Silicon)"
         runs-on: macos-latest
@@ -105,6 +47,21 @@ jobs:
             # local config: ad-hoc signature, no Apple certificate needed
             - name: Package app
               run: npx electron-builder --config config/building/electron-builder.local.yaml --mac dmg zip --arm64 --publish never
+            - name: Publish the Mac test build
+              env:
+                  GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+                  GH_REPO: ${{ github.repository }}
+              run: |
+                  cp dist/NTShow-arm64.dmg "$RUNNER_TEMP/NTShow-mac-0.1.5-test.dmg"
+                  shasum -a 256 "$RUNNER_TEMP/NTShow-mac-0.1.5-test.dmg"
+                  cat > "$RUNNER_TEMP/notes.md" <<NOTES
+                  Test build of the next version for Mac with Apple Silicon (M1 and newer), from commit ${GITHUB_SHA::7}.
+
+                  Not signed with an Apple certificate: after the first try to open it, go to System Settings → Privacy & Security and click "Open Anyway".
+                  NOTES
+                  gh release view preview-mac > /dev/null 2>&1 || gh release create preview-mac --prerelease --target "$GITHUB_REF_NAME" --title "NT Show for Mac (test build)" --notes-file "$RUNNER_TEMP/notes.md"
+                  gh release upload preview-mac --clobber "$RUNNER_TEMP/NTShow-mac-0.1.5-test.dmg"
+                  gh release edit preview-mac --notes-file "$RUNNER_TEMP/notes.md"
             - name: Open the app from the dmg and walk through it
               run: |
                   hdiutil attach dist/NTShow-arm64.dmg -mountpoint /tmp/ntshow-dmg -nobrowse
@@ -139,57 +96,3 @@ jobs:
                       dist/*.blockmap
                       dist/latest-mac.yml
 
-    publish:
-        name: "Publish"
-        needs: [build_windows, build_linux, build_mac]
-        # GitHub is short of Macs at times and cancels the Mac job: Windows and Linux come out without it
-        if: always() && needs.build_windows.result == 'success' && needs.build_linux.result == 'success'
-        runs-on: ubuntu-latest
-        steps:
-            - uses: actions/download-artifact@v4
-              with:
-                  # everything but the screenshots
-                  pattern: "[!s]*"
-                  path: out
-                  merge-multiple: true
-            - name: List files
-              run: ls -la out
-            - name: Publish preview pre-release
-              if: github.event_name == 'push'
-              env:
-                  GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
-                  GH_REPO: ${{ github.repository }}
-              run: |
-                  # a branch without the latest main would take newer features out of the test build
-                  behind=$(gh api "repos/$GH_REPO/compare/main...$GITHUB_SHA" -q .behind_by)
-                  if [ "$behind" != 0 ]; then
-                    echo "::warning::The branch is $behind commit(s) behind main: the preview release is left as it is"
-                    exit 0
-                  fi
-                  title="NT Show for Mac, Windows and Linux (test build)"
-                  cat > notes.md <<NOTES
-                  Test builds from branch ${GITHUB_REF_NAME} (${GITHUB_SHA::7}).
-
-                  Mac with Apple Silicon (M1 and newer): NTShow-arm64.dmg. Not signed with an Apple certificate: after the first try to open it, go to System Settings → Privacy & Security and click "Open Anyway". If macOS says the app is damaged, run in Terminal: xattr -cr "/Applications/NT Show.app"
-
-                  Windows 10/11 (64-bit): NTShow-x64.exe. Not digitally signed: Windows shows SmartScreen, click "More info" → "Run anyway".
-
-                  Ubuntu/Debian (64-bit): install the .deb with sudo apt install ./file-name.deb. The AppImage runs without installing: chmod +x the file, then double-click it.
-                  NOTES
-                  if [ ! -f out/NTShow-arm64.dmg ]; then
-                    sed -i 's/^Mac with Apple Silicon.*/Mac: this build could not be made this time./' notes.md
-                  fi
-                  # the release is updated in place: it is never missing, even if this step fails
-                  if gh release view preview > /dev/null 2>&1; then
-                    [ -f out/NTShow-arm64.dmg ] || gh release delete-asset preview NTShow-arm64.dmg --yes || true
-                  else
-                    gh release create preview --prerelease --target "$GITHUB_REF_NAME" --title "$title" --notes-file notes.md
-                  fi
-                  find out \( -name "*.dmg" -o -name "*.exe" -o -name "*.deb" -o -name "*.AppImage" \) -exec gh release upload preview --clobber {} +
-                  gh release edit preview --title "$title" --notes-file notes.md
-            - name: Attach to release
-              if: github.event_name == 'workflow_dispatch'
-              env:
-                  GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
-                  GH_REPO: ${{ github.repository }}
-              run: gh release upload "${{ inputs.tag }}" out/* --clobber
