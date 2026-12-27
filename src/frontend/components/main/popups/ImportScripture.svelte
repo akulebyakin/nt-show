@@ -197,7 +197,7 @@
         overflow: auto;
 
         background-color: var(--primary-darker);
-        border-radius: 8px;
+        border-radius: var(--radius);
         padding: 10px 0;
     }
     /* .list :global(button:nth-child(odd)) {

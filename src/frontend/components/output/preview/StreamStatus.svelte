@@ -49,7 +49,7 @@
         color: inherit;
         background-color: var(--control);
         border: none;
-        border-radius: 6px;
+        border-radius: var(--radius);
         cursor: pointer;
     }
     button:hover {

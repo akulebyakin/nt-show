@@ -40,7 +40,7 @@
         white-space: normal;
         color: var(--text-muted);
         background-color: var(--control);
-        border-radius: 8px;
+        border-radius: var(--radius);
     }
     .isSaved {
         color: #9fe0b6;

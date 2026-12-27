@@ -65,7 +65,7 @@
         color: var(--color);
         font-weight: 600;
 
-        border-radius: 20px;
+        border-radius: var(--radius);
         border: 2px solid var(--color);
 
         opacity: 0.5;

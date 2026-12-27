@@ -183,7 +183,7 @@
         color: var(--text);
         background-color: var(--control);
         border: 1px solid var(--border);
-        border-radius: 6px;
+        border-radius: var(--radius);
         cursor: pointer;
     }
     .chords:hover:not(:disabled) {

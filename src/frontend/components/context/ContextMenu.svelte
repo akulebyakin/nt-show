@@ -264,7 +264,7 @@
         padding: 8px 0;
         z-index: 5001;
 
-        border-radius: 6px;
+        border-radius: var(--radius);
 
         border: 1px solid var(--primary-lighter);
 

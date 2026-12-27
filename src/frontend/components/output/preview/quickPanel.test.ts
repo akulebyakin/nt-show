@@ -20,8 +20,8 @@ describe("quick panel", () => {
     it("keeps the height in the column and snaps to the default", () => {
         expect(limitPanelHeight(undefined)).toBe(DEFAULT_PANEL_HEIGHT)
         expect(limitPanelHeight(NaN)).toBe(DEFAULT_PANEL_HEIGHT)
-        expect(limitPanelHeight(0.26)).toBe(DEFAULT_PANEL_HEIGHT)
-        expect(limitPanelHeight(0.4)).toBe(0.4)
+        expect(limitPanelHeight(0.35)).toBe(DEFAULT_PANEL_HEIGHT)
+        expect(limitPanelHeight(0.45)).toBe(0.45)
         expect(limitPanelHeight(0)).toBe(MIN_PANEL_HEIGHT)
         expect(limitPanelHeight(2)).toBe(MAX_PANEL_HEIGHT)
     })

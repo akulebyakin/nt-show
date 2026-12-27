@@ -54,7 +54,7 @@
         position: absolute;
         bottom: var(--padding);
 
-        border-radius: var(--size);
+        border-radius: var(--radius);
         /* padding: 0 18px; */
         overflow: hidden;
         z-index: 199; /* over edit items */
@@ -74,7 +74,7 @@
     .row:has(.overflow-interact) {
         bottom: 0 !important;
         height: calc(var(--size) + var(--padding));
-        border-radius: calc(var(--size) * 0.5);
+        border-radius: var(--radius);
         border: none;
         box-shadow: none;
         background: transparent;
@@ -142,7 +142,7 @@
     .row.gradient :global(button) {
         font-size: 1em;
 
-        border-radius: 50px;
+        border-radius: var(--radius);
 
         /* gradient border */
         background:

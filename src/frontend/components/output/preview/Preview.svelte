@@ -373,7 +373,7 @@
         background-color: var(--primary-darker);
         border: 1px solid var(--primary-lighter);
         margin: 5px;
-        border-radius: 10px;
+        border-radius: var(--radius);
 
         overflow: hidden;
 
@@ -409,7 +409,7 @@
     }
     .main.showPage .section {
         margin: 0;
-        border-radius: 6px;
+        border-radius: var(--radius);
         flex-shrink: 0;
     }
     .main.showPage .section.actions {

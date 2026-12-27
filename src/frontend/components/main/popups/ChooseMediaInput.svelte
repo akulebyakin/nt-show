@@ -122,7 +122,7 @@
         overflow-y: auto;
 
         background-color: var(--primary-darker);
-        border-radius: 8px;
+        border-radius: var(--radius);
     }
 
     .devices :global(.main) {

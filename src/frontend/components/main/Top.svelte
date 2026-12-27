@@ -178,7 +178,7 @@
         padding: 3px;
 
         background-color: var(--primary-darkest);
-        border-radius: 8px;
+        border-radius: var(--radius);
     }
     .mode {
         display: flex;
@@ -193,7 +193,7 @@
         color: var(--text);
         background-color: transparent;
         border: none;
-        border-radius: 6px;
+        border-radius: var(--radius);
         opacity: 0.7;
         cursor: pointer;
     }
@@ -234,7 +234,7 @@
         color: var(--text);
         background-color: var(--primary-darkest);
         border: 1px solid var(--primary-lighter);
-        border-radius: 8px;
+        border-radius: var(--radius);
         overflow: hidden;
         cursor: pointer;
     }
@@ -261,7 +261,7 @@
     .tools :global(button) {
         height: 32px;
         padding: 0 8px !important;
-        border-radius: 8px !important;
+        border-radius: var(--radius) !important;
         border-bottom: none !important;
     }
     /* short labels next to the icons, so it is clear what they are */

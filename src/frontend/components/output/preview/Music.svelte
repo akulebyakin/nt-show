@@ -6,17 +6,19 @@
     import { AudioPlaylist } from "../../../audio/audioPlaylist"
     import { MAX_SPEED, MIN_SPEED, stepSpeed } from "../../../audio/musicControl"
     import { getDuration, seekMusic, setMusicSpeed, setMusicVolume, stopMusic, toggleMusicLoop } from "../../../audio/musicPlayer"
-    import { activePlaylist, activePopup, audioPlaylists, media, outLocked } from "../../../stores"
+    import { activePlaylist, audioPlaylists, media, outLocked } from "../../../stores"
     import { translateText } from "../../../utils/language"
     import { getMusicName } from "../../actions/music"
     import Icon from "../../helpers/Icon.svelte"
     import { joinTime, secondsToTime } from "../../helpers/time"
     import Slider from "../../inputs/Slider.svelte"
-    import PanelSection from "../../main/PanelSection.svelte"
+    import MusicLists from "./MusicLists.svelte"
 
     /** key in playingAudio, empty when no music is on */
     export let key = ""
     export let playing: any = null
+    /** the tab is open */
+    export let visible = true
 
     $: path = key ? AudioPlayer.getPath(key) : ""
     $: name = playing?.name || getMusicName(path)
@@ -73,70 +75,56 @@
     const percent = (value: number) => `${Math.round(value * 100)}%`
 </script>
 
-<PanelSection id="music" title="nt.music">
-    <svelte:fragment slot="actions">
-        {#if key}
-            <button class="choose" disabled={$outLocked} on:click={() => activePopup.set("choose_music")}>
-                <Icon id="playlist" size={0.9} white />
-                {translateText("popup.choose_music")}
-            </button>
-        {/if}
-    </svelte:fragment>
-
-    {#if key}
-        <div class="player">
-            <div class="row">
-                <Icon id="music" size={0.9} white />
-                <p class="name" data-title={path}>{name}</p>
-                {#if playlist}<span class="playlist">{playlist.name}</span>{/if}
-            </div>
-
-            <div class="row">
-                <span class="time">{time(shownTime)}</span>
-                <Slider value={shownTime} max={duration || 1} step={0.1} disabled={$outLocked || !duration} on:input={(e) => (seeking = inputValue(e))} on:change={seekEnd} />
-                <span class="time end">{duration ? time(duration) : ""}</span>
-            </div>
-
-            <!-- svelte-ignore a11y-click-events-have-key-events a11y-no-static-element-interactions -->
-            <div class="row buttons" on:click={release}>
-                {#if playlist}
-                    <button disabled={$outLocked} data-title={translateText("media.previous")} on:click={() => AudioPlaylist.previous()}><Icon id="previousFull" size={1.2} white /></button>
-                {/if}
-                <button disabled={$outLocked || !duration} data-title={translateText("media.back10")} on:click={() => seek(currentTime - 10)}><Icon id="back_10" size={1.2} white /></button>
-                <button class="play" disabled={$outLocked} data-title={translateText(paused ? "media.play" : "media.pause")} on:click={togglePlay}><Icon id={paused ? "play" : "pause"} size={1.5} white /></button>
-                <button disabled={$outLocked || !duration} data-title={translateText("media.forward10")} on:click={() => seek(currentTime + 10)}><Icon id="forward_10" size={1.2} white /></button>
-                {#if playlist}
-                    <button disabled={$outLocked} data-title={translateText("media.next")} on:click={() => AudioPlaylist.next()}><Icon id="nextFull" size={1.2} white /></button>
-                {/if}
-                <button class:active={options.loop} aria-pressed={!!options.loop} data-title={translateText("nt.music_repeat")} on:click={() => toggleMusicLoop(key)}><Icon id="loop" size={1.1} white={!options.loop} /></button>
-                <button disabled={$outLocked} data-title={translateText("media.stop")} on:click={() => stopMusic(key)}><Icon id="stop" size={1.2} white /></button>
-            </div>
-
-            <!-- svelte-ignore a11y-click-events-have-key-events a11y-no-static-element-interactions -->
-            <div class="row" on:click={release}>
-                <span class="label">{translateText("media.speed")}</span>
-                <button class="step" disabled={speed <= MIN_SPEED} data-title={translateText("nt.music_slower")} on:click={() => setMusicSpeed(key, stepSpeed(speed, -1))}><Icon id="remove" size={0.9} white /></button>
-                <Slider value={speed} min={MIN_SPEED} max={MAX_SPEED} step={0.01} on:input={(e) => setMusicSpeed(key, inputValue(e))} on:change={release} />
-                <button class="step" disabled={speed >= MAX_SPEED} data-title={translateText("nt.music_faster")} on:click={() => setMusicSpeed(key, stepSpeed(speed, 1))}><Icon id="add" size={0.9} white /></button>
-                <button class="value" class:changed={speed !== 1} data-title={translateText("nt.music_speed_reset")} on:click={() => setMusicSpeed(key, 1)}>{percent(speed)}</button>
-            </div>
-
-            <!-- svelte-ignore a11y-click-events-have-key-events a11y-no-static-element-interactions -->
-            <div class="row" on:click={release}>
-                <span class="label">{translateText("media.volume")}</span>
-                <button class="step" disabled={volume <= 0} data-title={translateText("nt.music_quieter")} on:click={() => setMusicVolume(key, volume - 0.05)}><Icon id="remove" size={0.9} white /></button>
-                <Slider value={volume} min={0} max={1} step={0.01} on:input={(e) => setMusicVolume(key, inputValue(e))} on:change={release} />
-                <button class="step" disabled={volume >= 1} data-title={translateText("nt.music_louder")} on:click={() => setMusicVolume(key, volume + 0.05)}><Icon id="add" size={0.9} white /></button>
-                <span class="value">{percent(volume)}</span>
-            </div>
-        </div>
-    {:else}
-        <button class="empty" disabled={$outLocked} on:click={() => activePopup.set("choose_music")}>
+{#if key}
+    <div class="player">
+        <div class="row">
             <Icon id="music" size={0.9} white />
-            {translateText("popup.choose_music")}
-        </button>
-    {/if}
-</PanelSection>
+            <p class="name" data-title={path}>{name}</p>
+            {#if playlist}<span class="playlist">{playlist.name}</span>{/if}
+        </div>
+
+        <div class="row">
+            <span class="time">{time(shownTime)}</span>
+            <Slider value={shownTime} max={duration || 1} step={0.1} disabled={$outLocked || !duration} on:input={(e) => (seeking = inputValue(e))} on:change={seekEnd} />
+            <span class="time end">{duration ? time(duration) : ""}</span>
+        </div>
+
+        <!-- svelte-ignore a11y-click-events-have-key-events a11y-no-static-element-interactions -->
+        <div class="row buttons" on:click={release}>
+            {#if playlist}
+                <button disabled={$outLocked} data-title={translateText("media.previous")} on:click={() => AudioPlaylist.previous()}><Icon id="previousFull" size={1.2} white /></button>
+            {/if}
+            <button disabled={$outLocked || !duration} data-title={translateText("media.back10")} on:click={() => seek(currentTime - 10)}><Icon id="back_10" size={1.2} white /></button>
+            <button class="play" disabled={$outLocked} data-title={translateText(paused ? "media.play" : "media.pause")} on:click={togglePlay}><Icon id={paused ? "play" : "pause"} size={1.5} white /></button>
+            <button disabled={$outLocked || !duration} data-title={translateText("media.forward10")} on:click={() => seek(currentTime + 10)}><Icon id="forward_10" size={1.2} white /></button>
+            {#if playlist}
+                <button disabled={$outLocked} data-title={translateText("media.next")} on:click={() => AudioPlaylist.next()}><Icon id="nextFull" size={1.2} white /></button>
+            {/if}
+            <button class:active={options.loop} aria-pressed={!!options.loop} data-title={translateText("nt.music_repeat")} on:click={() => toggleMusicLoop(key)}><Icon id="loop" size={1.1} white={!options.loop} /></button>
+            <button disabled={$outLocked} data-title={translateText("media.stop")} on:click={() => stopMusic(key)}><Icon id="stop" size={1.2} white /></button>
+        </div>
+
+        <!-- svelte-ignore a11y-click-events-have-key-events a11y-no-static-element-interactions -->
+        <div class="row" on:click={release}>
+            <span class="label">{translateText("media.speed")}</span>
+            <button class="step" disabled={speed <= MIN_SPEED} data-title={translateText("nt.music_slower")} on:click={() => setMusicSpeed(key, stepSpeed(speed, -1))}><Icon id="remove" size={0.9} white /></button>
+            <Slider value={speed} min={MIN_SPEED} max={MAX_SPEED} step={0.01} on:input={(e) => setMusicSpeed(key, inputValue(e))} on:change={release} />
+            <button class="step" disabled={speed >= MAX_SPEED} data-title={translateText("nt.music_faster")} on:click={() => setMusicSpeed(key, stepSpeed(speed, 1))}><Icon id="add" size={0.9} white /></button>
+            <button class="value" class:changed={speed !== 1} data-title={translateText("nt.music_speed_reset")} on:click={() => setMusicSpeed(key, 1)}>{percent(speed)}</button>
+        </div>
+
+        <!-- svelte-ignore a11y-click-events-have-key-events a11y-no-static-element-interactions -->
+        <div class="row" on:click={release}>
+            <span class="label">{translateText("media.volume")}</span>
+            <button class="step" disabled={volume <= 0} data-title={translateText("nt.music_quieter")} on:click={() => setMusicVolume(key, volume - 0.05)}><Icon id="remove" size={0.9} white /></button>
+            <Slider value={volume} min={0} max={1} step={0.01} on:input={(e) => setMusicVolume(key, inputValue(e))} on:change={release} />
+            <button class="step" disabled={volume >= 1} data-title={translateText("nt.music_louder")} on:click={() => setMusicVolume(key, volume + 0.05)}><Icon id="add" size={0.9} white /></button>
+            <span class="value">{percent(volume)}</span>
+        </div>
+    </div>
+{/if}
+
+<MusicLists {visible} />
 
 <style>
     button {
@@ -149,7 +137,7 @@
         color: inherit;
         background: none;
         border: none;
-        border-radius: 4px;
+        border-radius: var(--radius);
         cursor: pointer;
     }
     button:disabled {
@@ -160,19 +148,14 @@
         background-color: var(--hover);
     }
 
-    .choose {
-        gap: 6px;
-        padding: 2px 6px;
-        font-size: 12px;
-    }
-
     .player {
         display: flex;
         flex-direction: column;
-        gap: 5px;
-        padding: 8px 10px;
+        gap: 4px;
+        flex-shrink: 0;
+        padding: 6px 14px;
         background-color: var(--control);
-        border-radius: 6px;
+        border-bottom: 1px solid var(--border);
         font-size: 13px;
     }
 
@@ -219,7 +202,7 @@
     }
     .buttons button {
         flex: 1;
-        height: 32px;
+        height: 28px;
     }
     .buttons .play {
         background-color: var(--focus);
@@ -254,14 +237,5 @@
     .value.changed {
         color: var(--secondary);
         font-weight: 600;
-    }
-
-    .empty {
-        gap: 8px;
-        padding: 10px;
-        font-size: 12px;
-        color: var(--text-muted);
-        border: 1px dashed var(--border);
-        border-radius: 6px;
     }
 </style>

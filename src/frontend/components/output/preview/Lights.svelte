@@ -105,7 +105,7 @@
         text-align: start;
         background-color: var(--control);
         border: 1px solid transparent;
-        border-radius: 6px;
+        border-radius: var(--radius);
     }
     .scene:hover {
         background-color: var(--focus);
@@ -159,7 +159,7 @@
         font-size: 13px;
         background-color: var(--control);
         border: none;
-        border-radius: 6px;
+        border-radius: var(--radius);
     }
     .blackout:hover {
         background-color: var(--focus);
@@ -175,7 +175,7 @@
         color: var(--text-muted);
         background: none;
         border: 1px dashed var(--border);
-        border-radius: 6px;
+        border-radius: var(--radius);
     }
     .empty:not(:disabled):hover {
         background-color: var(--hover);

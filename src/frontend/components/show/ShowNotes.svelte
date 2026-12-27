@@ -97,8 +97,8 @@
     .notes {
         background-color: var(--primary-darkest);
         border-top: 1px solid var(--primary-lighter);
-        border-top-left-radius: 8px;
-        border-top-right-radius: 8px;
+        border-top-left-radius: var(--radius);
+        border-top-right-radius: var(--radius);
 
         padding: 0 8px;
         min-height: 30px;

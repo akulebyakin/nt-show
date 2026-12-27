@@ -98,7 +98,8 @@
     .list {
         display: flex;
         flex-direction: column;
-        gap: 6px;
+        /* from edge to edge of the panel */
+        margin: 0 -14px;
     }
 
     .item {
@@ -106,12 +107,14 @@
         align-items: center;
         gap: 4px;
         flex-shrink: 0;
-        min-height: 34px;
-        padding: 0 6px 0 10px;
+        min-height: 28px;
+        padding: 0 10px 0 14px;
 
         font-size: 13px;
-        border-radius: 6px;
-        background-color: var(--control);
+        border-top: 1px solid var(--primary-lighter);
+    }
+    .item:last-child {
+        border-bottom: 1px solid var(--primary-lighter);
     }
     .item.shown {
         background-color: var(--selected);
@@ -129,7 +132,7 @@
     .name {
         flex: 1;
         min-width: 0;
-        padding: 6px 0;
+        padding: 5px 0;
 
         background: none;
         border: none;
@@ -178,6 +181,7 @@
     }
 
     .empty {
+        padding: 0 14px;
         font-size: 12px;
         color: var(--text-muted);
     }

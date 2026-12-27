@@ -101,8 +101,8 @@
 
         border: 2px solid var(--primary-lighter);
         border-left: none;
-        border-top-right-radius: 8px;
-        border-bottom-right-radius: 8px;
+        border-top-right-radius: var(--radius);
+        border-bottom-right-radius: var(--radius);
 
         display: flex;
         align-items: center;

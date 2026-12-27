@@ -407,7 +407,6 @@
         }
         return `${freq}`
     }
-
 </script>
 
 <div class="equalizer-container" style="--accent: #5295ad;" bind:this={containerElement}>
@@ -506,7 +505,7 @@
 
 <style>
     .equalizer-container {
-        border-radius: 8px;
+        border-radius: var(--radius);
         user-select: none;
     }
 

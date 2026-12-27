@@ -194,7 +194,7 @@
         color: var(--text);
         background-color: var(--primary-darkest);
         border: 1px solid var(--border);
-        border-radius: 6px;
+        border-radius: var(--radius);
     }
     input:focus {
         outline: 1px solid var(--secondary);
@@ -223,7 +223,7 @@
         text-align: start;
         background: none;
         border: none;
-        border-radius: 6px;
+        border-radius: var(--radius);
         cursor: pointer;
     }
     button:disabled {

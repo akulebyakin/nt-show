@@ -54,9 +54,14 @@
     }
 
     // a short list takes only the room it needs
-    const ROW_HEIGHT = 30
-    $: listHeight = Math.max(ROW_HEIGHT, Math.min(list.length, 9) * ROW_HEIGHT)
+    const ROW_HEIGHT = 26
+    // the playlists below need the room on a small screen
+    $: maxRows = windowHeight < 1000 ? 5 : 9
+    let windowHeight = 1000
+    $: listHeight = Math.max(ROW_HEIGHT, Math.min(list.length, maxRows) * ROW_HEIGHT)
 </script>
+
+<svelte:window bind:innerHeight={windowHeight} />
 
 <PanelSection id="library" class="library" title="nt.library" collapsible>
     <svelte:fragment slot="actions">
@@ -125,7 +130,7 @@
 
         background: none;
         border: none;
-        border-radius: 5px;
+        border-radius: var(--radius);
         opacity: 0.7;
         cursor: pointer;
     }
@@ -155,7 +160,7 @@
         color: var(--text);
         background-color: var(--control);
         border: 1px solid transparent;
-        border-radius: 12px;
+        border-radius: var(--radius);
         cursor: pointer;
     }
     .category:hover {
@@ -188,7 +193,7 @@
 
         background-color: var(--primary-darkest);
         border: 1px solid var(--primary-lighter);
-        border-radius: 7px;
+        border-radius: var(--radius);
         opacity: 0.85;
     }
     .search:focus-within {
@@ -229,9 +234,9 @@
         display: none;
     }
     .songs :global(button) {
-        min-height: 30px;
+        min-height: 26px;
         font-size: 13px;
-        border-radius: 6px;
+        border-radius: var(--radius);
     }
 
     .empty {

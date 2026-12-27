@@ -52,7 +52,7 @@
             {/if}
 
             {#if !hideOptions}
-                <MaterialButton style="width: 32px;height: 100%;padding: 0.3em 0.5em;border-bottom-right-radius: 10px;{showDropdown ? '' : 'opacity: 0.8;'}" title="create_show.more_options" icon="more" on:click={() => (showDropdown = !showDropdown)} white={!showDropdown}>
+                <MaterialButton style="width: 32px;height: 100%;padding: 0.3em 0.5em;border-bottom-right-radius: var(--radius);{showDropdown ? '' : 'opacity: 0.8;'}" title="create_show.more_options" icon="more" on:click={() => (showDropdown = !showDropdown)} white={!showDropdown}>
                     <!-- prevent force "white" -->
                     <span style="display: none;"></span>
                 </MaterialButton>
@@ -117,8 +117,8 @@
 
         backdrop-filter: blur(10px);
 
-        border-bottom-left-radius: 10px;
-        border-bottom-right-radius: 10px;
+        border-bottom-left-radius: var(--radius);
+        border-bottom-right-radius: var(--radius);
 
         background-color: rgb(0 0 10 / 0.3);
 
@@ -162,7 +162,7 @@
         background-color: rgb(0 0 10 / 0.3); */
 
         background-color: var(--primary-darkest);
-        border-radius: 6px;
+        border-radius: var(--radius);
 
         border: 1px solid var(--primary-lighter);
 

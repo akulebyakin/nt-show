@@ -152,7 +152,7 @@
         align-self: flex-start;
         max-width: 85%;
         padding: 10px 14px;
-        border-radius: 12px;
+        border-radius: var(--radius);
         border-bottom-left-radius: 4px;
         background-color: rgba(255, 255, 255, 0.08);
         border: 1px solid rgba(255, 255, 255, 0.12);

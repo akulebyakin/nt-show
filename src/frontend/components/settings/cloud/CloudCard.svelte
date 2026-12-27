@@ -22,7 +22,7 @@
 
         background-color: var(--primary);
         border: 1px solid var(--border);
-        border-radius: 10px;
+        border-radius: var(--radius);
         overflow: hidden;
     }
 

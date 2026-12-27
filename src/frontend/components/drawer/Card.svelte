@@ -66,15 +66,15 @@
     }
     .main.grid {
         padding: 5px;
-        border-radius: 8px;
+        border-radius: var(--radius);
     }
     .main.grid .card {
-        border-radius: 6px;
+        border-radius: var(--radius);
         overflow: hidden;
     }
     .main.grid .hover.overlay,
     .main.grid.preview .overlay {
-        border-radius: 6px;
+        border-radius: var(--radius);
     }
 
     .over {

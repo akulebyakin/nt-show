@@ -275,7 +275,7 @@
     }
     .actions.grid :global(.action) {
         background-color: rgb(0 0 20 / 0.08);
-        border-radius: 10px;
+        border-radius: var(--radius);
         width: 130px;
         max-width: none;
         aspect-ratio: 1 / 1;
@@ -329,7 +329,7 @@
         color: var(--color);
         font-weight: 600;
 
-        border-radius: 20px;
+        border-radius: var(--radius);
         border: 2px solid var(--color);
     }
 </style>

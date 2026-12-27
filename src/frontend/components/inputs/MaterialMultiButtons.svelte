@@ -85,12 +85,12 @@
     }
 
     .toggles :global(button:first-child) {
-        border-top-left-radius: 6px;
-        border-bottom-left-radius: 6px;
+        border-top-left-radius: var(--radius);
+        border-bottom-left-radius: var(--radius);
     }
     .toggles :global(button:last-child) {
-        border-top-right-radius: 6px;
-        border-bottom-right-radius: 6px;
+        border-top-right-radius: var(--radius);
+        border-bottom-right-radius: var(--radius);
     }
 
     .highlight {
