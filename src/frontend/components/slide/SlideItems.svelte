@@ -35,6 +35,7 @@
     export let slideIndex = 0
     export let preview = false
     export let miniPreview = false
+    export let mediaThumbnails: "none" | "video" | "all" = "none"
     export let isStage = false
     export let cropPreviewMode = false
     export let isTemplatePreview = false
@@ -94,7 +95,7 @@
 </script>
 
 {#if item.type === "media" && item.mediaType !== "input"}
-    <MediaItem {item} {outputId} slideRef={{ ...ref, slideIndex }} preview={preview || isStage} {miniPreview} {edit} {cropPreviewMode} />
+    <MediaItem {item} {outputId} slideRef={{ ...ref, slideIndex }} preview={preview || isStage} {miniPreview} thumbnails={mediaThumbnails} {edit} {cropPreviewMode} />
 {:else if item.type === "web"}
     <Website src={item.web?.src || ""} navigation={!edit && !item.web?.noNavigation} zoom={item.web?.zoom} clickable={!edit && $currentWindow === "output"} {outputId} {ratio} disablePreview={isTemplatePreview || (ref?.type === "overlay" && !outputId && miniPreview)} />
 {:else if item.type === "timer"}

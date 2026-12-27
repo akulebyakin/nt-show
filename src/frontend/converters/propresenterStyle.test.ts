@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest"
-import { buildTextStyle, createFontLookup, parseRTFFontTable, parseRTFStyle, resolveFont } from "./propresenterStyle"
+import { buildStyledLines, buildTextStyle, createFontLookup, parseRTFFontTable, parseRTFStyle, resolveFont } from "./propresenterStyle"
 
 // What ProPresenter 7 on macOS writes (NSAttributedString RTF)
 const PRO7_RTF = `{\\rtf1\\ansi\\ansicpg1252\\cocoartf2639
@@ -66,7 +66,7 @@ describe("buildTextStyle", () => {
             scaleBehavior: "SCALE_BEHAVIOR_SCALE_FONT_DOWN"
         }
         const result = buildTextStyle({ rtf: PRO7_RTF, pro7Text, lookup: null })
-        expect(result.textStyle).toBe("font-family: 'Montserrat';font-weight: 600;font-size: 80px;color: #ffffff;text-transform: uppercase;")
+        expect(result.textStyle).toBe("font-family: 'Montserrat';font-weight: 600;font-size: 80px;color: #ffd600;text-transform: uppercase;text-shadow: 0 0 0 rgb(0 0 0 / 0);")
         expect(result.lineAlign).toBe("")
         expect(result.itemAlign).toBe("align-items: flex-end;")
         expect(result.textFit).toBe("shrinkToFit")
@@ -76,14 +76,14 @@ describe("buildTextStyle", () => {
         const pro7Text = { attributes: { font: { name: "Montserrat-Medium", size: 87, family: "Montserrat" }, kerning: 1 }, shadow: { angle: 315, offset: 5, radius: 5, color: { alpha: 1 }, opacity: 0.75, enable: true } }
         const result = buildTextStyle({ pro7Text, lookup: null })
         expect(result.textStyle).toBe("font-family: 'Montserrat';font-weight: 500;font-size: 87px;letter-spacing: 1px;text-shadow: 3.5px 3.5px 5px rgb(0 0 0 / 0.75);")
-        // disabled shadows are left out
-        expect(buildTextStyle({ pro7Text: { ...pro7Text, shadow: { ...pro7Text.shadow, enable: false } }, lookup: null }).textStyle).not.toContain("text-shadow")
+        // a disabled shadow is written as "none", else the text would get the default one
+        expect(buildTextStyle({ pro7Text: { ...pro7Text, shadow: { ...pro7Text.shadow, enable: false } }, lookup: null }).textStyle).toContain("text-shadow: 0 0 0 rgb(0 0 0 / 0);")
     })
 
     it("falls back to Pro7 attributes without RTF", () => {
         const pro7Text = { attributes: { font: { name: "ArialMT", size: 72, family: "Arial", face: "Regular" }, paragraphStyle: {} } }
         const result = buildTextStyle({ pro7Text, lookup: null })
-        expect(result.textStyle).toBe("font-family: 'Arial';font-size: 72px;")
+        expect(result.textStyle).toBe("font-family: 'Arial';font-size: 72px;text-shadow: 0 0 0 rgb(0 0 0 / 0);")
         expect(result.lineAlign).toBe("text-align: left;")
         expect(result.itemAlign).toBe("align-items: flex-start;")
     })
@@ -93,5 +93,40 @@ describe("buildTextStyle", () => {
         expect(result.textStyle).toBe("font-family: 'Bebas Neue';font-weight: bold;font-size: 60px;color: #fafafa;")
         expect(result.lineAlign).toBe("text-align: right;")
         expect(result.itemAlign).toBe("")
+    })
+})
+
+describe("buildStyledLines", () => {
+    const rtf = `{\\rtf1\\ansi\\ansicpg1252\\cocoartf2639
+{\\fonttbl\\f0\\fnil\\fcharset0 Montserrat-Regular;\\f1\\fnil\\fcharset0 Georgia;}
+{\\colortbl;\\red255\\green255\\blue255;\\red26\\green26\\blue46;\\red200\\green0\\blue0;}
+\\pard\\qc
+\\f0\\fs120 \\cf2 First \\b\\cf3 red\\b0\\cf2 \\
+\\
+\\pard\\ql
+\\f1\\fs80 \\cf2 Second\\
+}`
+    // presentations that came from PowerPoint keep the default white here
+    const pro7Text = { attributes: { font: { name: "Montserrat-Regular", size: 60, family: "Montserrat" }, textSolidFill: { red: 1, green: 1, blue: 1, alpha: 1 } } }
+
+    it("every piece of text keeps its own font, size and color", () => {
+        const { lines } = buildStyledLines({ rtf, pro7Text, lookup: null })
+        expect(lines.map((line) => line.text.map(({ value }) => value))).toEqual([["First ", "red"], [""], ["Second"]])
+
+        const [first, red] = lines[0].text
+        expect(first.style).toContain("color: #1a1a2e;")
+        expect(first.style).not.toContain("font-weight")
+        expect(red.style).toContain("color: #c80000;")
+        expect(red.style).toContain("font-weight: bold;")
+        expect(lines[2].text[0].style).toContain("font-family: 'Georgia';font-size: 40px;")
+        expect(lines[2].align).toBe("text-align: left;")
+    })
+
+    it("scales the text with the slide", () => {
+        expect(buildStyledLines({ rtf, pro7Text, lookup: null, scale: 0.5 }).lines[0].text[0].style).toContain("font-size: 30px;")
+    })
+
+    it("a box without text has one empty line", () => {
+        expect(buildStyledLines({ rtf: "", pro7Text, lookup: null }).lines.map((line) => line.text[0].value)).toEqual([""])
     })
 })

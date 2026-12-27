@@ -201,18 +201,32 @@ function isTextItem(item: Item) {
     return (item.type || "text") === "text" && Array.isArray(item.lines)
 }
 
-function isImageItem(item: Item) {
-    return item.type === "media" && !!item.src && getProMediaKind({ path: item.src }) === "image"
+function isMediaItem(item: Item) {
+    return item.type === "media" && !!item.src && getProMediaKind({ path: item.src }) !== "audio"
 }
 
-// an image on the slide is an element filled with that image
-function buildImageElement(item: Item, index: number, size: { width: number; height: number }, seed: string) {
+function getRotationAndOpacity(item: Item) {
+    const css = parseCSS(item.style)
+    const rotation = parseFloat(css.transform?.match(/rotate\((-?[\d.]+)deg\)/)?.[1] || "0")
+    const opacity = parseFloat(css.opacity ?? "1")
+    return { rotation, opacity: isNaN(opacity) ? 1 : opacity }
+}
+
+// scale behavior: 0 fit, 1 fill, 2 stretch
+function getSlideMedia(item: Item) {
+    const drawing = { scaleBehavior: { cover: 1, fill: 2 }[item.fit || ""] || 0, flippedHorizontally: !!item.flipped, flippedVertically: !!item.flippedY }
+    if (getProMediaKind({ path: item.src }) === "image") return { image: { drawing } }
+    return { video: { drawing, transport: { playbackBehavior: item.loop === false ? 0 : 1 } } }
+}
+
+// an image or video on the slide is an element filled with it
+function buildMediaElement(item: Item, index: number, size: { width: number; height: number }, seed: string) {
     return {
         element: {
             uuid: proUUID(`${seed}-element-${index}`),
-            name: `Image ${index + 1}`,
+            name: `${getProMediaKind({ path: item.src }) === "image" ? "Image" : "Video"} ${index + 1}`,
             bounds: getItemBounds(item, size),
-            opacity: 1,
+            ...getRotationAndOpacity(item),
             path: {
                 closed: true,
                 points: [
@@ -225,7 +239,7 @@ function buildImageElement(item: Item, index: number, size: { width: number; hei
             },
             fill: {
                 enable: true,
-                media: { uuid: proUUID(`${seed}-element-${index}-media`), url: { absoluteString: toFileURL(item.src || ""), platform: process.platform === "win32" ? 2 : 1 }, metadata: {}, image: {} }
+                media: { uuid: proUUID(`${seed}-element-${index}-media`), url: { absoluteString: toFileURL(item.src || ""), platform: process.platform === "win32" ? 2 : 1 }, metadata: {}, ...getSlideMedia(item) }
             },
             stroke: { width: 0, color: DEFAULT_TEXT_COLOR },
             feather: { radius: 0.05 }
@@ -239,6 +253,7 @@ function buildTextElement(item: Item, index: number, size: { width: number; heig
     const lines = (item.lines || []).map(getLineText)
     const rtf = buildRTF(lines, style)
 
+    const fillColor = cssColorToRGBA(parseCSS(item.style)["background-color"])
     const scaleBehavior = item.textFit === "growToFit" ? 4 : item.textFit === "none" ? 0 : 2
 
     return {
@@ -246,7 +261,7 @@ function buildTextElement(item: Item, index: number, size: { width: number; heig
             uuid: proUUID(`${seed}-element-${index}`),
             name: index === 0 ? "Text" : `Text ${index + 1}`,
             bounds: getItemBounds(item, size),
-            opacity: 1,
+            ...getRotationAndOpacity(item),
             path: {
                 closed: true,
                 points: [
@@ -257,7 +272,7 @@ function buildTextElement(item: Item, index: number, size: { width: number; heig
                 ],
                 shape: { type: 1 }
             },
-            fill: { enable: false, color: { red: 0.13, green: 0.59, blue: 0.95, alpha: 1 } },
+            fill: { enable: !!fillColor, color: fillColor || { red: 0.13, green: 0.59, blue: 0.95, alpha: 1 } },
             stroke: { width: 3, color: DEFAULT_TEXT_COLOR },
             shadow: { angle: 315, offset: 5, radius: 5, color: { alpha: 1 }, opacity: 0.75 },
             feather: { radius: 0.05 },
@@ -287,7 +302,7 @@ function getSlideSize(slide: Slide) {
 function buildCue(show: Show, slideId: string, slide: Slide, layoutSlide: SlideData | null, name = "") {
     const size = getSlideSize(slide)
     const seed = `${show.id || show.name}-${slideId}`
-    const elements = (slide.items || []).map((item, i) => (isTextItem(item) ? buildTextElement(item, i, size, seed) : isImageItem(item) ? buildImageElement(item, i, size, seed) : null)).filter(Boolean)
+    const elements = (slide.items || []).map((item, i) => (isTextItem(item) ? buildTextElement(item, i, size, seed) : isMediaItem(item) ? buildMediaElement(item, i, size, seed) : null)).filter(Boolean)
 
     const background = slide.settings?.color ? cssColorToRGBA(slide.settings.color) : null
 

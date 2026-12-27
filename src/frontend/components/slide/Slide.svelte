@@ -376,6 +376,7 @@
                                     clickRevealed={!!output?.clickRevealed}
                                     {centerPreview}
                                     preview
+                                    mediaThumbnails={columns > 2 ? "all" : "video"}
                                     outputStyle={styleTemplateActive ? currentStyle : null}
                                     styleTemplateUsed={styleTemplateActive}
                                     chords={item.chords?.enabled}

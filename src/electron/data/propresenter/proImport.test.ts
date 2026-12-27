@@ -5,7 +5,7 @@ import protobufjs from "protobufjs"
 import { afterAll, beforeAll, describe, expect, it, vi } from "vitest"
 import yazl from "yazl"
 import { encodeShowToPro } from "./proEncode"
-import { getResolveContext, readProPlaylist, readProPresentation, resolveURL } from "./proImport"
+import { getResolveContext, readProBundle, readProPlaylist, readProPresentation, resolveURL } from "./proImport"
 
 const PROTO_DIR = path.join(__dirname, "..", "..", "..", "..", "public", "proto")
 function compressToZip(entries: { name: string; content: Buffer }[], out: string) {
@@ -60,6 +60,25 @@ describe("ProPresenter import paths", () => {
         const doc: any = await readProPresentation(proPath, undefined, PROTO_DIR)
         const url = doc.cues[0].actions.find((a: any) => a.media).media.element.url.absoluteString
         expect(decodeURIComponent(url)).toBe("file://" + path.join(workspace, "Media", "Assets", "Фон 1.mp4"))
+    })
+
+    it("unpacks the media of a bundle", async () => {
+        const bundle = path.join(tmp, "Christmas.proBundle")
+        const content = await encodeShowToPro(song("Song", "/Users/someone/Pictures/Star.jpg"), "song", path.join(PROTO_DIR, "presentation.proto"))
+        await compressToZip(
+            [
+                { name: "Song.pro", content },
+                { name: "Users/someone/Pictures/Star.jpg", content: Buffer.from("jpg") }
+            ],
+            bundle
+        )
+        const media = path.join(tmp, "bundles")
+        const [presentation] = await readProBundle(bundle, media, PROTO_DIR)
+        expect(presentation.name).toBe("Song")
+        const url = decodeURIComponent(presentation.content.cues[0].actions.find((a: any) => a.media).media.element.url.absoluteString)
+        expect(url).toContain("Star.jpg")
+        expect(url).toContain("bundles")
+        expect(fs.readFileSync(url.replace("file://", ""), "utf8")).toBe("jpg")
     })
 
     it("reads a playlist: songs from the zip and from the library, headers and arrangement", async () => {

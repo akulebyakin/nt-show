@@ -148,4 +148,18 @@ describe("ProPresenter 7 export", () => {
         expect(elements).toHaveLength(2)
         expect(elements[0].element.fill).toMatchObject({ enable: true, media: { url: { absoluteString: "file:///m/logo.png" }, image: {} } })
     })
+
+    it("exports videos on a slide, and how pictures and boxes look", async () => {
+        const place = "left:10px;top:20px;width:300px;height:200px;"
+        const items = [
+            { type: "media", src: "/m/intro.mp4", loop: false, fit: "cover", style: place },
+            { type: "media", src: "/m/logo.png", flipped: true, style: `${place}transform:rotate(-15deg);opacity:0.5;` },
+            { ...show.slides.c.items[0], style: `${place}background-color:#ff0000;` }
+        ]
+        const buffer = await encodeShowToPro({ ...show, slides: { ...show.slides, c: { ...show.slides.c, items } } } as any, "show1", PROTO)
+        const [video, image, box] = (await decodePro(buffer, PROTO)).cues[2].actions[0].slide.presentation.baseSlide.elements.map((e: any) => e.element)
+        expect(video.fill.media.video).toMatchObject({ drawing: { scaleBehavior: 1 }, transport: {} })
+        expect(image).toMatchObject({ rotation: -15, opacity: 0.5, fill: { media: { image: { drawing: { flippedHorizontally: true } } } } })
+        expect(box.fill).toMatchObject({ enable: true, color: { red: 1, alpha: 1 } })
+    })
 })
