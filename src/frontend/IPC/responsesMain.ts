@@ -32,6 +32,7 @@ import { convertEasyslides } from "../converters/easyslides"
 import { convertEasyWorship } from "../converters/easyworship"
 import { createImageShow } from "../converters/imageShow"
 import { createCategory, importAction, importOverlay, importShow, importSpecific, importStage, importTemplate, setTempShows } from "../converters/importHelpers"
+import { setImportTarget } from "../converters/importTarget"
 import { convertLessonsPresentation } from "../converters/lessonsChurch"
 import { convertMediaShout } from "../converters/mediashout"
 import { convertOpenLP } from "../converters/openlp"
@@ -93,6 +94,7 @@ import {
     variables,
     windowState
 } from "../stores"
+import { isShowOnScreen } from "../utils/churchPlanning"
 import { setupCloudSync } from "../utils/cloudSync"
 import { newToast } from "../utils/common"
 import { translateText } from "../utils/language"
@@ -449,8 +451,9 @@ export const mainResponses: MainResponses = {
                 }
             }
 
-            const onlineHash = hashProviderShow(show)
-            const providerName = data.providerId === "planningcenter" ? "Planning Center" : data.providerId === "churchApps" ? "ChurchApps" : data.providerId === "onstage" ? "OnStage" : "the cloud"
+            const isChurchPlanning = data.providerId === "churchplanning"
+            const onlineHash = hashProviderShow(show, isChurchPlanning)
+            const providerName = data.providerId === "planningcenter" ? "Planning Center" : data.providerId === "churchApps" ? "ChurchApps" : data.providerId === "onstage" ? "OnStage" : isChurchPlanning ? "Church Planning" : "the cloud"
 
             // first find any shows linked to the id
             const link = getProviderItemLink(data.providerId, id)
@@ -465,6 +468,9 @@ export const mainResponses: MainResponses = {
 
                 // if unchanged in the cloud, never replace (preserve local changes)
                 if (link?.hash && link.hash === onlineHash) continue
+
+                // never redraw a song on the screen, the next update takes it
+                if (isChurchPlanning && isShowOnScreen(linkedShow.id)) continue
 
                 // no need to use local show if it doesn't have any slide content
                 // so if the name in provider changes, it will update (mostly for updating scripture references)
@@ -486,6 +492,10 @@ export const mainResponses: MainResponses = {
             const showName = normalizeShowName(show?.name)
             const existingShow = showName ? allShows.find(({ id: existingId, name }) => existingId !== id && normalizeShowName(name) === showName) : null
             // const existingShowHasContent = existingShow && (await loadShows([existingShow.id])) && getSlidesText(get(showsCache)[existingShow.id].slides)
+            if (isChurchPlanning && existingShow && isShowOnScreen(existingShow.id)) {
+                replaceIds[id] = existingShow.id
+                continue
+            }
             if (existingShow && songOrigin !== "online") {
                 const useLocal = songOrigin === "local" || (await confirmCustom(`There is an existing show with the same name: ${existingShow.name}.<br><br>Would you like to use the local version instead of the one from ${providerName}?`))
                 if (useLocal) {
@@ -523,7 +533,11 @@ export const mainResponses: MainResponses = {
             }
         }
         // in placeholder mode provider shows are never imported
-        if (!placeholderMode) setTempShows(tempShows)
+        if (data.providerId === "churchplanning") {
+            // a single changed song should not be added to the open playlist
+            setImportTarget(null, 1)
+            if (tempShows.length) setTempShows(tempShows)
+        } else if (!placeholderMode) setTempShows(tempShows)
 
         function createProviderProject(providerId: ContentProviderId, projectBase: Project) {
             const templateId = get(contentProviderData)[providerId]?.projectTemplate || ""
@@ -559,7 +573,7 @@ export const mainResponses: MainResponses = {
             history({ id: "UPDATE", newData: { replace: { parent, name } }, oldData: { id: folderId }, location: { page: "show", id: "project_folder" } })
             allFolders[folderId] = { ...(allFolders[folderId] || {}), parent, name, deleted: false }
         }
-        ensureFolder(providerFolderId, "/", providerFolderName)
+        if (data.projects.length || data.providerId !== "churchplanning") ensureFolder(providerFolderId, "/", providerFolderName)
 
         data.projects.forEach((currentProject) => {
             // CREATE PROJECT FOLDER

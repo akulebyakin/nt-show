@@ -20,6 +20,7 @@ export { ChurchAppsProvider } from "./churchApps/ChurchAppsProvider"
 export { PlanningCenterProvider } from "./planningCenter/PlanningCenterProvider"
 export { OnStageProvider } from "./onStage/OnStageProvider"
 export { CanvaProvider } from "./canva/CanvaProvider"
+export { ChurchPlanningProvider } from "./churchPlanning/ChurchPlanningProvider"
 
 // Registry and legacy functions
 export {
@@ -40,7 +41,7 @@ export {
  *     constructor() {
  *         super({
  *             name: "newProvider",
- *             port: 5504, // Choose unique port
+ *             port: 5505, // Choose unique port
  *             clientId: getKey("newprovider_id"),
  *             clientSecret: getKey("newprovider_secret"),
  *             apiUrl: "https://api.newprovider.com",

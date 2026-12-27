@@ -23,6 +23,7 @@ import { ntMediaDownload, ntMediaHash, ntMediaInfo, ntMediaStatus, ntMediaUpload
 import { canSync, getSyncTeams, hasTeamData, markAsNewSync, restoreCloudBackup, syncData } from "../cloud/syncManager"
 import { ChurchAppsChat } from "../contentProviders/churchApps/ChurchAppsChat"
 import { ContentProviderRegistry } from "../contentProviders/ContentProviderRegistry"
+import type { ChurchPlanningProvider } from "../contentProviders/churchPlanning/ChurchPlanningProvider"
 import { deleteBackup, getBackups, restoreFiles } from "../data/backup"
 import { getLocalIPs } from "../data/bonjour"
 import { checkIfMediaDownloaded, downloadLessonsMedia, downloadMedia } from "../data/downloadMedia"
@@ -248,6 +249,8 @@ export const mainResponses: MainResponses = {
     [Main.ONSTAGE_GET_TEAMS]: () => ContentProviderRegistry.getOnStageTeams().catch(() => []),
     [Main.ONSTAGE_SWITCH_TEAM]: (data) => ContentProviderRegistry.switchOnStageTeam(data.teamId).catch(() => ({ success: false })),
     [Main.ONSTAGE_LOAD_SERVICE]: (data) => ContentProviderRegistry.loadOnStageService(data.serviceId, data.data),
+    [Main.CHURCH_PLANNING_SEARCH]: async (data) => (await ContentProviderRegistry.getProvider<ChurchPlanningProvider>("churchplanning")?.searchSongs(data.query)) ?? null,
+    [Main.CHURCH_PLANNING_SONGS]: async (data) => (await ContentProviderRegistry.getProvider<ChurchPlanningProvider>("churchplanning")?.getSongs(data.ids)) ?? null,
     // Content Library
     [Main.GET_CONTENT_PROVIDERS]: () => {
         const providers = ContentProviderRegistry.getAvailableProviders()

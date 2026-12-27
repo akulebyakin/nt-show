@@ -129,10 +129,11 @@ function hashStr(str: string): string {
     return (h >>> 0).toString(36)
 }
 
-export function hashProviderShow(show: Partial<Show> | null | undefined): string {
+/** `includeLayouts`: only for a provider that gives the same slide ids every time */
+export function hashProviderShow(show: Partial<Show> | null | undefined, includeLayouts = false): string {
     if (!show) return ""
-    const { timestamps: _, layouts: __, slides, ...rest } = show as any
-    return hashStr(JSON.stringify({ ...rest, slides: Object.values(slides || {}) }))
+    const { timestamps: _, layouts, slides, ...rest } = show as any
+    return hashStr(JSON.stringify({ ...rest, slides: Object.values(slides || {}), ...(includeLayouts ? { layouts } : {}) }))
 }
 
 export function hashProviderProjectItem(item: Partial<ProjectShowRef> | null | undefined): string {

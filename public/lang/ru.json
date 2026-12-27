@@ -2300,6 +2300,17 @@
         "update_live": "Экраны включены. Они погаснут, пока NT Show не откроется снова.",
         "update_failed": "Не удалось загрузить обновление",
         "update_retry": "Попробовать снова",
-        "update_check_failed": "Не удалось проверить обновления. Есть ли интернет?"
+        "update_check_failed": "Не удалось проверить обновления. Есть ли интернет?",
+        "church_planning_hint": "Песни из библиотеки церкви",
+        "church_planning_update": "Обновить сейчас",
+        "church_planning_startup": "Обновлять при запуске",
+        "church_planning_loading": "Загружаю служения из Church Planning",
+        "church_planning_no_services": "На ближайшие 4 недели служений нет",
+        "church_planning_sign_in_failed": "Не удалось подключиться к Church Planning. Попробуйте ещё раз.",
+        "church_planning_signed_out": "Church Planning: войдите снова в разделе «Настройки → Подключение»",
+        "church_planning_no_access": "Church Planning не разрешает это действие. Возможно, церковь отключила доступ для приложений или у вашей роли нет прав.",
+        "church_planning_offline": "Church Planning не отвечает. Есть ли интернет? Уже загруженные песни продолжают работать.",
+        "church_planning_failed": "Не удалось получить данные из Church Planning. Попробуйте позже.",
+        "church_planning_add": "Добавить"
     }
 }
