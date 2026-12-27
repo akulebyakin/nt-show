@@ -1,52 +1,50 @@
 <script lang="ts">
     import { THIEF_SIZE, type ThiefState } from "./cursorThief"
 
-    // Sonya, the mascot of NT Show. An original character: ginger bob with a loose strand, green eyes and a yellow hoodie.
+    // Iskra ("spark"), the mascot of NT Show. An original character: the sound girl of the team, with puffy mint pigtails
+    // that turn lilac at the ends, big headphones, a warm navy jacket with a glowing stripe and wide trousers.
     export let state: ThiefState
     export let facing: "left" | "right" = "left"
 
     $: sitting = state === "fall" || state === "rest" || state === "sleep"
 </script>
 
-<div class="sonya {state}" style="width: {THIEF_SIZE.width}px;height: {THIEF_SIZE.height}px;{facing === 'right' ? 'transform: scaleX(-1);' : ''}" aria-hidden="true">
+<div class="mascot {state}" style="width: {THIEF_SIZE.width}px;height: {THIEF_SIZE.height}px;{facing === 'right' ? 'transform: scaleX(-1);' : ''}" aria-hidden="true">
     <!-- drawn facing left, the hands are at 8,50 when she pulls -->
     <svg viewBox="0 0 72 84" width="100%" height="100%">
         <g class="figure">
             <!-- legs -->
             {#if sitting}
-                <g stroke="#ffe0cc" stroke-width="6" stroke-linecap="round">
-                    <path d="M34 70 L20 74" />
-                    <path d="M40 71 L27 77" />
+                <g stroke="#5a5480" stroke-width="7.5" stroke-linecap="round">
+                    <path d="M34 70 L21 73.5" />
+                    <path d="M40 71 L28 76.5" />
                 </g>
-                <g stroke="#fff" stroke-width="6.4">
-                    <path d="M25 72.6 L19 74.3" />
-                    <path d="M32 75 L26 77.2" />
-                </g>
-                <ellipse cx="16" cy="73" rx="4" ry="5" fill="#d9483b" />
-                <ellipse cx="23" cy="77" rx="4" ry="5" fill="#d9483b" />
+                <ellipse cx="15.5" cy="73" rx="4.2" ry="5.4" fill="#f4f4fa" />
+                <ellipse cx="22.5" cy="77" rx="4.2" ry="5.4" fill="#f4f4fa" />
+                <path d="M12 70 Q10.6 73.5 12.4 77 M19 74 Q17.6 77.5 19.4 81" fill="none" stroke="#ff6f61" stroke-width="1.6" stroke-linecap="round" />
             {:else}
                 <g class="leg one">
-                    <path d="M32 64 L31 75" stroke="#ffe0cc" stroke-width="6" stroke-linecap="round" />
-                    <path d="M31.4 70 L31 75" stroke="#fff" stroke-width="6.4" />
-                    <path d="M25 80 Q25 75 31 75 L35 75 L35 80 Z" fill="#d9483b" />
+                    <path d="M32 64 L31 73.5" stroke="#5a5480" stroke-width="8" stroke-linecap="round" />
+                    <path d="M24.5 80 Q24.5 74 31 74 L35 74 L35 80 Z" fill="#f4f4fa" />
+                    <path d="M24.7 80 H34.8" stroke="#ff6f61" stroke-width="2" stroke-linecap="round" />
                 </g>
                 <g class="leg two">
-                    <path d="M41 64 L42 75" stroke="#ffe0cc" stroke-width="6" stroke-linecap="round" />
-                    <path d="M41.6 70 L42 75" stroke="#fff" stroke-width="6.4" />
-                    <path d="M36 80 Q36 75 42 75 L46 75 L46 80 Z" fill="#d9483b" />
+                    <path d="M41 64 L42 73.5" stroke="#5a5480" stroke-width="8" stroke-linecap="round" />
+                    <path d="M35.5 80 Q35.5 74 42 74 L46 74 L46 80 Z" fill="#f4f4fa" />
+                    <path d="M35.7 80 H45.8" stroke="#ff6f61" stroke-width="2" stroke-linecap="round" />
                 </g>
             {/if}
 
             <g class="upper" class:sitting>
-                <!-- denim shorts and hoodie -->
-                <path d="M27 57 L47 57 L48 67 L38.5 68 L37 64 L35.5 68 L26 67 Z" fill="#3d5a8a" />
-                <path d="M28 43 Q37 39 46 43 L49 60 Q37 64 25 60 Z" fill="#ffc53d" />
-                <path d="M25.6 57 Q37 61 48.5 57 L49 60.5 Q37 64.5 25 60.5 Z" fill="#e8a51f" />
-                <path d="M31 54 Q37 52 43 54 L44 59 Q37 60.5 30 59 Z" fill="#f2b32c" />
-                <path d="M34 45 L33.5 51 M39 45 L39.5 51" stroke="#fff" stroke-width="1.3" stroke-linecap="round" />
+                <!-- wide trousers and a puffer jacket, zipped up -->
+                <path d="M27 58 L47 58 L48.5 68 Q37 70.5 25.5 68 Z" fill="#5a5480" />
+                <path d="M27 43 Q37 38 47 43 Q53 52 50.5 61 Q37 66.5 23.5 61 Q21 52 27 43 Z" fill="#2c3763" />
+                <path d="M24 49.5 Q37 54.5 50.5 49.5 M22.9 55.5 Q37 61 51.3 55.5" fill="none" stroke="#1f2849" stroke-width="1.3" />
+                <path d="M23.4 59.6 Q37 65.2 50.8 59.6" fill="none" stroke="#5ff0ff" stroke-width="1.7" stroke-linecap="round" />
+                <path d="M35 44 L34.4 63" stroke="#ff6f61" stroke-width="1.3" stroke-linecap="round" />
 
                 <!-- arms -->
-                <g class="arms" fill="none" stroke="#f2b32c" stroke-width="5.8" stroke-linecap="round">
+                <g class="arms" fill="none" stroke="#36437a" stroke-width="7" stroke-linecap="round">
                     {#if state === "tug"}
                         <path d="M43 47 L13 51" />
                         <path d="M31 47 L13 48" />
@@ -73,28 +71,37 @@
                     {/if}
                 </g>
 
-                <!-- the hood behind the neck -->
-                <path d="M25 44 Q37 51 50 43 Q50 38 46 38 L28 38 Q24 39 25 44 Z" fill="#e8a51f" />
+                <!-- high collar -->
+                <path d="M25.5 45.5 Q37 52 49.5 44.5 Q50 38 46 37 L28 37 Q24.5 39 25.5 45.5 Z" fill="#1f2849" />
+                <path d="M26.5 44 Q37 49.5 48.8 43.2" fill="none" stroke="#5ff0ff" stroke-width="1.1" stroke-linecap="round" />
 
                 <!-- head -->
                 <g class="head">
-                    <!-- short bob, the ends curl outwards -->
-                    <path d="M14 27 C12 7 25 0 37 0 C52 0 61 10 59 27 C59 34 60 38 64 41 C59 44 54 43 51 40 L22 41 C19 44 14 44 10 41 C14 38 14.5 33 14 27 Z" fill="#c9552b" />
+                    <!-- pigtails -->
+                    <g class="strand">
+                        <path d="M52 9 C60 1 72 6 73 18 C74 27 71 32 73 39 C66 40 60 35 59 27 C58 20 56 15 52 14 Z" fill="#7fe0bf" />
+                        <path d="M72 27 C71.6 32 71.5 35 73 39 C67 40 62 36.5 60 31 C64 32 69 30.5 72 27 Z" fill="#b79cf2" />
+                        <path d="M61 8 Q67 11 67 20" fill="none" stroke="#c6f7e4" stroke-width="1.8" stroke-linecap="round" />
+                    </g>
+                    <g class="strand">
+                        <path d="M20 9 C12 1 1 6 0 18 C-1 27 2 32 0 39 C7 40 12 35 13 27 C14 20 16 15 20 14 Z" fill="#6bcfae" />
+                        <path d="M1 27 C1.4 32 1.5 35 0 39 C6 40 10.5 36.5 12.5 31 C8.5 32 4 30.5 1 27 Z" fill="#a184e3" />
+                    </g>
+                    <path d="M15.5 28 C13.5 8 25 1 37 1 C51 1 59 11 57 29 C56 37 50 42 44 43 L26 43 C20 41 16.5 36 15.5 28 Z" fill="#5cbf9f" />
                     <path d="M17 26 C17 14 27 11 35 11 C47 11 53 18 53 28 C53 38 44 44 34.5 44 C25 44 17 37 17 26 Z" fill="#ffe8d9" />
-                    <!-- fringe swept to one side -->
-                    <path d="M15.5 29 C14 11 25 3 37 3 C50 3 57 12 55.5 31 C53 28 51.5 24 51 20 C41 22 31 19 26 13 C25 19 20 23 15.5 29 Z" fill="#e8713a" />
-                    <path d="M31 7 Q41 5 48 11" fill="none" stroke="#ffa56b" stroke-width="2.2" stroke-linecap="round" />
-                    <path class="strand" d="M36 4 C33 -3 38 -8 45 -6 C41 -5 39 -2 40 4 Z" fill="#e8713a" />
-                    <!-- star clip -->
-                    <path d="M50 12 L51.6 15.3 L55.2 15.8 L52.6 18.3 L53.2 21.9 L50 20.2 L46.8 21.9 L47.4 18.3 L44.8 15.8 L48.4 15.3 Z" fill="#ffe066" stroke="#d99a1c" stroke-width="0.6" />
+                    <!-- fringe in pointed locks -->
+                    <path d="M16 29 C14 11 25 3 37 3 C50 3 57.5 12 55 31 C52.5 28 51 24.5 50.5 20 C48.5 22.5 46.5 24 44 25 C44 21.5 43 19 41.5 17 C38.5 20.5 34.5 23 30.5 24 C31 21 30.5 18.5 29.5 16.5 C26 21 20.5 23 16 29 Z" fill="#8decc9" />
+                    <path d="M27 9 Q36 4.5 46 9" fill="none" stroke="#d4fbec" stroke-width="2.2" stroke-linecap="round" />
+                    <!-- headphones -->
+                    <path d="M16.5 25 C13 -5 59 -6 56.5 25" fill="none" stroke="#f4f4fa" stroke-width="3.4" stroke-linecap="round" />
+                    <rect x="12.5" y="21" width="6" height="12" rx="3" fill="#ff6f61" />
+                    <rect x="52.5" y="20" width="8" height="14" rx="4" fill="#ff6f61" />
+                    <rect x="55" y="23.5" width="3" height="7" rx="1.5" fill="#5ff0ff" />
 
                     <ellipse cx="21.5" cy="36" rx="3" ry="1.7" fill="#ff8f80" opacity="0.75" />
                     <ellipse cx="45" cy="36" rx="3.4" ry="1.8" fill="#ff8f80" opacity="0.75" />
-                    <g fill="#d98a63">
-                        <circle cx="30" cy="34.5" r="0.6" />
-                        <circle cx="32.2" cy="35.2" r="0.6" />
-                        <circle cx="34.4" cy="34.5" r="0.6" />
-                    </g>
+                    <!-- a plaster, she falls a lot -->
+                    <path d="M30 35.2 L34.6 34.6" stroke="#f0a877" stroke-width="2.4" stroke-linecap="round" />
 
                     {#if state === "tug"}
                         <g fill="none" stroke="#3a2430" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
@@ -127,8 +134,8 @@
                         <g class="eyes">
                             <ellipse cx="25" cy="30" rx="3.8" ry="5.2" fill="#3a2430" />
                             <ellipse cx="40" cy="30" rx="4" ry="5.2" fill="#3a2430" />
-                            <ellipse cx="25" cy="32" rx="2.7" ry="2.8" fill="#4fb053" />
-                            <ellipse cx="40" cy="32" rx="2.9" ry="2.8" fill="#4fb053" />
+                            <ellipse cx="25" cy="32" rx="2.7" ry="2.8" fill="#9b6cf0" />
+                            <ellipse cx="40" cy="32" rx="2.9" ry="2.8" fill="#9b6cf0" />
                             <circle cx="23.7" cy="27.8" r="1.6" fill="#fff" />
                             <circle cx="38.6" cy="27.8" r="1.6" fill="#fff" />
                             <circle cx="26.4" cy="33" r="0.8" fill="#fff" />
@@ -136,11 +143,11 @@
                         </g>
                         {#if state === "rest"}
                             <!-- pouting -->
-                            <path d="M21 23.5 L27 21.5 M44 23.5 L38 21.5" stroke="#a8441f" stroke-width="1.6" stroke-linecap="round" />
+                            <path d="M21 23.5 L27 21.5 M44 23.5 L38 21.5" stroke="#3d8f76" stroke-width="1.6" stroke-linecap="round" />
                             <path d="M29.5 40.5 Q32 37.5 34.5 40.5" fill="none" stroke="#a3434a" stroke-width="1.8" stroke-linecap="round" />
                             <path class="tear" d="M45.5 35 q2.4 3.4 0 5 q-2.4 -1.6 0 -5" fill="#7cc4ff" />
                         {:else if state === "run"}
-                            <path d="M21 21.5 L27 23.5 M44 21.5 L38 23.5" stroke="#a8441f" stroke-width="1.6" stroke-linecap="round" />
+                            <path d="M21 21.5 L27 23.5 M44 21.5 L38 23.5" stroke="#3d8f76" stroke-width="1.6" stroke-linecap="round" />
                             <path d="M28 36.5 Q32.3 44 36.5 36.5 Z" fill="#a3434a" />
                         {:else}
                             <path d="M29 37.5 Q32.3 40.5 35.5 37.5" fill="none" stroke="#a3434a" stroke-width="1.8" stroke-linecap="round" />
@@ -151,8 +158,8 @@
 
             {#if state === "tug"}
                 <g fill="#7cc4ff">
-                    <path class="sweat" d="M58 5 q3 4 0 6 q-3 -2 0 -6" />
-                    <path class="sweat late" d="M64 12 q3 4 0 6 q-3 -2 0 -6" />
+                    <path class="sweat" d="M52 -9 q3 4 0 6 q-3 -2 0 -6" />
+                    <path class="sweat late" d="M60 -5 q3 4 0 6 q-3 -2 0 -6" />
                 </g>
             {/if}
         </g>
@@ -165,8 +172,8 @@
             </g>
         {:else if state === "proud"}
             <g class="sparkles" fill="#ffe066">
-                <path d="M4 16 l1.6 4 4 1.6 -4 1.6 -1.6 4 -1.6 -4 -4 -1.6 4 -1.6 Z" />
-                <path d="M68 12 l1.6 4 4 1.6 -4 1.6 -1.6 4 -1.6 -4 -4 -1.6 4 -1.6 Z" />
+                <path d="M8 -10 l1.6 4 4 1.6 -4 1.6 -1.6 4 -1.6 -4 -4 -1.6 4 -1.6 Z" />
+                <path d="M64 -13 l1.6 4 4 1.6 -4 1.6 -1.6 4 -1.6 -4 -4 -1.6 4 -1.6 Z" />
             </g>
         {:else if state === "sleep"}
             <!-- turned back when she is mirrored, so the letters are readable -->
@@ -202,7 +209,7 @@
     }
     .run .strand {
         animation: stream 0.28s ease-in-out infinite alternate;
-        transform-origin: 36px 6px;
+        transform-origin: 36px 12px;
     }
 
     /* TUG: she swings around her hands, so they stay on the pointer */
@@ -283,7 +290,7 @@
     }
     @keyframes stream {
         to {
-            transform: rotate(-14deg);
+            transform: rotate(-7deg) translateY(-2px);
         }
     }
     @keyframes pull {
