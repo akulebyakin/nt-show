@@ -52,15 +52,15 @@ jobs:
                   GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
                   GH_REPO: ${{ github.repository }}
               run: |
-                  cp dist/NTShow-arm64.dmg "$RUNNER_TEMP/NTShow-mac-0.1.5-test.dmg"
-                  shasum -a 256 "$RUNNER_TEMP/NTShow-mac-0.1.5-test.dmg"
+                  cp dist/NTShow-arm64.dmg "$RUNNER_TEMP/NTShow-mac-0.1.5-test2.dmg"
+                  shasum -a 256 "$RUNNER_TEMP/NTShow-mac-0.1.5-test2.dmg"
                   cat > "$RUNNER_TEMP/notes.md" <<NOTES
                   Test build of the next version for Mac with Apple Silicon (M1 and newer), from commit ${GITHUB_SHA::7}.
 
                   Not signed with an Apple certificate: after the first try to open it, go to System Settings → Privacy & Security and click "Open Anyway".
                   NOTES
                   gh release view preview-mac > /dev/null 2>&1 || gh release create preview-mac --prerelease --target "$GITHUB_REF_NAME" --title "NT Show for Mac (test build)" --notes-file "$RUNNER_TEMP/notes.md"
-                  gh release upload preview-mac --clobber "$RUNNER_TEMP/NTShow-mac-0.1.5-test.dmg"
+                  gh release upload preview-mac --clobber "$RUNNER_TEMP/NTShow-mac-0.1.5-test2.dmg"
                   gh release edit preview-mac --notes-file "$RUNNER_TEMP/notes.md"
             - name: Open the app from the dmg and walk through it
               run: |
