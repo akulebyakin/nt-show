@@ -2,7 +2,7 @@
     import { onMount } from "svelte"
     import { createThief, THIEF_SIZE, updateThief, type Point, type Thief } from "./cursorThief"
     import { DRAG_DURATION, dragKeyframes, slideDrag, type SlideDrag } from "./slideDrag"
-    import Sonya from "./Sonya.svelte"
+    import MascotGirl from "./MascotGirl.svelte"
 
     let thief: Thief | null = null
     let pointer: Point | null = null
@@ -102,12 +102,12 @@
 {#if $slideDrag}
     {#key $slideDrag.id}
         <div class="thief" use:carry={$slideDrag} bind:this={carrier}>
-            <Sonya state="tug" facing="right" />
+            <MascotGirl state="tug" facing="right" />
         </div>
     {/key}
 {:else if thief}
     <div class="thief" style="transform: translate({thief.x - THIEF_SIZE.width / 2}px, {thief.y - THIEF_SIZE.height / 2}px);">
-        <Sonya state={thief.state} facing={thief.facing} />
+        <MascotGirl state={thief.state} facing={thief.facing} />
     </div>
 {/if}
 
