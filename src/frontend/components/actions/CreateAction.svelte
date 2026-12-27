@@ -1,21 +1,17 @@
 <script lang="ts">
     import { createEventDispatcher } from "svelte"
     import type { Condition } from "../../../types/Show"
-    import { actionRevealUsed, actions, activePopup, ai, audioPlaylists, audioStreams, categories, effects, emitters, obsData, outputs, overlays, popupData, projects, scenes, shows, special, stageShows, styles, templates, timers, variables } from "../../stores"
+    import { actions, activePopup, ai, audioPlaylists, audioStreams, categories, effects, emitters, obsData, outputs, overlays, popupData, projects, scenes, shows, special, stageShows, styles, templates, timers, variables } from "../../stores"
     import { translateText } from "../../utils/language"
-    import { formatSearch } from "../../utils/search"
     import { isConditionMet } from "../edit/scripts/itemHelpers"
     import Icon from "../helpers/Icon.svelte"
     import T from "../helpers/T.svelte"
-    import { clone } from "../helpers/array"
     import { _show } from "../helpers/shows"
-    import HRule from "../input/HRule.svelte"
     import InputRow from "../input/InputRow.svelte"
     import Button from "../inputs/Button.svelte"
     import CombinedInput from "../inputs/CombinedInput.svelte"
     import Dropdown from "../inputs/Dropdown.svelte"
     import MaterialButton from "../inputs/MaterialButton.svelte"
-    import MaterialTextInput from "../inputs/MaterialTextInput.svelte"
     import MaterialToggleSwitch from "../inputs/MaterialToggleSwitch.svelte"
     import { spotifyState } from "../output/preview/SpotifyManager"
     import { getSceneName } from "../light/light"
@@ -23,7 +19,7 @@
     import { getModeName } from "../outputs/screenModes"
     import { getMessageName } from "../stage/message/screenMessage"
     import { getGlobalGroupName } from "../show/tools/groups"
-    import Center from "../system/Center.svelte"
+    import ActionPicker from "./ActionPicker.svelte"
     import CustomInput from "./CustomInput.svelte"
     import { actionData } from "./actionData"
     import { getActionName, getActionTriggerId } from "./actions"
@@ -68,6 +64,12 @@
         "change_output_style",
         "change_stage_output_layout",
         "show_stage_message",
+        "stage_previous_mode",
+        "play_media",
+        "fade_volume",
+        "id_pause_timer",
+        "id_stop_timer",
+        "timer_seek_add",
         "light_scene",
         "light_brightness",
         "light_blackout",
@@ -109,8 +111,6 @@
             .filter(({ id }) => {
                 // don't show actions with no custom data
                 if (!actionData[id]) return false
-                // remove uncommon
-                if (commonOnly && !actionData[id].common) return false
                 // show if it is the currently selected
                 if (id === actionId) return true
                 // don't show action if incompatible with any existing action (and no wait action is added)
@@ -181,45 +181,8 @@
     $: dataInputs = !!(input && actionId && !pickAction && !full)
     const openedByDefault = !Object.keys(actionValue).length || !existingActions?.length // || existingActions.length < 2
     // the chosen music should always be visible
-    $: dataOpened = openedByDefault || ["start_music", "show_stage_message"].includes(getActionTriggerId(actionId))
+    $: dataOpened = openedByDefault || ["start_music", "play_media", "show_stage_message"].includes(getActionTriggerId(actionId))
     let dataMenuOpened = false
-
-    // $: isLast = actionNameIndex >= existingActionsFiltered.length
-
-    // SEARCH
-
-    let searchedActions = clone(ACTIONS) // initially empty
-    $: if (ACTIONS || commonOnly !== undefined) search()
-    let searchValue = ""
-    // let previousSearchValue = ""
-    function search(value: string | null = null) {
-        if (value?.length && commonOnly) {
-            commonOnly = false
-            actionRevealUsed.set(true)
-        }
-
-        searchValue = formatSearch(value || "")
-
-        let actionsList = clone(ACTIONS) //.filter((a) => (commonOnly ? a.common : true))
-
-        if (searchValue.length < 2) {
-            searchedActions = actionsList
-            return
-        }
-
-        let currentActionsList = actionsList // searchedActions
-        // reset if search value changed
-        // if (!searchValue.includes(previousSearchValue)) currentActionsList = list
-
-        searchedActions = currentActionsList.filter((a) => formatSearch(a.name || "").includes(searchValue))
-
-        // previousSearchValue = searchValue
-    }
-
-    function chooseAction(e: KeyboardEvent) {
-        if (e.key !== "Enter" || !searchValue.length || !searchedActions.length) return
-        changeAction({ ...searchedActions[0], index: full ? undefined : 0 })
-    }
 
     const getName = (object) => object[actionValue.id]?.name || ""
     function getActionInfo(actionId: string): string {
@@ -227,7 +190,9 @@
         // console.log(id, actionValue)
 
         if (id === "change_variable") return getName($variables)
-        if (id === "id_start_timer") return getName($timers)
+        if (id === "id_start_timer" || id === "id_pause_timer" || id === "id_stop_timer") return getName($timers)
+        if (id === "timer_seek_add") return `${actionValue.id ? getName($timers) + ": " : ""}${Number(actionValue.seconds || 0)}s`
+        if (id === "video_seekto") return Number(actionValue.seconds || 0) + "s"
         if (id === "start_playlist") return getName($audioPlaylists)
         if (id === "id_select_overlay" || id === "clear_overlay") return getName($overlays)
         if (id === "emit_action") return $emitters[actionValue.emitter]?.name || ""
@@ -245,7 +210,7 @@
         if (id === "start_camera") return actionValue.label || ""
         if (id === "start_microphone" || id === "stop_microphone") return actionValue.name || ""
         if (id === "start_screen") return actionValue.name || ""
-        if (id === "change_volume" || id === "mute" || id === "start_music") return getActionName(id, actionValue)
+        if (id === "change_volume" || id === "mute" || id === "start_music" || id === "play_media" || id === "fade_volume") return getActionName(id, actionValue)
         if (id.includes("index")) return actionValue.index || "0"
         if (id.includes("name")) return actionValue.value || ""
         if (id === "change_stage_output_layout") return `${actionValue.outputId ? ($outputs[actionValue.outputId]?.name || "—") + ": " : ""}${getModeName(actionValue.stageLayoutId, $stageShows)}`
@@ -262,11 +227,7 @@
 
         return ""
     }
-
-    let commonOnly = !$actionRevealUsed && full && mode !== "slide"
 </script>
-
-<svelte:window on:keydown={chooseAction} />
 
 {#if list}
     {#if actionId && !pickAction && !full}
@@ -277,45 +238,8 @@
             </Button>
         </CombinedInput>
     {:else}
-        <MaterialTextInput label="main.search" value="" on:input={(e) => search(e.detail)} autofocus />
-
-        {#if mode !== "slide"}
-            <MaterialButton
-                class="popup-options {!commonOnly ? 'active' : ''}"
-                icon={!commonOnly ? "eye" : "hide"}
-                iconSize={1.3}
-                title={!commonOnly ? "actions.close" : "create_show.more_options"}
-                on:click={() => {
-                    commonOnly = !commonOnly
-                    actionRevealUsed.set(!commonOnly)
-                }}
-                white
-            />
-        {/if}
-
-        {#if searchedActions.length}
-            <div class="buttons" style="margin-top: 10px;">
-                {#each searchedActions as action, i}
-                    {#if action.section && !searchValue.length}
-                        <!-- might not properly update always on common toggle, without the key refresh -->
-                        {#key action.section}
-                            <HRule title={action.section} />
-                        {/key}
-                    {/if}
-
-                    <!-- disabled={$popupData.existing.includes(action.id)} -->
-                    <!-- bold={action.common} -->
-                    <MaterialButton style="width: 100%;font-weight: normal;justify-content: start;padding: 5px 20px;gap: 12px;{searchValue.length && i === 0 ? 'background-color: var(--primary-lighter);' : ''}" showOutline={getActionTriggerId(actionId) === action.id} isActive={(existingActionsFiltered || $popupData.existing || []).map(getActionTriggerId).includes(action.id)} on:click={() => changeAction({ ...action, index: full ? undefined : 0 })}>
-                        <Icon id={action.icon} />
-                        <p>{action.name}</p>
-                    </MaterialButton>
-                {/each}
-            </div>
-        {:else}
-            <Center size={1.2} faded style="height: 100px;padding-top: 20px;">
-                <T id="empty.search" />
-            </Center>
-        {/if}
+        <!-- NT Show: functions in groups -->
+        <ActionPicker available={ACTIONS} current={getActionTriggerId(actionId)} used={(existingActionsFiltered || $popupData.existing || []).map(getActionTriggerId)} on:choose={(e) => changeAction({ ...e.detail, index: full ? undefined : 0 })} />
     {/if}
 {:else}
     <div class="box" style={actionNameIndex > 1 ? "margin-top: 5px;" : ""}>
@@ -411,23 +335,6 @@
         display: flex;
         justify-content: space-between;
         gap: 5px;
-    }
-
-    /* list */
-
-    .buttons {
-        display: flex;
-        flex-direction: column;
-
-        background-color: var(--primary-darker);
-        border: 1px solid var(--primary-lighter);
-        border-radius: 8px;
-        overflow: hidden;
-
-        padding: 10px 0;
-    }
-    .buttons :global(button:not(.active):nth-child(odd)) {
-        background-color: rgb(0 0 20 / 0.08) !important;
     }
 
     .menu-indent {

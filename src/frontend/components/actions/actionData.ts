@@ -41,9 +41,13 @@ export const actionData = {
     clear_drawing: { name: "clear.drawing", icon: "paint", red: true },
 
     // MEDIA
-    start_camera: { SECTION: "tabs.media", common: true, name: "actions.start_camera", icon: "camera", input: "camera" },
+    play_media: { SECTION: "tabs.media", common: true, canAddMultiple: true, name: "nt.action_play_media", icon: "video", input: "media_file" },
+    start_camera: { common: true, name: "actions.start_camera", icon: "camera", input: "camera" },
     start_screen: { common: true, name: "actions.start_screen", icon: "screen", input: "screen" },
     toggle_playing_media: { name: "actions.toggle_playing_media", icon: "pause" },
+    toggle_media_mute: { name: "nt.action_media_mute", icon: "muted" },
+    toggle_media_loop: { name: "nt.action_media_loop", icon: "loop" },
+    video_seekto: { name: "nt.action_media_seek", icon: "timeline", input: "seconds" },
 
     // OVERLAYS
     // SECTION: "tabs.overlays",
@@ -73,6 +77,7 @@ export const actionData = {
     // STAGE
     // SECTION: "menu.stage",
     change_stage_output_layout: { common: true, canAddMultiple: true, name: "actions.change_stage_output_layout", icon: "stage", input: "stage_output_layout" },
+    stage_previous_mode: { common: true, name: "nt.action_stage_previous", icon: "undo" },
     show_stage_message: { common: true, canAddMultiple: true, name: "nt.message_action_show", icon: "stage", input: "stage_message" },
     hide_stage_message: { name: "nt.message_action_hide", icon: "stage", red: true },
     id_select_stage_layout: { name: "actions.id_change_stage_layout", icon: "stage", input: "id" },
@@ -81,6 +86,8 @@ export const actionData = {
     change_volume: { SECTION: "tabs.audio", canAddMultiple: true, name: "actions.change_volume", icon: "volume", input: "volume" },
     mute: { canAddMultiple: true, name: "actions.mute", icon: "muted", input: "mute" },
     start_music: { common: true, name: "actions.start_music", icon: "music", input: "audio_file" },
+    toggle_music: { name: "nt.action_music_pause", icon: "pause" },
+    fade_volume: { common: true, canAddMultiple: true, name: "nt.action_fade_volume", icon: "volume", input: "fade_volume" },
     start_audio_stream: { slideId: "audioStream", common: true, name: "actions.start_audio_stream", icon: "audio_stream", input: "id" },
     toggle_audio_recording: { canAddMultiple: true, name: "actions.toggle_audio_recording", icon: "record", input: "toggle_channel_recording" },
     toggle_icecast: { name: "actions.toggle_specific", replace: ["Icecast"], icon: "cloud", input: "toggle" },
@@ -96,9 +103,10 @@ export const actionData = {
     start_slide_timers: { slideId: "startTimer", common: true, name: "actions.start_slide_timers", icon: "timer", incompatible: ["pause_timers", "stop_timers"] },
     pause_timers: { common: true, name: "actions.pause_timers", icon: "pause", incompatible: ["id_start_timer", "start_slide_timers", "stop_timers"] },
     stop_timers: { slideId: "stopTimers", common: true, name: "actions.stop_timers", icon: "stop", red: true, incompatible: ["id_start_timer", "start_slide_timers", "pause_timers"] },
-    // only API action:
-    // id_pause_timer: { canAddMultiple: true, name: "actions.id_pause_timer", icon: "pause", input: "id", incompatible: ["id_start_timer", "start_slide_timers", "stop_timers"] },
-    // id_stop_timer: { canAddMultiple: true, name: "actions.id_stop_timer", icon: "stop", input: "id", red: true, incompatible: ["id_start_timer", "start_slide_timers", "pause_timers"] },
+    // NT Show: control one timer
+    id_pause_timer: { common: true, canAddMultiple: true, name: "actions.id_pause_timer", icon: "pause", input: "id", incompatible: ["start_slide_timers", "stop_timers"] },
+    id_stop_timer: { common: true, canAddMultiple: true, name: "actions.id_stop_timer", icon: "stop", input: "id", red: true, incompatible: ["start_slide_timers", "pause_timers"] },
+    timer_seek_add: { common: true, canAddMultiple: true, name: "nt.action_timer_add", icon: "timer", input: "timer_add" },
 
     // TIMELINE
     start_timeline: { SECTION: "popup.timeline", name: "actions.start_timeline", icon: "timeline" },

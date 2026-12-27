@@ -206,6 +206,7 @@
             actionData.data = value.actionValue
         } else {
             actionData.id = value.id
+            if (value.presetValue) actionData.data = value.presetValue // NT Show
         }
     }
 

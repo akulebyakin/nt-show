@@ -8,8 +8,9 @@ import { actions, outputDisplay, outputs, stageShows, styles } from "../../store
 import { newToast } from "../../utils/common"
 import { translateText } from "../../utils/language"
 import { send } from "../../utils/request"
+import type { API_stage_output_layout } from "../actions/api"
 import { clone, keysToID, sortByName, sortObject } from "../helpers/array"
-import { defaultLayers, enableStageOutput, refreshOut, toggleOutputs } from "../helpers/output"
+import { changeStageOutputLayout, defaultLayers, enableStageOutput, refreshOut, toggleOutputs } from "../helpers/output"
 import { changeSingleOutputStyle } from "../helpers/showActions"
 import { createReadyMode, findFreeDisplay, listModes, toggleLayer, type ConnectedDisplay } from "./screenModeData"
 
@@ -57,6 +58,33 @@ export function createModeMacro(modeId: string) {
     const name = getModeName(modeId)
     actions.update((a) => ({ ...a, [uid()]: { name, triggers: [trigger], actionValues: { [trigger]: { stageLayoutId: modeId } } } }))
     newToast("nt.mode_macro_created")
+}
+
+// the mode each stage screen had before the last switch
+const previousModes: { [outputId: string]: string } = {}
+
+/** turn on a mode on one stage screen, or on all of them */
+export function switchStageMode(data: API_stage_output_layout) {
+    ensureMode(data.stageLayoutId)
+
+    const before = getStageModes()
+    changeStageOutputLayout(data)
+    Object.entries(getStageModes()).forEach(([id, modeId]) => {
+        // the same mode again (every slide of a song can have the macro) changes nothing
+        if (before[id] && before[id] !== modeId) previousModes[id] = before[id]
+    })
+}
+
+/** back to what the stage screens showed before the last switch */
+export function previousStageMode() {
+    Object.entries({ ...previousModes }).forEach(([outputId, stageLayoutId]) => {
+        if (get(outputs)[outputId]?.stageOutput && get(stageShows)[stageLayoutId]) switchStageMode({ outputId, stageLayoutId })
+    })
+}
+
+function getStageModes() {
+    const stageScreens = Object.entries(get(outputs)).filter(([_id, a]) => a.stageOutput)
+    return Object.fromEntries(stageScreens.map(([id, a]) => [id, a.stageOutput!]))
 }
 
 // PHONE

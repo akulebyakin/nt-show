@@ -153,6 +153,7 @@ export const contextMenuItems: { [key: string]: ContextMenuItem } = {
     edit_style: { label: "menu.edit", icon: "edit", iconColor: "#97c7ff" },
     recolor: { label: "actions.recolor", icon: "color", iconColor: "#6effbe" },
     quick_actions: { label: "nt.quick_actions", icon: "trigger", iconColor: "#d497ff", items: ["LOAD_quick_actions"] }, // NT Show
+    item_stage_mode: { label: "nt.stage_mode_item", icon: "stage", iconColor: "#6effbe", items: ["LOAD_item_stage_mode"] }, // NT Show
     actions: { label: "actions.slide_actions", icon: "actions", iconColor: "#d497ff", items: ["LOAD_actions"] },
     bind_to: { label: "actions.bind_to", icon: "bind", iconColor: "#d497ff", items: ["LOAD_bind_slide"] },
     remove_layers: { label: "actions.remove_layers", icon: "remove_layers", iconColor: "#ff5454", items: ["LOAD_remove_layers"] },
@@ -292,7 +293,7 @@ export const contextMenuLayouts: { [key: string]: string[] } = {
     // , "changeCategory" ? edit with rename & categories...
     // , "convertToOverlay"
     // , "SEPARATOR", "export"
-    drawer_show_button: ["GROUP_open", "tag_set", "tag_filter", "SEPARATOR", "rename", "duplicate", "delete"], // "GROUP_rename"
+    drawer_show_button: ["GROUP_open", "tag_set", "tag_filter", "item_stage_mode", "SEPARATOR", "rename", "duplicate", "delete"], // "GROUP_rename"
     drawer_show_button_readonly: ["tag_filter"],
     drawer_new_show: ["newShow"],
     // media / audio
@@ -352,21 +353,21 @@ export const contextMenuLayouts: { [key: string]: string[] } = {
     folder: ["GROUP_rename_only", "delete", "SEPARATOR", "newProject", "newFolder"],
     folder_readonly: ["sort_projects_by"],
     folder_noediting: ["newProject", "newFolder"],
-    project_media: ["play", "play_no_audio", "play_no_filters", "SEPARATOR", "remove", "SEPARATOR", "mark_played"],
+    project_media: ["play", "play_no_audio", "play_no_filters", "SEPARATOR", "item_stage_mode", "remove", "SEPARATOR", "mark_played"],
     project_audio: ["remove", "SEPARATOR", "mark_played"],
     project_player: ["remove"],
     // "delete" removed as too many users thought it just removed the show from the project
     // "duplicate" removed as it was people did not get that it only duplicated the reference in project, and not the entire show (keyboard / menu bar shortcuts can be used)
-    project_show: ["GROUP_rename_only", "remove", "SEPARATOR", "mark_played", "private"],
+    project_show: ["GROUP_rename_only", "remove", "SEPARATOR", "item_stage_mode", "mark_played", "private"],
     project_show_placeholder: ["remove"],
     project_show_placeholder_template: ["GROUP_rename_only", "remove"],
-    provider_item: ["GROUP_rename_only", "link_provider", "unlink_provider", "SEPARATOR", "remove", "SEPARATOR", "mark_played", "private"],
-    provider_item_unlinked: ["GROUP_rename_only", "link_provider", "SEPARATOR", "remove", "SEPARATOR", "mark_played", "private"],
+    provider_item: ["GROUP_rename_only", "link_provider", "unlink_provider", "SEPARATOR", "remove", "SEPARATOR", "item_stage_mode", "mark_played", "private"],
+    provider_item_unlinked: ["GROUP_rename_only", "link_provider", "SEPARATOR", "remove", "SEPARATOR", "item_stage_mode", "mark_played", "private"],
     project_section: ["GROUP_recolor", "remove"],
     project_overlay: ["remove", "SEPARATOR", "mark_played"],
     project_effect: ["remove"],
-    project_pdf: ["remove", "SEPARATOR", "mark_played"],
-    project_ppt: ["remove", "SEPARATOR", "mark_played"],
+    project_pdf: ["remove", "SEPARATOR", "item_stage_mode", "mark_played"],
+    project_ppt: ["remove", "SEPARATOR", "item_stage_mode", "mark_played"],
     project_screen: ["remove"],
     project_camera: ["remove"],
     project_ndi: ["remove"],

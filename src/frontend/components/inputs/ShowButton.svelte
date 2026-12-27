@@ -3,7 +3,8 @@
     import { resolveSettings, withSettings } from "../helpers/placedMediaData"
     import type { ClickEvent } from "../../../types/Main"
     import { AudioPlayer } from "../../audio/audioPlayer"
-    import { activeEdit, activeFocus, activePage, activeProject, activeShow, categories, dictionary, editingProjectTemplate, effects, focusMode, globalTags, media, notFound, outLocked, outputs, overlayCategories, overlays, playerVideos, playingAudio, projects, projectTemplates, refreshEditSlide, shows, showsCache, special, styles, textCache } from "../../stores"
+    import { activeEdit, activeFocus, activePage, activeProject, activeShow, categories, dictionary, editingProjectTemplate, effects, focusMode, globalTags, media, notFound, outLocked, outputs, overlayCategories, overlays, playerVideos, playingAudio, projects, projectTemplates, refreshEditSlide, shows, showsCache, special, stageShows, styles, textCache } from "../../stores"
+    import { getModeName } from "../outputs/screenModes"
     import { translateText } from "../../utils/language"
     import { getAccess } from "../../utils/profile"
     import { customIconsColors } from "../../values/customIcons"
@@ -301,6 +302,7 @@
         return categoryIcon === "scripture" || categoryIcon === "presentation" ? categoryIcon : "show"
     }
     // a song says nothing with "Song": its key and arrangement help more
+    $: stageMode = type === "show" ? $showsCache[id]?.settings?.stageMode : show.stageMode // NT Show
     $: songKey = kind === "show" ? ($showsCache[id]?.meta?.key || "").trim() : ""
     $: arrangement = show.layoutInfo?.name || (kind === "show" ? getArrangementName($showsCache[id]) : "")
     function getArrangementName(cached: any) {
@@ -350,6 +352,13 @@
                 </div>
                 {#if isProject}
                     <span class="details source" data-title={songKey ? `${translateText("nt.song_key", $dictionary)} ${songKey}` : ""}>{itemLength ? joinTime(secondsToTime(Math.round(itemLength))) : source}</span>
+                {/if}
+
+                <!-- NT Show: this item switches the stage screens -->
+                {#if isProject && stageMode}
+                    <div class="stage_mode" data-title="{translateText('nt.stage_mode_item')}: {getModeName(stageMode, $stageShows)}">
+                        <Icon id="stage" size={0.8} />
+                    </div>
                 {/if}
 
                 {#if !isProject}
@@ -505,6 +514,10 @@
         margin: 0;
         font-size: 13px;
         line-height: 1.3;
+    }
+    .stage_mode {
+        display: flex;
+        flex-shrink: 0;
     }
     .details {
         flex-shrink: 0;

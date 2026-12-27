@@ -34,6 +34,26 @@ export function replaceQuickAction(list: SlideAction[] | undefined, action: Slid
     return current.map((a, i) => (i === index ? { ...action, id: a.id } : a))
 }
 
+/** what the stage shows is one choice: a new mode takes the place of the old one, "" removes it */
+export function setStageQuickAction(list: SlideAction[] | undefined, trigger: string, action: SlideAction | null): SlideAction[] {
+    const current = (list || []).filter(Boolean)
+    if (!action) return current.filter((a) => !isForAllScreens(a, trigger))
+
+    const index = current.findIndex((a) => isForAllScreens(a, trigger))
+    const others = current.filter((a, i) => i === index || !isForAllScreens(a, trigger))
+    return index < 0 ? [...current, action] : others.map((a) => (isForAllScreens(a, trigger) ? { ...action, id: a.id } : a))
+}
+
+export function getStageQuickAction(list: SlideAction[] | undefined, trigger: string): string {
+    const action = list?.find((a) => a && isForAllScreens(a, trigger))
+    return action ? getValues(action, trigger)?.stageLayoutId || "" : ""
+}
+
+const getValues = (action: SlideAction, trigger: string) => action.actionValues?.[action.triggers[0]] || action.actionValues?.[trigger]
+
+// an action set up for one of several stage screens is left alone
+const isForAllScreens = (action: SlideAction, trigger: string) => action.triggers?.length === 1 && triggerId(action) === trigger && !getValues(action, trigger)?.outputId
+
 /** would the macro open the same slide again, and so run forever? */
 export function opensSlide(macro: { triggers?: string[]; actionValues?: { [key: string]: any } } | undefined, indexes: number[]) {
     return !!macro?.triggers?.some((trigger) => {

@@ -38,6 +38,7 @@ export interface ProjectShowRef extends ShowRef {
     providerItemId?: string // the content provider item this was imported from
     providerHash?: string // hash of the cloud provider item when last synced
     played?: boolean
+    stageMode?: string // NT Show: what the stage screens show with this item (songs keep it in their settings)
 }
 
 export interface ShowRef {

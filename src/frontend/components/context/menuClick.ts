@@ -98,6 +98,7 @@ import { send } from "../../utils/request"
 import { initializeClosing, save } from "../../utils/save"
 import { updateThemeValues } from "../../utils/updateSettings"
 import { getActionTriggerId } from "../actions/actions"
+import { setItemStageMode } from "../outputs/itemStageMode"
 import { runQuickAction } from "./quickActions"
 import { moveStageConnection } from "../actions/apiHelper"
 import { midiInListen } from "../actions/midi"
@@ -1510,6 +1511,7 @@ const clickActions = {
     slide_groups: (obj: ObjData) => changeSlideGroups({ sel: { data: obj.sel?.data || [] }, menu: { id: obj.menu.id! } }),
 
     // NT Show
+    item_stage_mode: (obj: ObjData) => setItemStageMode(obj.sel, obj.menu.id || ""),
     quick_actions: (obj: ObjData) => {
         const id = obj.menu.id || ""
         if (id === "other") changeSlideAction(obj, "action")
