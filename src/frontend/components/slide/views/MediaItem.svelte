@@ -17,6 +17,8 @@
 
     export let preview = false
     export let miniPreview = false
+    // small slides in a list: a still picture instead of a playing video ("all": also instead of a big photo)
+    export let thumbnails: "none" | "video" | "all" = "none"
     export let edit = false
     export let cropPreviewMode = false
 
@@ -80,11 +82,24 @@
 
         if (typeof bgPath !== "string") return getCustomPath()
 
-        mediaPath = bgPath
-        let thumbnailPath = getThumbnailPath(mediaPath, mediaSize.slideSize)
+        // the list of slides doesn't start with the full file: many big photos and videos at once can stay black
+        const useThumbnail = thumbnails === "all" || (thumbnails === "video" && getMediaType(getExtension(bgPath)) === "video")
+        const requestedPath = bgPath
+
+        if (!useThumbnail) mediaPath = bgPath
+        let thumbnailPath = getThumbnailPath(bgPath, mediaSize.slideSize)
 
         const media = await getMedia(bgPath, mediaSize.slideSize)
-        if (!media) return
+        if (requestedPath !== bgPath) return
+        if (!media) {
+            mediaPath = bgPath
+            return
+        }
+
+        if (useThumbnail && !shouldAutoUpdate) {
+            mediaPath = media.thumbnail
+            return
+        }
 
         mediaPath = media.path
         thumbnailPath = media.thumbnail

@@ -6,9 +6,10 @@ import { checkName } from "../../components/helpers/show"
 import { activePopup, alertMessage, drawerTabsData } from "../../stores"
 import { translateText } from "../../utils/language"
 import { createCategory, setTempShows } from "../importHelpers"
+import { getPowerPointTransition } from "../slideTransition"
 import { PowerPointPackage } from "./PowerPointHelper"
 
-// missing charts/SmartArt
+// missing charts and animations of single elements
 // item/line background, some text color incorrect
 // extract embedded videos/audio
 
@@ -49,7 +50,9 @@ export function convertPowerpoint(files: any[]) {
 
                 const id = uid()
                 // hidden PowerPoint slides are disabled
-                const layoutData = { transition: { type: "none", duration: 0, easing: "linear" } as const, ...(slide.hidden ? { disabled: true } : {}) }
+                const transition = getPowerPointTransition(slide.content)
+                // slides without a transition in the file use the one chosen in the app
+                const layoutData = { ...(transition ? { transition } : {}), ...(slide.hidden ? { disabled: true } : {}) }
 
                 slides[id] = {
                     group: !firstSlideId ? "." : null,

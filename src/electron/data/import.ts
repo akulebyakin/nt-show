@@ -7,7 +7,7 @@ import WordExtractor from "word-extractor"
 import { ToMain } from "../../types/IPC/ToMain"
 import { sendToMain } from "../IPC/main"
 import { pptToShow } from "../output/ppt/pptToShow"
-import { decodePresentation, readProPlaylist, readProPresentation } from "./propresenter/proImport"
+import { decodePresentation, readProBundle, readProPlaylist, readProPresentation } from "./propresenter/proImport"
 import { asyncPool, doesPathExist, getDataFolderPath, getExtension, readFileAsync, readFileBufferAsync, toUnix } from "../utils/files"
 import { detectFileType } from "./bibleDetecter"
 import { filePathHashCode } from "./thumbnails"
@@ -120,6 +120,12 @@ export async function importShow(id: string, files: string[] | null) {
 
     const zip = ["zip", "probundle", "vpc", "qsp"]
     const zipFiles = files.filter((a) => zip.includes(a.slice(a.lastIndexOf(".") + 1).toLowerCase()))
+    if (id === "propresenter" && zipFiles.length) {
+        // the chosen .pro files next to the bundles are imported too
+        for (const file of files) data.push(...(zipFiles.includes(file) ? await readBundle(file) : [await readFile(file, "utf8", id)]))
+        if (data.length) sendToMain(ToMain.IMPORT2, { channel: id, data })
+        return
+    }
     if (zipFiles.length) {
         data = await decompressZip(zipFiles)
         if (data.length) {
@@ -166,6 +172,20 @@ async function readFile(filePath: string, encoding: BufferEncoding = "utf8", id?
     }
 
     return { content, path: filePath, name, extension }
+}
+
+async function readBundle(filePath: string): Promise<FileData[]> {
+    try {
+        const presentations = await readProBundle(filePath, getDataFolderPath("imports", "ProPresenter"))
+        if (presentations.length) return presentations.map(({ name, content }) => ({ name, content: JSON.stringify(content), extension: "pro" }))
+    } catch (err) {
+        console.error("Error reading bundle:", (err as Error).stack)
+    }
+
+    // bundles of older versions have other files inside
+    const files = (await decompressZip([filePath])) as FileData[]
+    for (const file of files) file.content = (await checkSpecial(file)) || file.content
+    return files
 }
 
 const getFileName = (filePath: string) => path.basename(filePath).slice(0, path.basename(filePath).lastIndexOf("."))

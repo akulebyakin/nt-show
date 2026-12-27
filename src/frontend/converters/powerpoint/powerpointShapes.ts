@@ -64,7 +64,7 @@ export function getPresetShapePaths(prstGeom: string, width: number, height: num
     })
 
     split(gdLst).forEach(([name, formula]) => {
-        const [op, ...args] = formula.split(" ")
+        const [op, ...args] = formula.split(/\s+/)
         const [x, y, z] = args.map(getValue)
         let result = 0
         if (op === "*/") result = (x * y) / z
@@ -92,7 +92,7 @@ export function getPresetShapePaths(prstGeom: string, width: number, height: num
 
     for (const pathDef of pathLst) {
         const parts = pathDef.split("|")
-        const commands = parts.pop()!.split(" ")
+        const commands = parts.pop()!.trim().split(/\s+/)
         const flags = parts
 
         const pathW = Number(flags.find((f) => f.startsWith("w"))?.slice(1)) || 0

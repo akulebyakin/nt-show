@@ -184,6 +184,24 @@ export async function readProPresentation(filePath: string, buffer?: Buffer, pro
     return doc
 }
 
+/** a .proBundle is a zip with the presentation and its media, which is unpacked into the media folder */
+export async function readProBundle(filePath: string, mediaFolder: string, protoDir = getProtoDir()): Promise<{ name: string; content: any }[]> {
+    const folder = path.join(mediaFolder, path.basename(filePath, path.extname(filePath)))
+    const entries = await readZipEntries(filePath, folder)
+
+    const ctx = getResolveContext(filePath)
+    ctx.knownFiles = new Map(entries.filter((e) => e.savedTo).map((e) => [normalizeName(path.basename(e.name)), e.savedTo!]))
+
+    const presentations: { name: string; content: any }[] = []
+    for (const entry of entries) {
+        if (entry.savedTo || !entry.name.toLowerCase().endsWith(".pro")) continue
+        const content = await decodePresentation(entry.content, protoDir)
+        resolveMediaURLs(content, ctx)
+        presentations.push({ name: path.basename(entry.name, path.extname(entry.name)), content })
+    }
+    return presentations
+}
+
 // ----- .proPlaylist -----
 
 // a .proPlaylist is a plain zip: "data" (the playlist) and, when exported with them, the .pro files

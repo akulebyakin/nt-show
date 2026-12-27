@@ -15,6 +15,7 @@ import type { Item, Line } from "../../../types/Show"
 import { getItemText } from "../../components/edit/scripts/textStyle"
 import { clone } from "../../components/helpers/array"
 import { hexToHSL, hexToRgb, hslToHex } from "../../components/helpers/color"
+import { getBuiltInTableStyle } from "./powerpointTableStyles"
 import { getCustomShapePath, getPresetShapePath, getPresetShapePaths, scalePath, type ShapePath } from "./powerpointShapes"
 
 export interface Relationship {
@@ -323,6 +324,31 @@ export class PowerPointPackage {
         return slides
     }
 
+    // SmartArt: PowerPoint saves the finished drawing next to the data, as normal shapes
+    private expandDiagrams(slide: SlidePart, shapes: Shape[]): Shape[] {
+        return shapes.map((node: any) => {
+            const relIds = (node["p:graphicFrame"] ? getValue(node["p:graphicFrame"], "a:graphic", "a:graphicData") : []).find((n: any) => n?.["dgm:relIds"])
+            if (!relIds) return node
+
+            const dataPath = getTarget(
+                slide.path,
+                slide.relationships.find((r) => r.id === relIds[":@"]?.["r:dm"])
+            )
+            const drawing = getValue(this.parts.get((dataPath || "").replace(/data(\d*\.xml)$/, "drawing$1")), "dsp:drawing", "dsp:spTree")
+            if (!drawing.length) return node
+
+            const xfrm = getValue(node["p:graphicFrame"], "p:xfrm")
+            const ext = getAttributes(xfrm, "a:ext")
+            const transform = [
+                { "a:off": [], ":@": getAttributes(xfrm, "a:off") },
+                { "a:ext": [], ":@": ext },
+                { "a:chOff": [], ":@": { x: "0", y: "0" } },
+                { "a:chExt": [], ":@": ext }
+            ]
+            return { "p:grpSp": [{ "p:grpSpPr": [{ "a:xfrm": transform }] }, ...toPresentationShapes(drawing.filter((n: any) => n["dsp:sp"] || n["dsp:grpSp"]))] }
+        }) as Shape[]
+    }
+
     private resolveSlide(presentation: PresentationPart, target: string): SlidePart | null {
         // Try direct lookup first
         let slide = this.resolver.get<SlidePart>(target)
@@ -398,7 +424,7 @@ export class PowerPointPackage {
         // Expose raw trees and a merged slideTree (master -> layout -> slide)
         const masterShapes = master?.shapes || []
         const layoutShapes = layout?.shapes || []
-        const slideShapes = slide?.shapes || []
+        const slideShapes = this.expandDiagrams(slide, slide?.shapes || [])
         const slideShowMaster = getAttribute(getValue(slide?.json, "p:sld"), "showMasterSp") !== "0"
         const layoutShowMaster = getAttribute(getValue(layout?.json, "p:sldLayout"), "showMasterSp") !== "0"
         const layoutShowMasterSp = slideShowMaster && layoutShowMaster
@@ -487,7 +513,8 @@ export class PowerPointPackage {
             items,
             bgColor,
             notes,
-            hidden: getAttribute(slide?.json, "show", "p:sld") === "0"
+            hidden: getAttribute(slide?.json, "show", "p:sld") === "0",
+            content: sldSlide
             // presentation,
             // slide,
             // layout,
@@ -588,9 +615,8 @@ export class PowerPointPackage {
             return [...levels, ...inherited.map((l) => ({ ...l, inherited: true }))]
         }
 
-        function getTypeface(typeface: string) {
-            if (!typeface) return ""
-
+        // "+mn-lt" is the main font of the theme
+        function getThemeTypeface(typeface: string) {
             if (typeface.startsWith("+")) {
                 // const isMajor = typeface.startsWith("+mj")
                 const isMinor = typeface.startsWith("+mn")
@@ -603,9 +629,20 @@ export class PowerPointPackage {
                 return value
             }
 
+            return typeface
+        }
+
+        function getTypeface(name: string) {
+            let typeface = getThemeTypeface(name || "")
+            if (!typeface) return ""
+
+            // the weight is written separately
+            const weight = getFontWeight(typeface)
+            if (weight) return typeface.replace(weight.pattern, "").replace(/\s+/g, " ").trim()
+
             // See fonts.ts:252
             // trim subfamily names (e.g. "Bold", "Italic") since these are usually represented as separate attributes in PowerPoint and not part of the font name
-            const subfamilyIndicators = ["bold", "italic", "oblique", "regular", "light", "thin", "black", "heavy", "narrow", "condensed", "extended", "semi", "demi", "ultra", "medium", "normal"]
+            const subfamilyIndicators = ["bold", "italic", "oblique", "regular", "normal"]
             const regex = new RegExp(`\\b(${subfamilyIndicators.join("|")})\\b`, "gi")
             typeface = typeface.replace(regex, "").replace(/\s+/g, " ").trim()
 
@@ -669,7 +706,9 @@ export class PowerPointPackage {
             const attr = (key: string) => getLevelAttr(rLevels, key)
 
             const fontRefTypeface = fontRefIdx === "major" ? "+mj-lt" : fontRefIdx === "minor" ? "+mn-lt" : ""
-            const typeface = getTypeface(getLevelChildAttr(own, "a:latin", "typeface") || fontRefTypeface || getLevelChildAttr(inherited, "a:latin", "typeface"))
+            const fontName = getLevelChildAttr(own, "a:latin", "typeface") || fontRefTypeface || getLevelChildAttr(inherited, "a:latin", "typeface")
+            const typeface = getTypeface(fontName)
+            const fontWeight = getFontWeight(getThemeTypeface(fontName))?.weight || 0
             const fontSizePx = ptsToPx(Number(attr("sz") || "1800") * textFit.fontScale) || 24
 
             const getFill = (level: PropLevel) => {
@@ -683,11 +722,11 @@ export class PowerPointPackage {
 
             const effects = rLevels.map((l) => getValue(l.children, "a:effectLst")).find((e) => e.length) || []
 
-            return { rLevels, attr, typeface, fontSizePx, color, effects }
+            return { rLevels, attr, typeface, fontWeight, fontSizePx, color, effects }
         }
 
         function getRStyle(rPr: PropLevel | null, levels: PropLevel[], parentRuns: any[] = []) {
-            const { rLevels, attr, typeface, fontSizePx, color, effects } = getRunInfo(rPr, levels, parentRuns)
+            const { rLevels, attr, typeface, fontWeight, fontSizePx, color, effects } = getRunInfo(rPr, levels, parentRuns)
 
             // a:hlinkClick
 
@@ -716,6 +755,7 @@ export class PowerPointPackage {
             style += `font-size: ${round(fontSizePx * (blEm ? 0.6 : 1))}px;`
             if (letterSpacing) style += `letter-spacing: ${letterSpacing}px;`
             if (isBold) style += "font-weight: bold;"
+            else if (fontWeight) style += `font-weight: ${fontWeight};`
             if (isItalic) style += "font-style: italic;"
             if (underline && underline !== "none") style += "text-decoration: underline;"
             if (underline === "dbl") style += "text-decoration-style: double;"
@@ -750,22 +790,40 @@ export class PowerPointPackage {
                 if (lnEm > 0) style += `line-height: ${round(lnEm)}em;`
             }
 
-            // paragraph space before / after
+            return style
+        }
+
+        // space around the paragraph and its indents (a wrapped bullet line starts under the text, not under the bullet)
+        // "inline-start" because a "left" in this style would be read as the text alignment
+        function getParagraphStyle(levels: PropLevel[], fontSizePx: number, isFirst: boolean) {
             function getSpace(tag: "a:spcBef" | "a:spcAft") {
                 const spc = getLevelChild(levels, tag)
                 if (getAttribute(spc, "val", "a:spcPct")) {
                     const pct = (Number(getAttribute(spc, "val", "a:spcPct") || "0") / 100000) * 1.2
-                    return pct > 0 ? `${round(pct, 2)}em` : ""
+                    return round(Math.max(0, pct * fontSizePx))
                 }
                 const pts = ptsToPx(getAttribute(spc, "val", "a:spcPts"))
-                return pts > 0 ? `${pts}px` : ""
+                return Math.max(0, pts)
             }
             const spcBef = getSpace("a:spcBef")
             const spcAft = getSpace("a:spcAft")
-            if (spcBef) style += `margin-top: ${spcBef};`
-            if (spcAft) style += `margin-bottom: ${spcAft};`
+
+            let style = ""
+            if (spcBef && !isFirst) style += `padding-top: ${spcBef}px;`
+            if (spcAft) style += `padding-bottom: ${spcAft}px;`
+
+            const { marL, indent } = getIndents(levels)
+            if (marL) style += `padding-inline-start: ${marL}px;`
+            if (indent) style += `text-indent: ${indent}px;`
 
             return style
+        }
+
+        function getIndents(levels: PropLevel[]) {
+            const toPx = (key: string) => round(emuToPixels(Number(getLevelAttr(levels, key) || "0")) * (ctx.scale.x ?? 1))
+            const marL = Math.max(0, toPx("marL"))
+            // the text can't start outside of the box
+            return { marL, indent: Math.max(-marL, toPx("indent")) }
         }
 
         function getBullet(levels: PropLevel[], firstRun: ReturnType<typeof getRunInfo>) {
@@ -800,20 +858,25 @@ export class PowerPointPackage {
             if (buSzPts) buFontSizePx = ptsToPx(Number(buSzPts) * textFit.fontScale) || buFontSizePx
             else if (buSzPct) buFontSizePx = round(buFontSizePx * (Number(buSzPct) / 100000))
 
-            const marL = Number(getLevelAttr(levels, "marL") || "0")
-            const indent = Number(getLevelAttr(levels, "indent") || "0")
-            const padLeft = marL ? round(emuToPixels(Math.max(0, marL + indent)) * (ctx.scale.x ?? 1)) : 0
-            const rawPadRight = indent < 0 ? round(emuToPixels(Math.abs(indent)) * (ctx.scale.x ?? 1)) : 16
-            const padRight = !rawPadRight || rawPadRight < 8 ? 16 : rawPadRight
+            // the text starts at the paragraph margin, as wide as the bullet is moved to the left
+            const { indent } = getIndents(levels)
+            const position = indent < -8 ? `display: inline-block;min-width: ${-indent}px;text-indent: 0;text-align: start;` : "padding-inline-end: 16px;"
 
-            let style = `font-family: ${buFont ? buFont + ", " : ""}Calibri;font-size: ${buFontSizePx}px;color: ${buClr};padding-left: ${padLeft}px;padding-right: ${padRight}px;`
+            let style = `font-family: ${buFont ? buFont + ", " : ""}Calibri;font-size: ${buFontSizePx}px;color: ${buClr};${position}`
             style += getShadowStyle(firstRun.effects)
             if (firstRun.attr("b") === "1") style += "font-weight: bold;"
+            else if (firstRun.fontWeight) style += `font-weight: ${firstRun.fontWeight};`
             if (firstRun.attr("i") === "1") style += "font-style: italic;"
 
             const startAt = Number(getAttribute(bulletLevel.children, "startAt", "a:buAutoNum") || "1")
 
             return { value: buChar, style, autoNum, startAt }
+        }
+
+        // text boxes that grow with the text instead of wrapping it
+        const isNoWrap = getBodyAttribute("wrap") === "none"
+        function getBodyAttribute(key: string) {
+            return [shape.shape, shape.layoutShape, shape.masterShape].map((s) => getAttributes(getValue(s, "p:txBody"), "a:bodyPr")[key]).find((v) => v != null && v !== "") || ""
         }
 
         const getRunText = (run: any[]) => {
@@ -825,7 +888,8 @@ export class PowerPointPackage {
             const p = getValues(n, "p:txBody", "a:p")
             if (!p) return []
 
-            let bulletNum = 0
+            // every level has its own numbering
+            let bulletNums: number[] = []
             let hasText = false
             return p
                 .map((line, i) => {
@@ -912,14 +976,17 @@ export class PowerPointPackage {
 
                     const hasContent = text.some((t) => t.value && t.value !== "<br>" && t.value !== "&nbsp;" && t.value.replaceAll("&nbsp;", "").trim().length > 0)
                     if (hasContent && bullet) {
+                        const bulletNum = bulletNums[lvl] || 0
                         const val = bullet.autoNum ? getBulletValue(bullet.autoNum, bulletNum + bullet.startAt - 1) : bullet.value
                         text = [{ value: val, style: bullet.style }, ...text]
-                        bulletNum++
+                        bulletNums = bulletNums.slice(0, lvl)
+                        bulletNums[lvl] = bullet.autoNum ? bulletNum + 1 : 0
                     }
                     text = text.filter((a) => typeof a.value === "string")
 
                     return {
-                        align: getAlignment(algn),
+                        // PowerPoint fills every line, it doesn't balance them
+                        align: getAlignment(algn) + (isNoWrap ? "white-space: pre;" : "text-wrap: wrap;") + getParagraphStyle(levels, firstRun.fontSizePx, i === 0),
                         text
                     }
                 })
@@ -1302,11 +1369,12 @@ export class PowerPointPackage {
                 svgShape = true
             }
         } else if (type2 === "chart") {
-            // charts/SmartArt are not supported
+            // charts are not supported
             const tbl = getValue(shape.shape, "a:graphic", "a:graphicData", "a:tbl")
             if (!tbl.length) return null
 
             item.type = "table"
+            item.align = "align-items: flex-start;text-align: left;"
             item.table = this.getTable(tbl, ctx)
 
             // the table grid defines the actual size
@@ -1325,7 +1393,14 @@ export class PowerPointPackage {
             if (!isText) return 0
             const raw = bodyPrs.map((b) => b[key]).find((v) => v != null && v !== "")
             const emu = raw != null && !isNaN(Number(raw)) ? Number(raw) : isText ? (svgText && (key === "tIns" || key === "bIns") ? 0 : defEmu) : 0
-            return round(emuToPixels(emu) * scale)
+            return round(emuToPixels(emu) * scale + (svgText ? getShapeInset(key) : 0))
+        }
+        // text inside a shape stays away from its corners
+        const getShapeInset = (key: string) => {
+            const prstGeom = getAttribute(spPr, "prst", "a:prstGeom")
+            const side = ["lIns", "tIns", "rIns", "bIns"].indexOf(key)
+            const size = side % 2 ? basePos.height * ctx.scale.y : basePos.width * ctx.scale.x
+            return (textInsets[prstGeom]?.[side] || 0) * size
         }
         item.style += `padding: ${getPad("tIns", 45720, ctx.scale.y)}px ${getPad("rIns", 91440, ctx.scale.x)}px ${getPad("bIns", 45720, ctx.scale.y)}px ${getPad("lIns", 91440, ctx.scale.x)}px;`
 
@@ -1375,6 +1450,15 @@ export class PowerPointPackage {
             }
         }
 
+        // fonts are not equally wide everywhere, so text that should stay on one line gets some more space
+        if (isText && isNoWrap && !rotate && !/background|border:/.test(item.style)) {
+            const algn = item.lines?.[0]?.align || ""
+            const extra = pos.width * 0.15
+            pos.width += extra
+            if (algn.includes("text-align: right")) pos.left -= extra
+            else if (!algn.includes("text-align: left")) pos.left -= extra / 2
+        }
+
         item.style += Object.entries(pos)
             .map(([k, v]) => (v != null ? `${k}: ${round(v)}px;` : ""))
             .join("")
@@ -1414,11 +1498,11 @@ export class PowerPointPackage {
         return item
     }
 
-    private getTable(tbl: any[], ctx: { colors: { [key: string]: any }[]; scale: { x: number; y: number; factor: number } }): NonNullable<Item["table"]> {
+    private getTable(tbl: any[], ctx: { theme?: ThemePart | null; colors: { [key: string]: any }[]; scale: { x: number; y: number; factor: number } }): NonNullable<Item["table"]> {
         const tblPrAttrs = getAttributes(tbl, "a:tblPr")
         const styleId = String(getValue(tbl, "a:tblPr", "a:tableStyleId")[0]?.["#text"] || "")
         const tableStyles = getValue(this.parts.get("ppt/tableStyles.xml"), "a:tblStyleLst")
-        const tableStyle = tableStyles.find((n: any) => n?.["a:tblStyle"] && n[":@"]?.styleId === styleId)?.["a:tblStyle"] || []
+        const tableStyle = tableStyles.find((n: any) => n?.["a:tblStyle"] && n[":@"]?.styleId === styleId)?.["a:tblStyle"] || getBuiltInTableStyle(styleId)
 
         const rows = getValues(tbl, "a:tr")
         const rowCount = rows.length
@@ -1437,8 +1521,16 @@ export class PowerPointPackage {
         }
 
         const insideH = getValue(tableStyle, "a:wholeTbl", "a:tcStyle", "a:tcBdr", "a:insideH")
-        const borderColor = resolveColor(getValue(insideH, "a:ln", "a:solidFill"), ctx.colors) || "#000000"
-        const borderWidth = Math.max(1, round(emuToPixels(getAttribute(insideH, "w", "a:ln") || 12700) * ctx.scale.factor))
+        // the lines can also be set on the cells, there is only one style for the whole table
+        const cellBorder = rows
+            .flatMap((row) => getValues(row, "a:tc"))
+            .flatMap((cell) => ["a:lnB", "a:lnT", "a:lnR", "a:lnL"].map((key) => getValue(cell, "a:tcPr").find((n: any) => n?.[key] && getValue(n[key], "a:solidFill").length)))
+            .find(Boolean)
+        const cellBorderLine: any[] = (cellBorder && Object.values<any>(cellBorder).find(Array.isArray)) || []
+        const styleBorderColor = resolveColor(getValue(insideH, "a:ln", "a:solidFill"), ctx.colors)
+        const borderColor = resolveColor(getValue(cellBorderLine, "a:solidFill"), ctx.colors) || styleBorderColor || "transparent"
+        const borderSize = cellBorder ? cellBorder[":@"]?.w : styleBorderColor ? getAttribute(insideH, "w", "a:ln") : 0
+        const borderWidth = cellBorder || styleBorderColor ? Math.max(1, round(emuToPixels(borderSize || 12700) * ctx.scale.factor)) : 0
 
         const tableRows = rows.map((row, r) => {
             const cells = getValues(row, "a:tc")
@@ -1482,10 +1574,13 @@ export class PowerPointPackage {
                             .pop() ||
                         ""
 
-                    let style = `color: ${color};font-size: ${fontSize}px;`
-                    if (typeface && !typeface.startsWith("+")) style += `font-family: ${typeface}, Calibri;`
+                    // the font of the theme, unless the table has its own
+                    const themeFont = getAttribute(getValue(ctx.theme?.fontScheme || [], typeface.startsWith("+mj") ? "a:majorFont" : "a:minorFont"), "typeface", "a:latin")
+                    const fontName = typeface && !typeface.startsWith("+") ? typeface : themeFont
+
+                    let style = `color: ${color};font-size: ${fontSize}px;font-family: ${fontName ? `${fontName}, ` : ""}Calibri;text-shadow: 0 0 0 rgb(0 0 0 / 0);`
                     if (background) style += `background-color: ${background};`
-                    if (isBold) style += "font-weight: bold;"
+                    style += `font-weight: ${isBold ? "bold" : "normal"};`
                     if (algn === "l") style += "text-align: left;"
                     else if (algn === "r") style += "text-align: right;"
                     else if (algn === "ctr") style += "text-align: center;"
@@ -1736,13 +1831,66 @@ function sameGeom(a: TempShape, b: TempShape) {
 // maps group child coordinates to slide coordinates: x' = x * sx + tx
 type GroupTransform = { sx: number; sy: number; tx: number; ty: number }
 
+// newer elements (formulas, 3D models, ink) have a simple version for apps that don't know them
+function getAlternateShapes(options: Shape): Shape[] {
+    const choice: any = options.find((n) => n?.["mc:Choice"])
+    const fallback: any = options.find((n) => n?.["mc:Fallback"])
+    // here it is only a note that the chart can't be shown
+    if (String(choice?.[":@"]?.Requires || "").startsWith("cx")) return []
+    return fallback?.["mc:Fallback"]?.length ? fallback["mc:Fallback"] : choice?.["mc:Choice"] || []
+}
+
+// the shapes of a SmartArt drawing only differ in the prefix ("dsp:sp" instead of "p:sp")
+function toPresentationShapes(nodes: any[]): any[] {
+    return nodes.map((node) => Object.fromEntries(Object.entries<any>(node).map(([key, value]) => [key.replace(/^dsp:/, "p:"), key !== ":@" && Array.isArray(value) ? toPresentationShapes(value) : value])))
+}
+
+// "Montserrat Light" is the font "Montserrat" with another weight, but these are fonts of their own
+const FAMILIES_WITH_WEIGHT = /^(arial|franklin|gill|avenir|cooper|rockwell|berlin|bodoni|bauhaus|univers)/i
+const FONT_WEIGHTS: [RegExp, number][] = [
+    [/\b(extra|ultra) ?light\b/i, 200],
+    [/\b(semi|demi) ?light\b/i, 350],
+    [/\blight\b/i, 300],
+    [/\b(thin|hairline)\b/i, 100],
+    [/\bmedium\b/i, 500],
+    [/\b(semi|demi) ?bold\b/i, 600],
+    [/\b(extra|ultra) ?bold\b/i, 800],
+    [/\b(black|heavy)\b/i, 900]
+]
+function getFontWeight(typeface: string): { pattern: RegExp; weight: number } | null {
+    if (!typeface || FAMILIES_WITH_WEIGHT.test(typeface)) return null
+    const found = FONT_WEIGHTS.find(([pattern]) => pattern.test(typeface))
+    return found ? { pattern: found[0], weight: found[1] } : null
+}
+
+// where the text of a shape starts: left, top, right, bottom (0-1 of the shape, with the default adjustments)
+const textInsets: { [shape: string]: [number, number, number, number] } = {
+    ellipse: [0.146, 0.146, 0.146, 0.146],
+    diamond: [0.25, 0.25, 0.25, 0.25],
+    triangle: [0.25, 0.5, 0.25, 0],
+    rtTriangle: [0.083, 0.583, 0.417, 0.083],
+    star4: [0.365, 0.365, 0.365, 0.365],
+    star5: [0.309, 0.382, 0.309, 0.236],
+    star6: [0.25, 0.25, 0.25, 0.25],
+    heart: [0.167, 0.25, 0.167, 0.333],
+    cloud: [0.069, 0.151, 0.267, 0.198],
+    hexagon: [0.12, 0.12, 0.12, 0.12],
+    octagon: [0.146, 0.146, 0.146, 0.146],
+    rightArrow: [0, 0.25, 0.1, 0.25],
+    leftArrow: [0.1, 0.25, 0, 0.25],
+    upArrow: [0.25, 0.1, 0.25, 0],
+    downArrow: [0.25, 0, 0.25, 0.1]
+}
+
 const validShapes = ["p:sp", "p:pic", "p:cxnSp", "p:graphicFrame"]
 function unpackGroups(shapes: Shape[], transform: GroupTransform | null = null): { shape: Shape; transform: GroupTransform | null }[] {
     const out: { shape: Shape; transform: GroupTransform | null }[] = []
 
     for (const node of shapes) {
         const shape = getShape(node)
-        if (shape.name === "p:grpSp") {
+        if (shape.name === "mc:AlternateContent") {
+            out.push(...unpackGroups(getAlternateShapes(shape.node), transform))
+        } else if (shape.name === "p:grpSp") {
             const xfrm = getValue(shape.node, "p:grpSpPr", "a:xfrm")
             const off = getAttributes(xfrm, "a:off")
             const ext = getAttributes(xfrm, "a:ext")

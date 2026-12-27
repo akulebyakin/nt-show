@@ -23,6 +23,7 @@
     export let slideIndex = 0
     export let preview = false
     export let miniPreview = false
+    export let mediaThumbnails: "none" | "video" | "all" = "none"
     export let isTemplatePreview = false
     export let mirror = true
     export let isOutputted = false
@@ -635,7 +636,9 @@
             }
         }
 
-        const text = getItemText(isStage ? stageItem : item).replace(/\s+/g, " ").trim()
+        const text = getItemText(isStage ? stageItem : item)
+            .replace(/\s+/g, " ")
+            .trim()
 
         return JSON.stringify({
             text,
@@ -928,7 +931,7 @@
             />
         {/if}
     {:else}
-        <SlideItems {item} {slideIndex} {preview} miniPreview={miniPreview || centerPreview} {isTemplatePreview} {ratio} {smallFontSize} {ref} {fontSize} {outputId} />
+        <SlideItems {item} {slideIndex} {preview} miniPreview={miniPreview || centerPreview} {mediaThumbnails} {isTemplatePreview} {ratio} {smallFontSize} {ref} {fontSize} {outputId} />
     {/if}
 </div>
 

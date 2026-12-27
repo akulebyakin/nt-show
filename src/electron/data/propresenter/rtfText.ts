@@ -83,34 +83,93 @@ function getDefaultEncoding(rtf: string): string {
     return "windows-1252"
 }
 
+// formatting of a piece of text (font and color are indexes in the header tables)
+export interface RTFFormat {
+    font?: number
+    size?: number // half-points
+    bold?: boolean
+    italic?: boolean
+    underline?: boolean
+    strike?: boolean
+    color?: number
+    caps?: boolean
+    spacing?: number // twips
+    align?: "left" | "center" | "right" | "justify"
+}
+export interface RTFRun {
+    text: string
+    format: RTFFormat
+}
+
 interface GroupState {
     skip: boolean
     uc: number
     encoding: string
+    format: RTFFormat
+}
+
+const ALIGN_WORDS: Record<string, RTFFormat["align"]> = { ql: "left", qc: "center", qr: "right", qj: "justify" }
+
+function applyFormatWord(format: RTFFormat, name: string, param: number | null): RTFFormat {
+    const isOn = param !== 0
+    if (ALIGN_WORDS[name]) return { ...format, align: ALIGN_WORDS[name] }
+    if (name === "f" && param !== null) return { ...format, font: param }
+    if (name === "fs" && param !== null) return { ...format, size: param }
+    if (name === "cf") return { ...format, color: param ?? 0 }
+    if (name === "b") return { ...format, bold: isOn }
+    if (name === "i") return { ...format, italic: isOn }
+    if (name === "ul") return { ...format, underline: isOn }
+    if (name === "ulnone") return { ...format, underline: false }
+    if (name === "strike") return { ...format, strike: isOn }
+    if (name === "caps") return { ...format, caps: isOn }
+    if (name === "expndtw") return { ...format, spacing: param ?? 0 }
+    if (name === "pard") return { ...format, align: undefined }
+    // the font and color stay: Cocoa writes them again anyway
+    if (name === "plain") return { font: format.font, color: format.color, align: format.align }
+    return format
 }
 
 export function rtfToText(rtf: string): string {
     if (!rtf || !rtf.includes("\\rtf")) return rtf || ""
+
+    // the trailing paragraph mark is not an empty line
+    return readRTFRuns(rtf)
+        .map((run) => run.text)
+        .join("")
+        .replace(/\n+$/, "")
+}
+
+/** the text in pieces, each with its own formatting */
+export function readRTFRuns(rtf: string): RTFRun[] {
+    if (!rtf || !rtf.includes("\\rtf")) return rtf ? [{ text: rtf, format: {} }] : []
 
     const fonts = getFontEncodings(rtf)
     const defaultEncoding = getDefaultEncoding(rtf)
     const decoders: Record<string, TextDecoder> = {}
     const decoder = (encoding: string) => (decoders[encoding] ||= getDecoder(encoding))
 
-    let state: GroupState = { skip: false, uc: 1, encoding: defaultEncoding }
+    const defaultFont = rtf.match(/\\deff(\d+)/)
+    let state: GroupState = { skip: false, uc: 1, encoding: defaultEncoding, format: defaultFont ? { font: Number(defaultFont[1]) } : {} }
     const stack: GroupState[] = []
-    let out = ""
+    const runs: RTFRun[] = []
+    const add = (text: string) => {
+        if (state.skip || !text) return
+        const last = runs[runs.length - 1]
+        // a changed format is always a new object
+        if (last?.format === state.format) last.text += text
+        else runs.push({ text, format: state.format })
+    }
     let bytes: number[] = []
     let skipChars = 0 // fallback characters still to skip after a \uN
 
     const flushBytes = () => {
         if (!bytes.length) return
-        if (!state.skip) out += decoder(state.encoding).decode(new Uint8Array(bytes))
+        add(decoder(state.encoding).decode(new Uint8Array(bytes)))
         bytes = []
     }
     const emit = (text: string) => {
         flushBytes()
-        if (!state.skip) out += text
+        add(text)
     }
 
     let i = 0
@@ -193,12 +252,18 @@ export function rtfToText(rtf: string): string {
         if (name === "u" && param !== null) {
             flushBytes()
             const code = param < 0 ? param + 0x10000 : param
-            if (!state.skip) out += code === 0x2028 ? "\n" : String.fromCharCode(code)
+            add(code === 0x2028 ? "\n" : String.fromCharCode(code))
             skipChars = state.uc
             continue
         }
         // any other control word ends the fallback characters
         skipChars = 0
+
+        const format = applyFormatWord(state.format, name, param)
+        if (format !== state.format) {
+            flushBytes()
+            state.format = format
+        }
 
         if (name === "uc") state.uc = param ?? 1
         else if (name === "f" && param !== null) {
@@ -212,6 +277,5 @@ export function rtfToText(rtf: string): string {
     }
     flushBytes()
 
-    // the trailing paragraph mark is not an empty line
-    return out.replace(/\n+$/, "")
+    return runs
 }
