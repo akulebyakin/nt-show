@@ -1,4 +1,5 @@
 name: Desktop builds
+# (сборка с PR 109 и 110)
 # NT Show: установщики для Mac (Apple Silicon, без сертификата Apple), Windows (x64, без подписи)
 # и Linux (Ubuntu/Debian .deb и AppImage, x64). Версия для Mac после сборки запускается и проверяется (scripts/ci/check-app.js).
 # - push в ветку claude/** с изменением этого файла или scripts/ci/check-app.js: тестовые сборки в пре-релиз «preview»
