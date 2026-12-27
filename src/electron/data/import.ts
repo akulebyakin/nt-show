@@ -164,7 +164,7 @@ async function readFile(filePath: string, encoding: BufferEncoding = "utf8", id?
     const extension: string = getExtension(filePath)
 
     try {
-        if (id === "propresenter" && extension === "pro") content = JSON.stringify(await readProPresentation(filePath))
+        if (id === "propresenter" && extension === "pro") content = JSON.stringify(await readProPresentation(filePath, undefined, undefined, getDataFolderPath("imports", "ProPresenter")))
         else if (id === "propresenter" && extension === "proplaylist") content = JSON.stringify(await readProPlaylist(filePath, undefined, getDataFolderPath("imports", "ProPresenter")))
         else content = await readFileAsync(filePath, encoding)
     } catch (err) {
