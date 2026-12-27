@@ -55,4 +55,11 @@ describe("cursor thief", () => {
             x: thief.x
         })
     })
+
+    it("is proud for a moment after a slide change, then runs to the pointer", () => {
+        const proud: Thief = { state: "proud", x: 900, y: 200, side: 1, facing: "right", timeLeft: 700, attempts: 0 }
+        const { states } = play(proud, pointer, 1000)
+        expect(states).toEqual(["proud", "run"])
+        expect(play(proud, null, 1000).states).toEqual(["proud", "wait"])
+    })
 })

@@ -14,6 +14,7 @@
     import { bindSlidesToOutput, getLayoutRef } from "../../helpers/show"
     import { _show } from "../../helpers/shows"
     import MaterialButton from "../../inputs/MaterialButton.svelte"
+    import { dragSlides } from "../../mascot/slideDrag"
     import OutputHeader from "./OutputHeader.svelte"
     import { isOutputShown } from "./outputState"
     import PreviewOutput from "./PreviewOutput.svelte"
@@ -288,7 +289,7 @@ aria-label={fullscreen ? "Exit fullscreen preview" : "Toggle fullscreen preview"
                 <OutputHeader {output} outs={allEnabledOuts} />
             {/if}
 
-            <div class="previewContainer" class:onAir={onAir && !fullscreen}>
+            <div class="previewContainer" class:onAir={onAir && !fullscreen} use:dragSlides={{ outputId: output.id, enabled: !fullscreen && output.id === outs[0].id && !output.stageOutput }}>
                 <PreviewOutput outputId={output.id} {disableTransitions} disabled={outs.length > 1 && !fullscreen && !output?.active} {fullscreen} />
 
                 <!-- NT Show: say that nothing is shown, a plain black box looks broken -->
