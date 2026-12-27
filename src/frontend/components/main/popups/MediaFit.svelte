@@ -6,6 +6,7 @@
     import MaterialButton from "../../inputs/MaterialButton.svelte"
     import MaterialDropdown from "../../inputs/MaterialDropdown.svelte"
     import MaterialNumberInput from "../../inputs/MaterialNumberInput.svelte"
+    import { DEFAULT_BLUR_AMOUNT, DEFAULT_BLUR_OPACITY } from "../../media/blurFill"
 
     let currentValue = $popupData.active || "contain"
 
@@ -49,7 +50,7 @@
     ]
 
     const initialData = $styles[$popupData.styleId]
-    let showMore = (currentValue === "blur" && ((initialData?.blurAmount ?? 6) !== 6 || (initialData?.blurOpacity || 0.3) !== 0.3)) || (currentValue === "cover" && (initialData?.fitPosition || "center") !== "center")
+    let showMore = (currentValue === "blur" && ((initialData?.blurAmount ?? DEFAULT_BLUR_AMOUNT) !== DEFAULT_BLUR_AMOUNT || (initialData?.blurOpacity || DEFAULT_BLUR_OPACITY) !== DEFAULT_BLUR_OPACITY)) || (currentValue === "cover" && (initialData?.fitPosition || "center") !== "center")
 </script>
 
 {#if (currentValue === "blur" || currentValue === "cover") && styleId}
@@ -71,8 +72,8 @@
 {#if showMore && styleId}
     {#if currentValue === "blur"}
         <div class="options">
-            <MaterialNumberInput label="edit.blur" value={currentData.blurAmount ?? 6} defaultValue={6} max={50} on:change={(e) => customUpdate("blurAmount", e.detail)} />
-            <MaterialNumberInput label="edit.opacity" value={(currentData.blurOpacity || 0.3) * 100} defaultValue={30} min={1} max={100} on:change={(e) => customUpdate("blurOpacity", e.detail / 100)} />
+            <MaterialNumberInput label="edit.blur" value={currentData.blurAmount ?? DEFAULT_BLUR_AMOUNT} defaultValue={DEFAULT_BLUR_AMOUNT} max={100} on:change={(e) => customUpdate("blurAmount", e.detail)} />
+            <MaterialNumberInput label="edit.opacity" value={(currentData.blurOpacity || DEFAULT_BLUR_OPACITY) * 100} defaultValue={DEFAULT_BLUR_OPACITY * 100} min={1} max={100} on:change={(e) => customUpdate("blurOpacity", e.detail / 100)} />
         </div>
     {:else if currentValue === "cover"}
         <div class="options">
