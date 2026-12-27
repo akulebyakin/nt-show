@@ -2352,6 +2352,11 @@
         "church_planning_no_access": "Church Planning не разрешает это действие. Возможно, церковь отключила доступ для приложений или у вашей роли нет прав.",
         "church_planning_offline": "Church Planning не отвечает. Есть ли интернет? Уже загруженные песни продолжают работать.",
         "church_planning_failed": "Не удалось получить данные из Church Planning. Попробуйте позже.",
-        "church_planning_add": "Добавить"
+        "church_planning_add": "Добавить",
+        "transition_scope_show": "Эта презентация",
+        "transition_scope_all": "Везде",
+        "transition_mixed": "У слайдов разные переходы. Ваш выбор будет поставлен всем слайдам.",
+        "transition_own": "У этой презентации свои переходы, поэтому этот выбор её не меняет.",
+        "transition_use_common": "Применить и здесь"
     }
 }
