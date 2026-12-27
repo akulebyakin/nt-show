@@ -5,6 +5,7 @@ import type { ContentProvider } from "./base/ContentProvider"
 import { ContentProviderFactory } from "./base/ContentProvider"
 import type { ContentProviderId } from "./base/types"
 import { ChurchAppsProvider } from "./churchApps/ChurchAppsProvider"
+import { ChurchPlanningProvider } from "./churchPlanning/ChurchPlanningProvider"
 import { OnStageProvider } from "./onStage/OnStageProvider"
 import { PlanningCenterProvider } from "./planningCenter/PlanningCenterProvider"
 import type { PCOFolderTreeNode } from "./planningCenter/request"
@@ -29,6 +30,7 @@ export class ContentProviderRegistry {
         ContentProviderFactory.register("amazinglife", AmazingLifeProvider)
         ContentProviderFactory.register("onstage", OnStageProvider)
         ContentProviderFactory.register("canva", CanvaProvider)
+        ContentProviderFactory.register("churchplanning", ChurchPlanningProvider)
 
         this.initialized = true
         // console.log("Content provider registry initialized")

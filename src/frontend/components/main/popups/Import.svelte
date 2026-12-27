@@ -10,6 +10,7 @@
     import MaterialButton from "../../inputs/MaterialButton.svelte"
     import MaterialToggleSwitch from "../../inputs/MaterialToggleSwitch.svelte"
     import Tip from "../Tip.svelte"
+    import ChurchPlanningSongs from "./transfer/ChurchPlanningSongs.svelte"
     import FormatTile from "./transfer/FormatTile.svelte"
     import { chooseAndImport, getHint, partFormats, popularFormats, powerkeyFormat, programFormats, type ImportFormat } from "./transfer/importFormats"
 
@@ -33,6 +34,7 @@
         { name: "Controller (Deprecated)", description: "Requires PowerPoint/Keynote installed. Useful for live streams, but buggy.", icon: "powerkey", click: () => choose(powerkeyFormat) }
     ]
     let powerpointPage = false
+    let churchPlanningPage = false
 
     function choose(format: ImportFormat | null) {
         chooseAndImport(format, project && addToPlaylist ? $activeProject : null)
@@ -59,6 +61,10 @@
     </div>
 
     <Tip value="The best option would generally be to get a hold of the presentation as PDF format in the first place." top={20} />
+{:else if churchPlanningPage}
+    <MaterialButton class="popup-back" icon="back" iconSize={1.3} title="actions.back" on:click={() => (churchPlanningPage = false)} />
+
+    <ChurchPlanningSongs projectId={project && addToPlaylist ? $activeProject : null} />
 {:else}
     <button class="any" on:click={() => choose(null)}>
         <Icon id="import" size={2} white />
@@ -75,6 +81,9 @@
     {#each sections as section}
         <HRule title={section.title} />
         <div class="grid">
+            {#if section.formats === programFormats}
+                <FormatTile name="Church Planning" hint={translateText("nt.church_planning_hint")} icon="calendar" on:click={() => (churchPlanningPage = true)} />
+            {/if}
             {#each section.formats as format}
                 <FormatTile name={translateText(format.name)} hint={getHint(format)} title={getHint(format)} icon={format.icon} logo={format.id} on:click={() => choose(format)} />
             {/each}

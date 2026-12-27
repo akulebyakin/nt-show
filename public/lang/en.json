@@ -2398,6 +2398,17 @@
         "update_live": "The screens are on. They will go dark until NT Show opens again.",
         "update_failed": "The update could not be downloaded",
         "update_retry": "Try again",
-        "update_check_failed": "Could not check for updates. Is the computer online?"
+        "update_check_failed": "Could not check for updates. Is the computer online?",
+        "church_planning_hint": "Songs from the church's library",
+        "church_planning_update": "Update now",
+        "church_planning_startup": "Update at startup",
+        "church_planning_loading": "Getting services from Church Planning",
+        "church_planning_no_services": "No services in the next 4 weeks",
+        "church_planning_sign_in_failed": "Could not connect to Church Planning. Try again.",
+        "church_planning_signed_out": "Church Planning: sign in again in Settings → Connection",
+        "church_planning_no_access": "Church Planning does not allow this. The church may have turned off access for apps, or your role can't see it.",
+        "church_planning_offline": "Church Planning is not answering. Is the computer online? Songs you already have keep working.",
+        "church_planning_failed": "Could not get data from Church Planning. Try again later.",
+        "church_planning_add": "Add"
     }
 }
