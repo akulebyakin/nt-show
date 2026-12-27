@@ -1,3 +1,6 @@
+/* Calibri for computers that do not have it */
+@import url("./fonts/calibri.css");
+
 /* custom CMG Sans */
 @font-face {
     font-family: "CMGSans";
