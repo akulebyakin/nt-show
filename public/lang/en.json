@@ -1440,6 +1440,8 @@
         "transparent_slides": "Transparent slide preview",
         "style_template_preview": "Use style template as slide preview",
         "full_colors": "High contrast colors",
+        "cursor_thief": "Anime girl chases the mouse",
+        "cursor_thief_hint": "She tries to drag the pointer away but never can. Only in this window, never on the screens.",
         "next_item_on_last_slide": "Arrow left/right changes project item on first/last slide",
         "slide_number_keys": "Play slides with number keys",
         "auto_shortcut_first_letter": "Auto shortcut to first letter in text",
