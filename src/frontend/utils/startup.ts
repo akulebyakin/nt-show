@@ -1,4 +1,5 @@
 import { startMidiCues } from "../components/actions/midiCues"
+import { startItemStageModes } from "../components/outputs/itemStageMode"
 import { get } from "svelte/store"
 import { startNtCloud } from "./ntCloud/client"
 import { startWatchedFolders } from "./watchedFolders"
@@ -81,6 +82,7 @@ async function startupMain() {
     setBeforeOutputSend(renderSignatureHook)
     storeSubscriber()
     startMidiCues()
+    startItemStageModes()
     remoteListen()
 
     const hasProfiles = Object.keys(get(profiles)).filter((a) => a !== "admin").length > 0

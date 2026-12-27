@@ -17,13 +17,13 @@ import { save } from "../../utils/save"
 import { togglePlayingMedia } from "../../utils/shortcuts"
 import { contentProviderSync } from "../../utils/startup"
 import { updateTransition } from "../../utils/transitions"
-import { startMusic } from "./music"
+import { fadeVolume, startMusic, toggleMusic, type FadeVolume } from "./music"
 import { startMetronome } from "../drawer/audio/metronome"
 import { getInteraction, startInteraction, stopInteraction } from "../drawer/pages/interactions"
 import { pauseAllTimers } from "../drawer/timers/timers"
 import { getSlideThumbnail, getThumbnail } from "../helpers/media"
-import { ensureMode, getScreens } from "../outputs/screenModes"
-import { changeStageOutputLayout, setOutput, startCamera, startRtmpStreaming, startScene, startScreen, startStreaming, stopRtmpStreaming, stopStreaming, toggleOutputs } from "../helpers/output"
+import { getScreens, previousStageMode, switchStageMode } from "../outputs/screenModes"
+import { setOutput, startCamera, startRtmpStreaming, startScene, startScreen, startStreaming, stopRtmpStreaming, stopStreaming, toggleOutputs } from "../helpers/output"
 import { OutputHelper } from "../helpers/OutputHelper"
 import { changeOutputStyle, playSlideTimers, randomSlide, replaceDynamicValues, selectProjectShow, sendMidi, startShow } from "../helpers/showActions"
 import { startTimerById, startTimerByName, stopTimers } from "../helpers/timerTick"
@@ -310,10 +310,8 @@ export const API_ACTIONS = {
     toggle_output: (data: API_toggle) => toggleOutputs([data.id], { state: data.value }),
     id_select_output_style: (data: API_id) => changeOutputStyle({ styleId: data.id }), // BC
     change_output_style: (data: API_output_style) => changeOutputStyle(data),
-    change_stage_output_layout: (data: API_stage_output_layout) => {
-        ensureMode(data.stageLayoutId) // NT Show: ready-made screen modes are created when first used
-        changeStageOutputLayout(data)
-    },
+    change_stage_output_layout: (data: API_stage_output_layout) => switchStageMode(data), // NT Show: ready-made screen modes
+    stage_previous_mode: () => previousStageMode(),
     change_transition: (data: API_transition) => updateTransition(data), // BC
 
     // STAGE
@@ -329,6 +327,8 @@ export const API_ACTIONS = {
     change_volume: (data: API_volume) => updateVolumeValues(data), // BC
     mute: (data: API_toggle_id) => muteChannel(data),
     start_music: (data: API_media) => startMusic(data.path),
+    toggle_music: () => toggleMusic(),
+    fade_volume: (data: FadeVolume) => fadeVolume(data),
     start_audio_stream: (data: API_id) => AudioPlayer.start(data.id, { name: "" }),
     toggle_audio_recording: (data: API_toggle_id = {}) => toggleAudioRecording(data),
     toggle_icecast: (data: API_toggle_specific = {}) => toggleIcecast(data),

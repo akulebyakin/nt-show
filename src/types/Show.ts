@@ -32,6 +32,7 @@ export interface Show {
         activeLayout: ID
         // resolution?: Resolution
         template: null | ID
+        stageMode?: string // NT Show: what the stage screens show with this song (a stage layout)
         customAction?: string // special custom trigger
         customFonts?: CustomFont[]
     }

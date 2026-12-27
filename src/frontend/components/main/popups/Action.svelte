@@ -42,6 +42,8 @@
         if (!id) {
             id = uid()
             popupData.set({ ...$popupData, id })
+            // NT Show: a new macro starts with choosing what it does, the name comes from that
+            if (!mode && !$popupData.showId) actionSelector = { id: "" }
         } else if (mode === "overlay") {
             if (id) action = $overlays[$popupData.overlayId]?.actions?.find((a) => a.id === id) || action
             else id = uid()
@@ -235,6 +237,9 @@
             action.triggers.push(actionId)
         }
 
+        // NT Show: a ready choice comes with its value
+        if (e.detail.presetValue) action.actionValues = { ...(action.actionValues || {}), [actionId]: clone(e.detail.presetValue) }
+
         // set all MIDI values
         if (action.midiEnabled && action.midi?.defaultValues && defaultMidiActionChannels[actionId]) {
             action.midi = { ...action.midi, ...defaultMidiActionChannels[actionId] }
@@ -242,7 +247,7 @@
 
         // auto name (if empty or not changed by user)
         if ((action.name || "") === autoActionName && action.triggers.length === 1) {
-            autoActionName = translateText(actionData[e.detail.id]?.name || "", null, actionData[e.detail.id]?.replace || []) || e.detail.id
+            autoActionName = (e.detail.presetValue && e.detail.name) || translateText(actionData[e.detail.id]?.name || "", null, actionData[e.detail.id]?.replace || []) || e.detail.id
             if (autoActionName) action.name = autoActionName
         }
 

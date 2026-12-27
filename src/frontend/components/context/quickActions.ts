@@ -22,9 +22,13 @@ import { withPlaceSettings } from "../helpers/placedMedia"
 import { isSameSettings } from "../helpers/placedMediaData"
 import { getLightSettings } from "../light/lightData"
 import type { ContextMenuItem } from "./contextMenus"
-import { hasQuickAction, opensSlide, replaceQuickAction, setQuickAction } from "./quickActionData"
+import { STAGE_MODE_ACTION } from "../actions/actionGroups"
+import { ensureMode, getModeName } from "../outputs/screenModes"
+import { READY_MODES } from "../outputs/screenModeData"
+import { getStageQuickAction, hasQuickAction, opensSlide, replaceQuickAction, setQuickAction, setStageQuickAction } from "./quickActionData"
 
 const MACRO = "macro_"
+const STAGE_MODE = "stage_mode_"
 // more macros than this are chosen in the window
 const MACROS_IN_MENU = 5
 
@@ -34,7 +38,7 @@ const WINDOW_ACTIONS = {
     // NT Show is connected to Lightkey, or any other desk or program
     light_scene: { trigger: "light_scene", name: "nt.light" },
     light: { trigger: "emit_action", name: "nt.quick_light_name" },
-    stage: { trigger: "change_stage_output_layout", name: "actions.change_stage_output_layout" },
+    stage: { trigger: STAGE_MODE_ACTION, name: "actions.change_stage_output_layout" },
     timer: { trigger: "id_start_timer", name: "actions.id_start_timer" }
 }
 
@@ -53,13 +57,18 @@ export function getQuickActionItems(): (ContextMenuItem | "SEPARATOR")[] {
     if (macros.length > shown.length) macroItems.push({ id: "all_macros", label: "nt.quick_all_macros", icon: "actions", iconColor: "#d497ff" })
     if (macroItems.length) macroItems.push("SEPARATOR")
 
+    const stageMode = getStageQuickAction(current, STAGE_MODE_ACTION)
+    const stageItems: ContextMenuItem[] = Object.keys(READY_MODES).map((id) => ({ id: STAGE_MODE + id, label: `${translateText("nt.stage")}: ${getModeName(id)}`, translate: false, icon: "stage", iconColor: "#6effbe", enabled: stageMode === id }))
+
     return [
         ...macroItems,
         { id: "background", label: "nt.quick_background", icon: "video", iconColor: "#7d81ff" },
         { id: "music", label: "nt.quick_music", icon: "music", iconColor: "#7d81ff", enabled: hasQuickAction(current, "start_music") },
         { id: "light", label: "nt.quick_light", tooltip: "nt.quick_light_tip", icon: "light", iconColor: "#fff1ad" },
-        { id: "stage", label: "nt.quick_stage", icon: "stage", iconColor: "#6effbe" },
         { id: "timer", label: "nt.quick_timer", icon: "timer", iconColor: "#fca4ff" },
+        "SEPARATOR",
+        ...stageItems,
+        { id: "stage", label: "nt.quick_stage", icon: "stage", iconColor: "#6effbe" },
         "SEPARATOR",
         { id: "clear_background", label: "clear.background", icon: "image", iconColor: "#ff5454", enabled: hasQuickAction(current, "clear_background") },
         { id: "clear_audio", label: "clear.audio", icon: "audio", iconColor: "#ff5454", enabled: hasQuickAction(current, "clear_audio") },
@@ -86,6 +95,15 @@ export function runQuickAction(id: string, selectedIndexes: number[], wasOn: boo
     if (id === "light" && getLightSettings(get(special).lightkey).host) id = "light_scene"
     if (WINDOW_ACTIONS[id]) return openWindow(WINDOW_ACTIONS[id], indexes)
 
+    if (id.startsWith(STAGE_MODE)) {
+        const modeId = id.slice(STAGE_MODE.length)
+        if (!ensureMode(modeId)) return
+
+        const action = wasOn ? null : createStageAction(modeId)
+        updateActions(indexes, (list) => setStageQuickAction(list, STAGE_MODE_ACTION, action && clone(action)))
+        return
+    }
+
     if (id.startsWith(MACRO)) {
         const macroId = id.slice(MACRO.length)
         const macro = get(actions)[macroId]
@@ -110,6 +128,12 @@ function getEditableSlides(indexes: number[]) {
 
 function createAction(trigger: string, value?: any, name = ""): SlideAction {
     return { id: uid(), triggers: [trigger], ...(name ? { name } : {}), actionValues: value ? { [trigger.split(":")[0]]: value } : {} }
+}
+
+// like in the window with the settings: the value belongs to the unique trigger
+function createStageAction(modeId: string): SlideAction {
+    const trigger = `${STAGE_MODE_ACTION}:${uid(5)}`
+    return { id: uid(), triggers: [trigger], name: getModeName(modeId), actionValues: { [trigger]: { stageLayoutId: modeId } } }
 }
 
 function updateActions(indexes: number[], update: (list: SlideAction[] | undefined) => SlideAction[]) {
