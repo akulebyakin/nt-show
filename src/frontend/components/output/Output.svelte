@@ -226,7 +226,7 @@
     // currentSlide?.settings?.resolution
     $: resolution = getResolution(null, { currentOutput, currentStyle }, false, outputId, styleId)
     $: zoomedStyle = onStage ? fitMirror(resolution, stageBox) : style
-    $: transitions = getOutputTransitions(slideData, currentStyle.transition, $transitionData, mirror && !preview)
+    $: transitions = getOutputTransitions(slideData, currentStyle.transition, $transitionData, mirror && (!preview || !!$special.cursorThief))
     $: slideFilter = getSlideFilter(slideData)
 
     // custom template

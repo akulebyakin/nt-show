@@ -1,7 +1,7 @@
 // The little girl who chases the mouse pointer and tries to drag it away.
 // Only the logic is here (no DOM), CursorThief.svelte draws her. She never moves the real pointer.
 
-export type ThiefState = "wait" | "run" | "tug" | "fall" | "rest" | "sleep"
+export type ThiefState = "wait" | "run" | "tug" | "fall" | "rest" | "sleep" | "proud"
 export interface Point {
     x: number
     y: number
@@ -48,6 +48,9 @@ export function createThief(pointer: Point, viewport: { width: number }): Thief 
 
 /** Next state after "elapsed" ms. The pointer is null when it is outside of the window. */
 export function updateThief(thief: Thief, pointer: Point | null, viewport: { width: number }, elapsed: number): Thief {
+    // happy for a moment after she has changed a slide
+    if (thief.state === "proud" && thief.timeLeft > elapsed) return { ...thief, timeLeft: thief.timeLeft - elapsed }
+
     if (!pointer) return { ...thief, state: "wait", timeLeft: 0, attempts: 0 }
 
     const side = getSide(thief, pointer, viewport)
@@ -61,7 +64,7 @@ export function updateThief(thief: Thief, pointer: Point | null, viewport: { wid
     const dy = target.y - thief.y
     const distance = Math.hypot(dx, dy)
 
-    const isRunning = thief.state === "run" || thief.state === "wait"
+    const isRunning = isOnTheWay(thief)
     if (isRunning || distance > HOLD_DISTANCE) {
         // faster when the pointer is far away
         const step = (Math.min(1100, 150 + distance * 2.5) * Math.min(elapsed, 50)) / 1000
@@ -116,6 +119,10 @@ function getSide(thief: Thief, pointer: Point, viewport: { width: number }): 1 |
     const space = REACH.x + THIEF_SIZE.width / 2 + GRIP.x
     if (pointer.x + space > viewport.width) return -1
     if (pointer.x - space < 0) return 1
-    if (thief.state !== "run" && thief.state !== "wait") return thief.side
+    if (!isOnTheWay(thief)) return thief.side
     return thief.x >= pointer.x ? 1 : -1
+}
+
+function isOnTheWay(thief: Thief) {
+    return thief.state === "run" || thief.state === "wait" || thief.state === "proud"
 }
