@@ -320,7 +320,7 @@
                                         <MaterialButton
                                             {isActive}
                                             class="section {projectReadOnly || isLocked ? '' : `context #project_section ${show.color ? 'color-border' : ''}`}"
-                                            style="--section-color: {show.color || 'var(--text-muted)'};--section-bg: {show.color ? fadeColor(show.color, 0.22) : 'transparent'};"
+                                            style="--section-line: {show.color ? fadeColor(show.color, 0.6) : 'var(--primary-lighter)'};{(triggerAction && $actions[triggerAction]) || isActive || (isCollapsed && splittedItemsList.items.length > 1) ? 'padding-inline-end: 30px !important;' : ''}"
                                             on:click={(e) => {
                                                 if (e.detail.ctrl) return
                                                 if ($focusMode) activeFocus.set({ id: show.id, index, type: show.type })
@@ -567,19 +567,33 @@
         outline-offset: -2px;
     }
 
-    /* section title: its color as a tint with a bar on the side */
+    /* section title: a small caption with a thin line in its color */
     .listSection :global(button.section) {
         justify-content: flex-start !important;
-        min-height: 26px;
-        padding: 0 10px !important;
+        gap: 8px;
+        min-height: 24px;
+        padding: 0 8px;
 
         font-size: 11px !important;
         font-weight: 600;
         letter-spacing: 0.04em;
-        background-color: var(--section-bg) !important;
+        background-color: transparent !important;
         border: none !important;
         border-radius: 6px !important;
-        box-shadow: inset 3px 0 0 var(--section-color) !important;
+        box-shadow: none !important;
+    }
+    .listSection :global(button.section p) {
+        margin: 0;
+    }
+    .listSection :global(button.section::after) {
+        content: "";
+        flex: 1;
+        min-width: 12px;
+        height: 1px;
+        background-color: var(--section-line);
+    }
+    .listSection :global(button.section:not(.isActive):hover) {
+        background-color: var(--control) !important;
     }
     .listSection :global(button.section.isActive) {
         background-color: var(--selected) !important;
