@@ -95,6 +95,11 @@ export interface RTFFormat {
     caps?: boolean
     spacing?: number // twips
     align?: "left" | "center" | "right" | "justify"
+    // paragraph, in twips
+    indent?: number
+    firstIndent?: number
+    spaceBefore?: number
+    lineHeight?: number // 240 = 1 line
 }
 export interface RTFRun {
     text: string
@@ -123,9 +128,15 @@ function applyFormatWord(format: RTFFormat, name: string, param: number | null):
     if (name === "strike") return { ...format, strike: isOn }
     if (name === "caps") return { ...format, caps: isOn }
     if (name === "expndtw") return { ...format, spacing: param ?? 0 }
-    if (name === "pard") return { ...format, align: undefined }
+    if (name === "li") return { ...format, indent: param ?? 0 }
+    if (name === "fi") return { ...format, firstIndent: param ?? 0 }
+    if (name === "sb") return { ...format, spaceBefore: param ?? 0 }
+    if (name === "sl") return { ...format, lineHeight: param ?? 0 }
+    // a fixed height instead of a part of the line
+    if (name === "slmult" && !isOn) return { ...format, lineHeight: undefined }
+    if (name === "pard") return { ...format, align: undefined, indent: undefined, firstIndent: undefined, spaceBefore: undefined, lineHeight: undefined }
     // the font and color stay: Cocoa writes them again anyway
-    if (name === "plain") return { font: format.font, color: format.color, align: format.align }
+    if (name === "plain") return { ...format, size: undefined, bold: undefined, italic: undefined, underline: undefined, strike: undefined, caps: undefined, spacing: undefined }
     return format
 }
 

@@ -389,6 +389,13 @@ function getTextColor(solidFill: any, rtfColor: string | undefined): string {
     return isSame ? pro7ColorToCss(solidFill) : rtfColor
 }
 
+// how much ProPresenter made the text smaller to fit its box (the sizes in the RTF are the original ones)
+function getFontScale(pro7Text: any): number {
+    if (pro7Text?.scaleBehavior !== "SCALE_BEHAVIOR_SCALE_FONT_DOWN") return 1
+    const factors: number[] = (pro7Text.attributes?.customAttributes || []).map((attribute: any) => attribute.fontScaleFactor).filter((factor: any) => factor > 0 && factor < 1)
+    return factors.length ? Math.min(...factors) : 1
+}
+
 export function buildTextStyle({ rtf, pro7Text, pro6Element, lookup = null, rtfStyle = parseRTFStyle(rtf || ""), scale = 1 }: BuildOptions): TextStyleResult {
     const attributes = pro7Text?.attributes || {}
     const pro7Font = attributes.font || {}
@@ -414,7 +421,7 @@ export function buildTextStyle({ rtf, pro7Text, pro6Element, lookup = null, rtfS
     }
 
     const size = rtfStyle.size || pro7Font.size
-    if (size) style += `font-size: ${roundTo(Number(size) * scale)}px;`
+    if (size) style += `font-size: ${roundTo(Number(size) * scale * getFontScale(pro7Text))}px;`
 
     const color = getTextColor(attributes.textSolidFill, rtfStyle.color)
     if (color) style += `color: ${color};`
@@ -457,13 +464,26 @@ export function buildTextStyle({ rtf, pro7Text, pro6Element, lookup = null, rtfS
 
     let textFit: TextStyleResult["textFit"]
     const scaleBehavior = pro7Text?.scaleBehavior
-    if (scaleBehavior === "SCALE_BEHAVIOR_SCALE_FONT_DOWN") textFit = "shrinkToFit"
+    // the file says how much the text was made smaller: every piece keeps its own size
+    if (getFontScale(pro7Text) !== 1) textFit = undefined
+    else if (scaleBehavior === "SCALE_BEHAVIOR_SCALE_FONT_DOWN") textFit = "shrinkToFit"
     else if (scaleBehavior === "SCALE_BEHAVIOR_SCALE_FONT_UP" || scaleBehavior === "SCALE_BEHAVIOR_SCALE_FONT_UP_DOWN") textFit = "growToFit"
 
     return { textStyle: style, lineAlign, itemAlign, textFit, fontName: fontName || hint?.family, fontFound: resolved?.found }
 }
 
 // ----- Lines -----
+
+// Lists are saved as text: tabs, the bullet, tabs. The bullet gets the width of the indent, so the text lines up.
+function separateBullet(line: Line) {
+    const match = line.text[0]?.value.match(/^\t*([^\s\t]{1,4})\t+/)
+    const indent = line.align.match(/text-indent: -([\d.]+)px/)?.[1]
+    if (!match || !indent) return
+
+    const { value, style } = line.text[0]
+    const rest = value.slice(match[0].length)
+    line.text.splice(0, 1, { value: match[1], style: `${style}display: inline-block;min-width: ${indent}px;text-indent: 0;` }, ...(rest ? [{ value: rest, style }] : []))
+}
 
 /** the lines of a text box, where every piece of text keeps its own font, size and color */
 export function buildStyledLines(options: BuildOptions & { rtf: string }): { lines: Line[]; style: TextStyleResult } {
@@ -472,7 +492,8 @@ export function buildStyledLines(options: BuildOptions & { rtf: string }): { lin
 
     const fonts = parseRTFFontTable(rtf)
     const colors = parseRTFColorTable(rtf)
-    const runs = readRTFRuns(rtf)
+    // an empty text box of PowerPoint has an invisible character
+    const runs = readRTFRuns(rtf).map((run) => ({ ...run, text: run.text.replace(/\u200b/g, "") }))
 
     // when some of the text is bold, the rest of it is not (else the attributes of the whole box decide)
     const hasBold = runs.some((run) => run.format.bold)
@@ -490,9 +511,24 @@ export function buildStyledLines(options: BuildOptions & { rtf: string }): { lin
         spacing: format.spacing ? format.spacing / 20 : undefined
     })
 
+    const toPx = (twips = 0) => roundTo((twips / 20) * (options.scale ?? 1))
+    const addParagraphStyle = (textStyle: TextStyleResult, format: RTFFormat): TextStyleResult => {
+        const indent = Math.max(0, toPx(format.indent))
+        const firstIndent = Math.max(-indent, toPx(format.firstIndent))
+
+        let { lineAlign, textStyle: css } = textStyle
+        // "inline-start" because a "left" in this style would be read as the text alignment
+        if (indent) lineAlign += `padding-inline-start: ${indent}px;`
+        if (firstIndent) lineAlign += `text-indent: ${firstIndent}px;`
+        if (format.spaceBefore) lineAlign += `padding-top: ${toPx(format.spaceBefore)}px;`
+        // a normal line is about 1.2 times the font size
+        if (format.lineHeight && format.lineHeight > 0 && format.lineHeight !== 240) css += `line-height: ${roundTo((format.lineHeight / 240) * 1.2, 2)}em;`
+        return { ...textStyle, lineAlign, textStyle: css }
+    }
+
     const styles = new Map<RTFFormat, TextStyleResult>()
     const getStyle = (format: RTFFormat) => {
-        if (!styles.has(format)) styles.set(format, buildTextStyle({ ...options, rtfStyle: toStyle(format) }))
+        if (!styles.has(format)) styles.set(format, addParagraphStyle(buildTextStyle({ ...options, rtfStyle: toStyle(format) }), format))
         return styles.get(format)!
     }
 
@@ -524,6 +560,12 @@ export function buildStyledLines(options: BuildOptions & { rtf: string }): { lin
     // the paragraph mark at the end of the text is not an empty line
     const isEmpty = (line: Line) => line.text.every((text) => !text.value)
     while (lines.length > 1 && isEmpty(lines[lines.length - 1])) lines.pop()
+
+    lines.forEach((line, i) => {
+        separateBullet(line)
+        // no space above the first line
+        if (i === 0) line.align = line.align.replace(/padding-top: [^;]+;/, "")
+    })
 
     return { lines, style }
 }

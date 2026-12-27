@@ -126,6 +126,32 @@ describe("buildStyledLines", () => {
         expect(buildStyledLines({ rtf, pro7Text, lookup: null, scale: 0.5 }).lines[0].text[0].style).toContain("font-size: 30px;")
     })
 
+    it("keeps the indent, spacing and bullets of a list", () => {
+        const paragraph = "\\pard\\li720\\fi-720\\sl216\\slmult1\\sb400 "
+        const list = `{\\rtf1\\ansi {\\fonttbl\\f0\\fnil Helvetica;}${paragraph}\\f0\\fs80 \\tab \\u8226  \\tab First\\\n\\tab \\u8226  \\tab Second\\\n\\pard Text}`
+        const { lines } = buildStyledLines({ rtf: list, pro7Text, lookup: null })
+
+        expect(lines.map((line) => line.text.map(({ value }) => value))).toEqual([["•", "First"], ["•", "Second"], ["Text"]])
+        // no space above the first line
+        expect(lines[0].align).toBe("text-align: left;padding-inline-start: 36px;text-indent: -36px;")
+        expect(lines[1].align).toBe("text-align: left;padding-inline-start: 36px;text-indent: -36px;padding-top: 20px;")
+        expect(lines[2].align).toBe("text-align: left;")
+        expect(lines[0].text[0].style).toContain("min-width: 36px;")
+        expect(lines[0].text[1].style).toContain("line-height: 1.08em;")
+    })
+
+    it("uses the size of text that was made smaller to fit", () => {
+        const smaller = { ...pro7Text, scaleBehavior: "SCALE_BEHAVIOR_SCALE_FONT_DOWN", attributes: { ...pro7Text.attributes, customAttributes: [{ fontScaleFactor: 0.9 }] } }
+        const { lines, style } = buildStyledLines({ rtf, pro7Text: smaller, lookup: null })
+        expect(lines[0].text[0].style).toContain("font-size: 54px;")
+        expect(style.textFit).toBeUndefined()
+    })
+
+    it("ignores the invisible character of an empty text box", () => {
+        const { lines } = buildStyledLines({ rtf: "{\\rtf1\\ansi \\u8203 }", pro7Text, lookup: null })
+        expect(lines.flatMap((line) => line.text.map(({ value }) => value)).join("")).toBe("")
+    })
+
     it("a box without text has one empty line", () => {
         expect(buildStyledLines({ rtf: "", pro7Text, lookup: null }).lines.map((line) => line.text[0].value)).toEqual([""])
     })

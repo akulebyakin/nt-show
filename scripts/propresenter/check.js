@@ -84,12 +84,14 @@ function proToShow(doc) {
         ids.forEach((cueId, i) => {
             const cue = cueById[cueId]
             const base = cue.actions?.find((a) => a.slide?.presentation)?.slide?.presentation?.baseSlide || {}
+            // the front element is first here, but last in NT Show
+            const elements = [...(base.elements || [])].reverse()
             // images placed on the slide
-            const imageItems = (base.elements || [])
+            const imageItems = elements
                 .map((e) => e.element)
                 .filter((e) => e?.fill?.media?.url && e.fill.enable !== false)
                 .map((e) => ({ type: "media", src: toPath(e.fill.media.url), style: "" }))
-            const items = (base.elements || [])
+            const items = elements
                 .map((e) => e.element)
                 .filter((e) => e?.text?.rtfData)
                 .map((e) => {

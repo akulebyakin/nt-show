@@ -1,11 +1,12 @@
 import { createHash } from "crypto"
 import { XMLParser } from "fast-xml-parser"
-import { createReadStream } from "fs"
+import { createReadStream, renameSync } from "fs"
 import path from "path"
 import { toApp } from "../.."
 import { MAIN } from "../../../types/Channels"
 import { decompressZipStream } from "../../data/zip"
 import { createFolder, doesPathExist, getDataFolderPath, sanitizeFileName } from "../../utils/files"
+import { getFixedPictureName } from "../../utils/pictureExtension"
 
 // Extract .pptx contents (zip) and convert XML files to JSON
 // Media and fonts are streamed directly to disk to avoid OOM with large embedded videos.
@@ -42,7 +43,7 @@ export async function pptToShow(filePath: string) {
             // media and fonts: already written to disk, just store the path reference
             if (entryName.startsWith("ppt/media/") || entryName.startsWith("ppt/fonts/")) {
                 // content is the file path when written to disk
-                contentPaths[entryName] = entry.content as string
+                contentPaths[entryName] = entryName.startsWith("ppt/media/") ? fixPictureName(entry.content as string) : (entry.content as string)
                 continue
             }
 
@@ -87,6 +88,20 @@ export async function pptToShow(filePath: string) {
         }
 
         return null
+    }
+}
+
+function fixPictureName(filePath: string) {
+    const name = getFixedPictureName(filePath)
+    if (!name) return filePath
+
+    const newPath = path.join(path.dirname(filePath), name)
+    try {
+        renameSync(filePath, newPath)
+        return newPath
+    } catch (err) {
+        console.error("Could not rename picture:", err)
+        return filePath
     }
 }
 

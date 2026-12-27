@@ -194,7 +194,9 @@ function getVerticalAlignment(item: Item): number {
 }
 
 function getLineText(line: Line): string {
-    return (line.text || []).map((t) => t.value || "").join("")
+    // an imported bullet is its own block with a fixed width, in a file it's followed by a tab
+    const isBullet = (style?: string) => !!style?.includes("inline-block") && style.includes("min-width")
+    return (line.text || []).map((t) => (t.value || "") + (isBullet(t.style) ? "\t" : "")).join("")
 }
 
 function isTextItem(item: Item) {
@@ -302,7 +304,11 @@ function getSlideSize(slide: Slide) {
 function buildCue(show: Show, slideId: string, slide: Slide, layoutSlide: SlideData | null, name = "") {
     const size = getSlideSize(slide)
     const seed = `${show.id || show.name}-${slideId}`
-    const elements = (slide.items || []).map((item, i) => (isTextItem(item) ? buildTextElement(item, i, size, seed) : isMediaItem(item) ? buildMediaElement(item, i, size, seed) : null)).filter(Boolean)
+    const elements = (slide.items || [])
+        .map((item, i) => (isTextItem(item) ? buildTextElement(item, i, size, seed) : isMediaItem(item) ? buildMediaElement(item, i, size, seed) : null))
+        .filter(Boolean)
+        // ProPresenter lists the front element first, NT Show the back one
+        .reverse()
 
     const background = slide.settings?.color ? cssColorToRGBA(slide.settings.color) : null
 
