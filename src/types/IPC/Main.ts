@@ -1,5 +1,6 @@
 import type { Display } from "electron"
 import type { ChatMessage, ChatResponse } from "../Chat"
+import type { ChurchPlanningLive } from "../ChurchPlanning"
 import type { ExifData } from "exif"
 import type { Stats } from "fs"
 import type { Bible } from "json-bible/lib/Bible"
@@ -199,6 +200,7 @@ export enum Main {
     ONSTAGE_SWITCH_TEAM = "ONSTAGE_SWITCH_TEAM",
     CHURCH_PLANNING_SEARCH = "CHURCH_PLANNING_SEARCH",
     CHURCH_PLANNING_SONGS = "CHURCH_PLANNING_SONGS",
+    CHURCH_PLANNING_LIVE = "CHURCH_PLANNING_LIVE",
     // Content Library
     GET_CONTENT_PROVIDERS = "GET_CONTENT_PROVIDERS",
     GET_CONTENT_LIBRARY = "GET_CONTENT_LIBRARY",
@@ -340,6 +342,7 @@ export interface MainSendPayloads {
     [Main.ONSTAGE_SWITCH_TEAM]: { teamId: string }
     [Main.CHURCH_PLANNING_SEARCH]: { query: string }
     [Main.CHURCH_PLANNING_SONGS]: { ids: number[] }
+    [Main.CHURCH_PLANNING_LIVE]: ChurchPlanningLive | null
     // Content Library
     [Main.GET_CONTENT_LIBRARY]: { providerId: ContentProviderId }
     [Main.GET_PROVIDER_CONTENT]: { providerId: ContentProviderId; key: string }

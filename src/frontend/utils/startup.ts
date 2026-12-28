@@ -1,6 +1,7 @@
 import { startMidiCues } from "../components/actions/midiCues"
 import { startItemStageModes } from "../components/outputs/itemStageMode"
 import { get } from "svelte/store"
+import { startChurchPlanningLive } from "./churchPlanningLive"
 import { startNtCloud } from "./ntCloud/client"
 import { startWatchedFolders } from "./watchedFolders"
 import type { ContentProviderId } from "../../electron/contentProviders/base/types"
@@ -82,6 +83,7 @@ async function startupMain() {
     setBeforeOutputSend(renderSignatureHook)
     storeSubscriber()
     startMidiCues()
+    startChurchPlanningLive()
     startItemStageModes()
     remoteListen()
 

@@ -5,8 +5,10 @@
 import { ToMain } from "../../../types/IPC/ToMain"
 import type { Show } from "../../../types/Show"
 import { sendToMain } from "../../IPC/main"
-import { getAccess, request, type RequestError } from "./connect"
-import { buildSong, CATEGORY_NAME, getLayoutId, getSongShowId, type ChurchPlanningArrangement, type ChurchPlanningSong } from "./songBuilder"
+import type { ChurchPlanningLiveStatus } from "../../../types/ChurchPlanning"
+import { CHURCH_PLANNING_URL, getAccess, request, type RequestError } from "./connect"
+import { LiveReporter, type LiveSender } from "./live"
+import { buildSong, CATEGORY_NAME, getLayoutId, getPlan, getSongShowId, LINES_PER_SLIDE, type ChurchPlanningArrangement, type ChurchPlanningSong, type SlideMap } from "./songBuilder"
 
 type Page<T> = { content: T[]; last: boolean }
 type ServiceSummary = { id: number; title: string | null; serviceDate: string; startTime: string | null }
@@ -75,10 +77,31 @@ async function getChurch(signIn: boolean): Promise<Church> {
     return { id: token.organizationId, name: token.organizationName || "" }
 }
 
-async function getSong(church: Church, songId: number, signIn: boolean): Promise<SongShow> {
+async function getSong(church: Church, songId: number, signIn: boolean): Promise<{ show: SongShow; arrangements: ChurchPlanningArrangement[] }> {
     const song = await get<ChurchPlanningSong>(`/songs/${songId}`, signIn)
-    const arrangements = await get<ChurchPlanningArrangement[]>(`/songs/${songId}/arrangements`, signIn)
-    return { id: getSongShowId(church.id, songId), ...buildSong(song, arrangements || []) }
+    const arrangements = (await get<ChurchPlanningArrangement[]>(`/songs/${songId}/arrangements`, signIn)) || []
+    const maps: { [arrangementId: number]: SlideMap } = {}
+    for (const { id, sections } of arrangements) {
+        const map = sections?.length ? await getSlideMap(songId, id, signIn) : null
+        if (map) maps[id] = map
+    }
+    return { show: { id: getSongShowId(church.id, songId), ...buildSong(song, arrangements, maps) }, arrangements }
+}
+
+// an older server does not have it: then NT Show cuts the slides itself, and asks again the next time it is opened
+let hasSlideMaps = true
+async function getSlideMap(songId: number, arrangementId: number, signIn: boolean): Promise<SlideMap | null> {
+    if (!hasSlideMaps) return null
+    try {
+        const map = await get<SlideMap>(`/songs/${songId}/slide-map?arrangementId=${arrangementId}&linesPerSlide=${LINES_PER_SLIDE}`, signIn)
+        return map.parts?.length && map.slides?.length ? map : null
+    } catch (err) {
+        const { statusCode } = err as RequestError
+        // signed out or offline: the import can't go on
+        if (!statusCode) throw err
+        if (statusCode === 404) hasSlideMaps = false
+        return null
+    }
 }
 
 /** `signIn`: the person asked for it, so the browser may open and problems are shown in a window */
@@ -98,13 +121,17 @@ export async function loadServices(signIn: boolean): Promise<void> {
         sendToMain(ToMain.TOAST, "nt.church_planning_loading")
 
         const shows: { [songId: number]: SongShow } = {}
+        const arrangements: ChurchPlanningArrangement[] = []
         const projects: ReturnType<typeof createProject>[] = []
         for (const { id } of services) {
             const service = await get<ServiceCharts>(`/services/${id}/charts`, signIn)
             for (const { songId } of service.items || []) {
-                if (songId && !shows[songId]) shows[songId] = await getSong(church, songId, signIn)
+                if (!songId || shows[songId]) continue
+                const song = await getSong(church, songId, signIn)
+                shows[songId] = song.show
+                arrangements.push(...song.arrangements)
             }
-            if (service.items?.length) projects.push(createProject(service, church))
+            if (service.items?.length) projects.push(createProject(service, church, arrangements, shows))
         }
 
         sendToMain(ToMain.PROVIDER_PROJECTS, { providerId: PROVIDER_ID, categoryName: CATEGORY_NAME, shows: Object.values(shows), projects })
@@ -113,7 +140,7 @@ export async function loadServices(signIn: boolean): Promise<void> {
     }
 }
 
-export function createProject(service: ServiceCharts, church: Church) {
+export function createProject(service: ServiceCharts, church: Church, arrangements: ChurchPlanningArrangement[] = [], shows: { [songId: number]: Show } = {}) {
     const items = [...service.items].sort((a, b) => a.position - b.position)
     return {
         id: `churchplanning_${church.id}_service_${service.serviceId}`,
@@ -124,7 +151,14 @@ export function createProject(service: ServiceCharts, church: Church) {
         folderName: church.name,
         items: items.map((item) => {
             const providerItemId = `item_${item.itemId}`
-            if (item.songId) return { type: "show" as const, id: getSongShowId(church.id, item.songId), providerItemId, layout: getLayoutId(item.arrangementId) }
+            if (item.songId) {
+                const id = getSongShowId(church.id, item.songId)
+                const plan = getPlan(
+                    arrangements.find((a) => a.id === item.arrangementId),
+                    shows[item.songId]
+                )
+                return { type: "show" as const, id, providerItemId, providerSongId: id, layout: getLayoutId(item.arrangementId), ...(plan.length ? { plan } : {}) }
+            }
             // a sermon, a prayer, a heading...
             return { type: "section" as const, id: `cp_${item.itemId}`, providerItemId, name: item.title || item.songTitle || "", notes: item.notes || "" }
         })
@@ -147,13 +181,47 @@ export async function getSongs(songIds: number[]): Promise<SongShow[] | null> {
     try {
         const church = await getChurch(true)
         const songs: SongShow[] = []
-        for (const id of songIds) songs.push(await getSong(church, id, true))
+        for (const id of songIds) songs.push((await getSong(church, id, true)).show)
         return songs
     } catch (err) {
         showError(err, true)
         return null
     }
 }
+
+// LIVE
+
+const LIVE_TIMEOUT = 8000
+
+// not httpsRequest: the answers can be empty, and there is nothing to log when the internet is gone
+const sendLive: LiveSender = async (serviceId, cue) => {
+    try {
+        for (const isRetry of [false, true]) {
+            const access = await getAccess(false, isRetry)
+            if (!access) return { status: "signed_out" }
+
+            const response = await fetch(`${CHURCH_PLANNING_URL}/api/v1/services/${serviceId}/live`, {
+                method: cue ? "PUT" : "DELETE",
+                headers: { Authorization: `Bearer ${access.access_token}`, ...(cue ? { "Content-Type": "application/json" } : {}) },
+                ...(cue ? { body: JSON.stringify(cue) } : {}),
+                signal: AbortSignal.timeout(LIVE_TIMEOUT)
+            })
+            // free the connection
+            await response.arrayBuffer()
+
+            if (response.ok) return { status: "live" }
+            if (response.status === 401) continue
+            if (response.status === 429) return { status: "live", retryAfter: Math.min(MAX_WAIT, Math.max(1, Number(response.headers.get("retry-after")) || 5)) }
+            // a deleted service is not there either
+            return { status: response.status === 403 || response.status === 404 ? "denied" : "offline" }
+        }
+        return { status: "signed_out" }
+    } catch {
+        return { status: "offline" }
+    }
+}
+
+export const liveReporter = new LiveReporter(sendLive, (status: ChurchPlanningLiveStatus) => sendToMain(ToMain.CHURCH_PLANNING_LIVE_STATUS, status))
 
 function showError(err: unknown, isAsked: boolean) {
     let message = "nt.church_planning_failed"

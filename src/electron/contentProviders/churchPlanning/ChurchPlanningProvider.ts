@@ -1,7 +1,8 @@
 import type express from "express"
+import type { ChurchPlanningLive } from "../../../types/ChurchPlanning"
 import { ContentProvider } from "../base/ContentProvider"
 import { CHURCH_PLANNING_CLIENT_ID, CHURCH_PLANNING_PORT, CHURCH_PLANNING_URL, disconnect, getAccess, type ChurchPlanningAuthData, type ChurchPlanningScopes } from "./connect"
-import { getSongs, loadServices, searchSongs } from "./request"
+import { getSongs, liveReporter, loadServices, searchSongs } from "./request"
 
 /**
  * NT Show: songs and services from Church Planning (churchplanning.app). Not to be confused with Planning Center.
@@ -51,6 +52,7 @@ export class ChurchPlanningProvider extends ContentProvider<ChurchPlanningScopes
 
     searchSongs = searchSongs
     getSongs = getSongs
+    setLive = (live: ChurchPlanningLive | null) => liveReporter.set(live)
 
     protected handleAuthCallback(_req: express.Request, _res: express.Response): void {
         // Not used - connect.ts handles authentication

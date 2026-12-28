@@ -7,7 +7,8 @@ import { Main } from "../../../types/IPC/Main"
 import type { ProjectShowRef } from "../../../types/Projects"
 import type { OutSlide } from "../../../types/Show"
 import { sendMain } from "../../IPC/main"
-import { activePage, activeProject, activeShow, outLocked, projects, shows, showsCache, special } from "../../stores"
+import { activePage, activeProject, activeShow, categories, outLocked, projects, shows, showsCache, special } from "../../stores"
+import { getItemNumber, getServiceId } from "../../utils/churchPlanningCue"
 import { translateText } from "../../utils/language"
 import { getFileName, removeExtension } from "../helpers/media"
 import { getFirstActiveOutput } from "../helpers/output"
@@ -15,12 +16,12 @@ import { loadShows } from "../helpers/setShow"
 import { playPdf, selectProjectShow } from "../helpers/showActions"
 import { _show } from "../helpers/shows"
 import { playProjectItem, selectSlideByIndex } from "./apiHelper"
-import { defaultMidiCues, findCueItem, getCueType, getNumberedItems, type MidiCueMessage, type MidiCuesSettings, type MidiCueType, type SelectedItem } from "./midiCueData"
+import { findCueItem, getCueType, getNumberedItems, readMidiCues, type MidiCount, type MidiCueMessage, type MidiCuesSettings, type MidiCueType, type SelectedItem } from "./midiCueData"
 
 // SETTINGS (of this computer only)
 
 export function getMidiCuesSettings(updater = get(special)): MidiCuesSettings {
-    return { ...defaultMidiCues, ...(updater.midiCues || {}) }
+    return readMidiCues(updater.midiCues)
 }
 
 export function updateMidiCues(values: Partial<MidiCuesSettings>) {
@@ -83,7 +84,7 @@ async function selectItem(number: number, settings: MidiCuesSettings): Promise<C
     const items = get(projects)[projectId]?.shows
     if (!items) return fail("no_playlist")
 
-    const found = getNumberedItems(items, settings.countSections)[number - 1]
+    const found = getItemNumbers(projectId, settings.count)[number - 1]
     if (!found) return fail("no_item", number.toString())
 
     const { item, index } = found
@@ -138,6 +139,17 @@ async function showSlide(number: number): Promise<CueResult> {
 }
 
 // HELPERS
+
+/** The items of a playlist that have a number for the player */
+export function getItemNumbers(projectId: string, count: MidiCount, _updater?: any) {
+    // Church Planning counts only its own songs, not what was added here (docs/CHURCH_PLANNING_SYNC.md)
+    const isService = getServiceId(projectId) !== null
+    const isSong = (item: ProjectShowRef) => {
+        if (isService) return !!getItemNumber(item) && (isShow(item) || item.type === "show_placeholder")
+        return isShow(item) && get(categories)[get(shows)[item.id]?.category || ""]?.icon !== "presentation"
+    }
+    return getNumberedItems(get(projects)[projectId]?.shows || [], count, isSong)
+}
 
 const MEDIA_TYPES = ["image", "video", "player"]
 
