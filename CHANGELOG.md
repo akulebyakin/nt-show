@@ -4,6 +4,9 @@ A short summary of what changes in each NT Show version. The same text goes into
 
 ## 0.1.6 — in development
 
+- **Choose the language of the Bible.** The Bible no longer depends on the language of the program. Press RU, EN or SR next to the verses, and the same place opens in that language, even where the numbers differ: Psalm 22 in the Russian Bible is Psalm 23 in the English and Serbian ones. NT Show remembers the last translation you used in each language.
+- **More Bibles, and they work without internet.** Russian (Synodal), English (King James, Berean Standard, World English, American Standard, Young's Literal, Darby) and Serbian (Daničić-Karadžić, in Cyrillic and Latin, ekavian and ijekavian) are now part of the program. Press "New scripture" to add them. Below them is the list of translations that need the internet, now sorted by language and with a search.
+- **Several languages on the screen at once stay together.** In a collection of Bibles, each verse now shows the same text in every translation, also in the Psalms and other places where the numbers differ.
 - **Songs of the next services first.** When you add songs from Church Planning ("Files" → Church Planning), the next services, up to three, are now at the top, each with its songs. Click the songs you need, or click the date to choose all songs of that service. They come with the arrangement planned for that service. The whole library with the search is right below.
 
 ## 0.1.5 — December 28, 2026
