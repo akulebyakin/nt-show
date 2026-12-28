@@ -574,6 +574,7 @@ export const itemBoxes: Box2 = {
                                     { value: "number", label: "variables.number" },
                                     { value: "bar", label: "edit.progress_bar" },
                                     { value: "group", label: "tools.groups" },
+                                    { value: "part", label: "nt.part_tracker" },
                                     { value: "project", label: "formats.project" }
                                 ],
                                 style: "flex: 4;"
@@ -723,9 +724,7 @@ export const itemBoxes: Box2 = {
         icon: "message",
         sections: {
             default: {
-                inputs: splitIntoRows([
-                    { id: "chat.name", type: "text", value: "Stage", values: { label: "inputs.name" } }
-                ])
+                inputs: splitIntoRows([{ id: "chat.name", type: "text", value: "Stage", values: { label: "inputs.name" } }])
             }
         }
     },

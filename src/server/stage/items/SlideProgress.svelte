@@ -4,7 +4,7 @@
     export let tracker: any
     export let autoSize: number = 0
 
-    let type: "number" | "bar" | "group" | "project" = "number"
+    let type: "number" | "bar" | "group" | "part" | "project" = "number"
     $: type = tracker.type || "number"
     $: projectMetadata = tracker.projectMetadata || "name"
     $: accent = tracker.accent
@@ -52,6 +52,14 @@
                     </div>
                 {/if}
             {/each}
+        </div>
+    {:else if type === "part"}
+        <!-- NT Show: this part of the song and the next one -->
+        <div class="align part autoFontSize" style={autoSize ? "font-size: " + autoSize + "px" : ""}>
+            {#if progress.part}
+                <span class="now">{progress.part.now}</span>
+                {#if progress.part.next}<span>→ {progress.part.next}</span>{/if}
+            {/if}
         </div>
     {:else if type === "project"}
         <!-- project sequence -->
@@ -110,6 +118,15 @@
         transition: color 0.2s;
     }
     .group.active {
+        color: var(--accent);
+    }
+
+    /* NT Show */
+    .part {
+        gap: 0.8em;
+        white-space: nowrap;
+    }
+    .part .now {
         color: var(--accent);
     }
 

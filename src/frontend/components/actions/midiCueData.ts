@@ -75,3 +75,38 @@ export function findCueItem(items: PlaylistItem[], selected: SelectedItem | null
     if (liveIndex > -1) return liveIndex
     return items[activeIndex] ? activeIndex : -1
 }
+
+// REPEATS
+
+type Part = { start: number; end: number; id: string } // id: its first slide, the same for every repeat
+export type PlayedSlide = {
+    key: string // song and arrangement
+    received: number
+    part: number // the one that belongs to the received number
+    shift: number // how many repeats further we are
+    index: number
+    time: number
+}
+
+// some players send a cue on two buses
+const DUPLICATE_TIME = 500
+
+/**
+ * The slide that a number means. The numbers follow the plan, but the band can play a part again, and then the player
+ * sends the same numbers: this goes to the next planned repeat if it follows directly, or back to the start of the part.
+ * `last`: the slide of the last cue, null if the operator has chosen another one since then.
+ */
+export function getPlayedSlide(parts: Part[], number: number, key: string, last: PlayedSlide | null, time: number): PlayedSlide {
+    const received = number - 1
+    const part = parts.findIndex((a) => received >= a.start && received <= a.end)
+    if (part < 0) return { key, received, part, shift: 0, index: received, time }
+
+    const isSamePart = last?.key === key && last.part === part
+    if (isSamePart && last.received === received && time - last.time < DUPLICATE_TIME) return last
+
+    let shift = isSamePart ? last.shift : 0
+    const isAgain = isSamePart && received === parts[part].start
+    if (isAgain && parts[part + shift + 1]?.id === parts[part].id) shift++
+
+    return { key, received, part, shift, index: received - parts[part].start + parts[part + shift].start, time }
+}

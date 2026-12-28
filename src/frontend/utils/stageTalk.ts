@@ -16,6 +16,7 @@ import { actions, activeProject, activeShow, events, groups, media, metronome, m
 import { connections } from "./../stores"
 import { chatMessages, receiveChatMessage } from "../components/chat/chat"
 import { translateText } from "./language"
+import { getPartProgress, getPartText } from "./partProgress"
 import { send } from "./request"
 import { arrayToObject, filterObjectArray, sendData, setConnectedState } from "./sendData"
 
@@ -225,7 +226,8 @@ export const receiveSTAGE = {
         const currentProjectIndexes = getCurrentProjectIndexes(currentProjectItems, currentOut, activeProjectItemIndex)
         const projectItems = getProjectItems(currentProjectItems, get(showsCache))
 
-        data.progress = { currentShowSlide, slidesLength, layoutGroups, projectItems, currentProjectIndexes }
+        const part = getPartProgress(layoutGroups as any[], currentShowSlide)
+        data.progress = { currentShowSlide, slidesLength, layoutGroups, part: part && { now: getPartText(part), next: part.next }, projectItems, currentProjectIndexes }
 
         return data
     },
