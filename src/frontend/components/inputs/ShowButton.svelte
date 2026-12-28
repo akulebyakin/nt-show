@@ -304,11 +304,11 @@
     // a song says nothing with "Song": its key and arrangement help more
     $: stageMode = type === "show" ? $showsCache[id]?.settings?.stageMode : show.stageMode // NT Show
     $: songKey = kind === "show" ? ($showsCache[id]?.meta?.key || "").trim() : ""
-    $: arrangement = show.layoutInfo?.name || (kind === "show" ? getArrangementName($showsCache[id]) : "")
-    function getArrangementName(cached: any) {
+    $: arrangement = show.layoutInfo?.name || (kind === "show" ? getArrangementName($showsCache[id], show.layout) : "")
+    function getArrangementName(cached: any, planned: string | undefined) {
         const layouts = cached?.layouts || {}
         if (Object.keys(layouts).length < 2) return ""
-        return layouts[cached.settings?.activeLayout || ""]?.name || ""
+        return (layouts[planned || ""] || layouts[cached.settings?.activeLayout || ""])?.name || ""
     }
     $: categoryName = $categories[$shows[id]?.category || ""]?.name || ""
     $: itemLength = Number(duration || showDuration || 0)

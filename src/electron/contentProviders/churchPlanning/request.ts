@@ -5,7 +5,7 @@
 import { ToMain } from "../../../types/IPC/ToMain"
 import type { Show } from "../../../types/Show"
 import { sendToMain } from "../../IPC/main"
-import type { ChurchPlanningLiveStatus } from "../../../types/ChurchPlanning"
+import type { ChurchPlanningImportedSong, ChurchPlanningLiveStatus, ChurchPlanningSongChoice, ChurchPlanningUpcomingService } from "../../../types/ChurchPlanning"
 import { CHURCH_PLANNING_URL, getAccess, request, type RequestError } from "./connect"
 import { LiveReporter, type LiveSender } from "./live"
 import { buildSong, CATEGORY_NAME, getLayoutId, getPlan, getSongShowId, LINES_PER_SLIDE, type ChurchPlanningArrangement, type ChurchPlanningSong, type SlideMap } from "./songBuilder"
@@ -32,6 +32,7 @@ const PAGE_SIZE = 100
 const MAX_PAGES = 10
 const SEARCH_LIMIT = 50
 const DAYS_AHEAD = 28
+const UPCOMING_SERVICES = 3
 const MAX_WAIT = 60 // seconds
 
 class SignInNeeded extends Error {}
@@ -104,6 +105,12 @@ async function getSlideMap(songId: number, arrangementId: number, signIn: boolea
     }
 }
 
+function getServices(signIn: boolean) {
+    const today = new Date()
+    const until = new Date(today.getFullYear(), today.getMonth(), today.getDate() + DAYS_AHEAD)
+    return getAll<ServiceSummary>(`/services?from=${toDateString(today)}&to=${toDateString(until)}&plannable=true`, signIn)
+}
+
 /** `signIn`: the person asked for it, so the browser may open and problems are shown in a window */
 export async function loadServices(signIn: boolean): Promise<void> {
     try {
@@ -111,9 +118,7 @@ export async function loadServices(signIn: boolean): Promise<void> {
         // connected again after a restart
         sendToMain(ToMain.PROVIDER_CONNECT, { providerId: PROVIDER_ID, success: true })
 
-        const today = new Date()
-        const until = new Date(today.getFullYear(), today.getMonth(), today.getDate() + DAYS_AHEAD)
-        const services = await getAll<ServiceSummary>(`/services?from=${toDateString(today)}&to=${toDateString(until)}&plannable=true`, signIn)
+        const services = await getServices(signIn)
         if (!services.length) {
             if (signIn) sendToMain(ToMain.TOAST, "nt.church_planning_no_services")
             return
@@ -177,11 +182,53 @@ export async function searchSongs(query: string): Promise<SongSearchResult[] | n
     }
 }
 
-export async function getSongs(songIds: number[]): Promise<SongShow[] | null> {
+/** The next services that already have songs. null: could not get them. It is only a shortcut, so the person is not bothered with an error */
+export async function getUpcomingServices(): Promise<ChurchPlanningUpcomingService[] | null> {
+    try {
+        const getTime = (a: ServiceSummary) => `${a.serviceDate}T${a.startTime || ""}`
+        const services = (await getServices(false)).sort((a, b) => getTime(a).localeCompare(getTime(b)))
+
+        const upcoming: ChurchPlanningUpcomingService[] = []
+        for (const { id } of services) {
+            const service = await get<ServiceCharts>(`/services/${id}/charts`, false)
+            const songs = getServiceSongs(service.items || [])
+            if (songs.length) upcoming.push({ id, title: service.title || "", date: service.serviceDate, startTime: service.startTime || "", songs })
+            if (upcoming.length >= UPCOMING_SERVICES) break
+        }
+        return upcoming
+    } catch (err) {
+        console.error("Church Planning services could not be loaded:", (err as Error).message)
+        return null
+    }
+}
+
+/** In the order of the service. A song that is sung twice is listed once */
+function getServiceSongs(items: ServiceItem[]): ChurchPlanningUpcomingService["songs"] {
+    const songs = new Map<number, ChurchPlanningUpcomingService["songs"][number]>()
+    for (const { songId, songTitle, title, arrangementId } of [...items].sort((a, b) => a.position - b.position)) {
+        if (songId && !songs.has(songId)) songs.set(songId, { id: songId, title: songTitle || title || "", arrangementId })
+    }
+    return [...songs.values()]
+}
+
+export async function getSongs(chosen: ChurchPlanningSongChoice[]): Promise<ChurchPlanningImportedSong[] | null> {
     try {
         const church = await getChurch(true)
-        const songs: SongShow[] = []
-        for (const id of songIds) songs.push((await getSong(church, id, true)).show)
+        const songs: ChurchPlanningImportedSong[] = []
+        for (const { id, arrangementId } of chosen) {
+            const { show, arrangements } = await getSong(church, id, true)
+            const layout = getLayoutId(arrangementId)
+            // chosen from the library, or the arrangement was deleted in the meantime
+            if (arrangementId === undefined || !show.layouts[layout]) {
+                songs.push({ show, layout: show.settings.activeLayout })
+                continue
+            }
+            const plan = getPlan(
+                arrangements.find((a) => a.id === arrangementId),
+                show
+            )
+            songs.push({ show, layout, plan })
+        }
         return songs
     } catch (err) {
         showError(err, true)
