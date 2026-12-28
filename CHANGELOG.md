@@ -4,7 +4,7 @@ A short summary of what changes in each NT Show version. The same text goes into
 
 ## 0.1.6
 
-- **A new install window on Mac.** The window that opens from the .dmg file now looks like NT Show: a dark background, two cards and an arrow from the app to Applications. It is sharp on Retina screens, and its title is simply "NT Show" instead of a version number that did not match the release.
+- **A new install window on Mac.** The window that opens from the .dmg file now looks like NT Show: the blue horizon from the logo and an arrow from the app to Applications. It is sharp on Retina screens, and its title is simply "NT Show" instead of a version number that did not match the release.
 
 ## 0.1.5 — December 28, 2026
 

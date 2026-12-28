@@ -110,8 +110,8 @@ dmg:
     sign: false
     contents:
         - x: 160
-          y: 190
+          y: 176
         - x: 440
-          y: 190
+          y: 176
           type: link
           path: /Applications

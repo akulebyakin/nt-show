@@ -15,16 +15,22 @@
     }
 </style>
 <svg xmlns="http://www.w3.org/2000/svg" width="600" height="400" viewBox="0 0 600 400">
-    <rect width="600" height="400" fill="#1a1c1f" />
-    <text x="300" y="58" text-anchor="middle" font-family="Onest" font-size="22" font-weight="600" fill="#ffffff">Drag NT Show to Applications</text>
+    <defs>
+        <!-- the blue horizon from the front slide of the logo -->
+        <radialGradient id="horizon" gradientUnits="userSpaceOnUse" cx="300" cy="900" r="700" gradientTransform="translate(300 900) scale(1.25 1) translate(-300 -900)">
+            <stop offset="0.86" stop-color="#05070f" />
+            <stop offset="0.866" stop-color="#8dbbff" />
+            <stop offset="0.885" stop-color="#3a6fc4" stop-opacity="0.55" />
+            <stop offset="0.96" stop-color="#1c3b78" stop-opacity="0.18" />
+            <stop offset="1" stop-color="#0a0f1f" stop-opacity="0" />
+        </radialGradient>
+    </defs>
+    <rect width="600" height="400" fill="#0a0f1f" />
+    <rect width="600" height="400" fill="url(#horizon)" />
+    <text x="300" y="62" text-anchor="middle" font-family="Onest" font-size="22" font-weight="600" fill="#ffffff">Drag NT Show to Applications</text>
+    <path d="M279 176h42m-15 -15l15 15l-15 15" fill="none" stroke="#ffffff" stroke-width="4" stroke-linecap="round" stroke-linejoin="round" />
 
-    <!-- two slides from the logo, one behind each card -->
-    <rect x="68" y="102" width="184" height="204" rx="10" fill="#f0a742" transform="rotate(-5 160 204)" />
-    <rect x="348" y="102" width="184" height="204" rx="10" fill="#4fb3bf" transform="rotate(5 440 204)" />
-
-    <!-- light cards: Finder always writes the icon names in black here, also in dark mode -->
-    <rect x="68" y="102" width="184" height="204" rx="10" fill="#eceef1" />
-    <rect x="348" y="102" width="184" height="204" rx="10" fill="#eceef1" />
-
-    <path d="M279 204h38m-14 -15l15 15l-15 15" fill="none" stroke="#69a3f1" stroke-width="5" stroke-linecap="round" stroke-linejoin="round" />
+    <!-- light plates: Finder always writes the icon names in black here, also in dark mode -->
+    <rect x="112" y="236" width="96" height="24" rx="6" fill="#eceef1" />
+    <rect x="384" y="236" width="112" height="24" rx="6" fill="#eceef1" />
 </svg>
