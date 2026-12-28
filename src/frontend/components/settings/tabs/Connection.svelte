@@ -4,6 +4,7 @@
     import { Main } from "../../../../types/IPC/Main"
     import { requestMain, sendMain } from "../../../IPC/main"
     import { activePage, activePopup, activeShow, activeTriggerFunction, cloudSyncData, connections, contentProviderData, disabledServers, maxConnections, notFound, obsData, outputs, popupData, ports, projectTemplates, providerConnections, saved, serverData, special } from "../../../stores"
+    import { churchPlanningLiveStatus } from "../../../utils/churchPlanningLive"
     import { translateText } from "../../../utils/language"
     import { startRemoteController, stopRemoteController } from "../../../utils/remoteController"
     import { contentProviderSync } from "../../../utils/startup"
@@ -447,6 +448,11 @@
     <MaterialToggleSwitch label="nt.church_planning_startup" checked={$contentProviderData.churchplanning?.autoSync !== false} on:change={(e) => updateProvider("churchplanning", "autoSync", e.detail)} />
 
     <MaterialDropdown label="Song origin" options={providerOriginOptions} value={$contentProviderData.churchplanning?.songOrigin || ""} on:change={(e) => updateProvider("churchplanning", "songOrigin", e.detail)} />
+
+    <MaterialToggleSwitch label="nt.church_planning_live" checked={$contentProviderData.churchplanning?.live !== false} on:change={(e) => updateProvider("churchplanning", "live", e.detail)} />
+    {#key $churchPlanningLiveStatus}
+        <Tip value="nt.church_planning_live_{$churchPlanningLiveStatus === 'off' ? 'tip' : $churchPlanningLiveStatus}" type={$churchPlanningLiveStatus === "off" || $churchPlanningLiveStatus === "live" ? "tip" : "warning"} />
+    {/key}
 {/if}
 
 <!-- OBS Studio Controller -->

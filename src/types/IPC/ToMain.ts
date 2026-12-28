@@ -1,5 +1,6 @@
 import type { ICommonTagsResult } from "music-metadata"
 import type { ContentProviderId } from "../../electron/contentProviders/base/types"
+import type { ChurchPlanningLiveStatus } from "../ChurchPlanning"
 import type { NtMediaProgress } from "../NtCloud"
 import type { RtmpStatus, StreamStats } from "../Output"
 import type { TrimmedShows } from "../Show"
@@ -33,6 +34,7 @@ export enum ToMain {
     AI_TRANSCRIPT = "AI_TRANSCRIPT",
     // Unified provider callbacks
     PROVIDER_CONNECT = "PROVIDER_CONNECT",
+    CHURCH_PLANNING_LIVE_STATUS = "CHURCH_PLANNING_LIVE_STATUS",
     PROVIDER_PROJECTS = "PROVIDER_PROJECTS",
     WEBSOCKET = "WEBSOCKET",
     AUDIO_METADATA = "AUDIO_METADATA",
@@ -74,6 +76,7 @@ export interface ToMainSendPayloads {
     [ToMain.ICECAST_STATUS]: { connected: boolean; connecting?: boolean; error?: string }
     [ToMain.GPU_HEALTH]: { issue: "compositing" | "video-decode"; platform: string; vendorName: string; vaDriverMissing: boolean; packages: string[]; permissionDenied?: boolean }
     // Unified provider callbacks
+    [ToMain.CHURCH_PLANNING_LIVE_STATUS]: ChurchPlanningLiveStatus
     [ToMain.PROVIDER_CONNECT]: { providerId: ContentProviderId; success: boolean; isFirstConnection?: boolean }
     [ToMain.PROVIDER_PROJECTS]: { providerId: ContentProviderId; categoryName: string; shows: any; projects: any; pcoPlans?: { planId: string; serviceTypeId: string; name: string; date: string; updatedAt?: string; itemsCount?: number }[] }
     [ToMain.WEBSOCKET]: "connected"

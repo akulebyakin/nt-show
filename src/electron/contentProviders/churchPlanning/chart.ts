@@ -29,7 +29,7 @@ const LABEL_GROUPS: [RegExp, string][] = [
     [/интро|вступление|intro|uvod|увод/i, "intro"],
     [/проигрыш|вставка|instrumental|interlude/i, "break"],
     [/аутро|окончание|концовка|outro|ending/i, "outro"],
-    [/^tag\b/i, "tag"]
+    [/^tag\b|^т[эе]г(?![а-яё])/i, "tag"]
 ]
 
 const DIRECTIVE = /^\{\s*([a-z_0-9]+)\s*(?::\s*(.*?))?\s*\}$/i
@@ -38,8 +38,8 @@ const TIMES = "(?:[x×х]\\s*\\d+|\\d+\\s*[x×х])"
 const REPEAT_ALONE = new RegExp(`^\\(?\\s*${TIMES}\\s*\\)?$`, "i")
 const REPEAT_AT_END = new RegExp(`\\s+\\(\\s*${TIMES}\\s*\\)$`, "i")
 
-/** The sections that have words, in the order of the chart */
-export function parseChart(chart: string | null | undefined): ChartSection[] {
+/** The sections in the order of the chart. `includeEmpty`: also the ones without words, such as an intro. */
+export function parseChart(chart: string | null | undefined, includeEmpty = false): ChartSection[] {
     const sections: ChartSection[] = []
     let current: ChartSection | null = null
     let isNotation = false
@@ -71,7 +71,7 @@ export function parseChart(chart: string | null | undefined): ChartSection[] {
         current.lines.push(line)
     }
 
-    return sections.filter((a) => a.lines.length)
+    return includeEmpty ? sections : sections.filter((a) => a.lines.length)
 }
 
 function createSection(kind: string, value: string): ChartSection {
@@ -84,7 +84,7 @@ function createSection(kind: string, value: string): ChartSection {
     return { label, group, lines: [] }
 }
 
-function parseLine(rawLine: string): ChartLine | null {
+export function parseLine(rawLine: string): ChartLine | null {
     let words = ""
     const chords: ChartLine["chords"] = []
     rawLine.split(/(\[[^\]]*\])/).forEach((part) => {
@@ -97,6 +97,18 @@ function parseLine(rawLine: string): ChartLine | null {
 
     const indent = words.length - words.trimStart().length
     return { text, chords: chords.map((a) => ({ ...a, pos: Math.min(text.length, Math.max(0, a.pos - indent)) })) }
+}
+
+/** What a label says the section is, or "" */
+export const getLabelGroup = (label: string) => LABEL_GROUPS.find(([words]) => words.test(label))?.[1] || (/куплет|verse|strofa|строфа/i.test(label) ? "verse" : "")
+
+const ROMAN: { [key: string]: number } = { I: 1, II: 2, III: 3, IV: 4, V: 5, VI: 6, VII: 7, VIII: 8, IX: 9 }
+/** "2 куплет", "Verse 2" and "Куплет II" are number 2, null without a number */
+export function getLabelNumber(label: string): number | null {
+    const digits = label.match(/\d{1,2}/)
+    if (digits) return Number(digits[0])
+    const roman = label.trim().match(/(?:^|\s)([IVX]+)[.:]?$/)
+    return (roman && ROMAN[roman[1]]) || null
 }
 
 const capitalize = (text: string) => text.charAt(0).toUpperCase() + text.slice(1)

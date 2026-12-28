@@ -3,14 +3,13 @@
 <script lang="ts">
     import { activeProject, dictionary, projects, special } from "../../../stores"
     import { translateText } from "../../../utils/language"
-    import { assignNote, getNumberedItems } from "../../actions/midiCueData"
-    import { getItemName, getMidiCuesSettings, midiCuesLog, midiCuesStatus, updateMidiCues } from "../../actions/midiCues"
+    import { assignNote } from "../../actions/midiCueData"
+    import { getItemName, getItemNumbers, getMidiCuesSettings, midiCuesLog, midiCuesStatus, updateMidiCues } from "../../actions/midiCues"
     import T from "../../helpers/T.svelte"
     import InputRow from "../../input/InputRow.svelte"
     import MaterialButton from "../../inputs/MaterialButton.svelte"
     import MaterialDropdown from "../../inputs/MaterialDropdown.svelte"
     import MaterialNumberInput from "../../inputs/MaterialNumberInput.svelte"
-    import MaterialToggleSwitch from "../../inputs/MaterialToggleSwitch.svelte"
 
     let showHelp = false
 
@@ -27,7 +26,8 @@
 
     // PLAYLIST
 
-    $: items = getNumberedItems($projects[$activeProject || ""]?.shows || [], settings.countSections)
+    const countOptions = ["songs", "items", "all"].map((value) => ({ value, label: translateText(`midi_cues.count_${value}`) }))
+    $: items = getItemNumbers($activeProject || "", settings.count, $projects)
 
     function setNote(type: "item" | "slide", note: number) {
         updateMidiCues(assignNote(settings, type, note))
@@ -64,7 +64,7 @@
             <MaterialNumberInput label="midi_cues.item_note" value={settings.itemNote} max={127} on:change={(e) => setNote("item", e.detail)} />
             <MaterialNumberInput label="midi_cues.slide_note" value={settings.slideNote} max={127} on:change={(e) => setNote("slide", e.detail)} />
         </InputRow>
-        <MaterialToggleSwitch label="midi_cues.count_sections" checked={settings.countSections} on:change={(e) => updateMidiCues({ countSections: e.detail })} />
+        <MaterialDropdown label="midi_cues.count" options={countOptions} value={settings.count} on:change={(e) => updateMidiCues({ count: e.detail })} />
     </div>
 
     <div class="columns">

@@ -1,10 +1,13 @@
 import { get } from "svelte/store"
 import { ToMain } from "../../types/IPC/ToMain"
 import { Main } from "../../types/IPC/Main"
+import type { ProjectShowRef } from "../../types/Projects"
 import { history } from "../components/helpers/history"
 import { requestMain } from "../IPC/main"
 import { mainResponses } from "../IPC/responsesMain"
-import { outputs, projects } from "../stores"
+import { loadShows } from "../components/helpers/setShow"
+import { outputs, projects, showsCache } from "../stores"
+import { findLayout } from "./churchPlanningSongs"
 import { getProviderItemLink } from "./providerItemLinks"
 
 // signing in happens in the browser and can take a while
@@ -35,4 +38,26 @@ export async function importChurchPlanningSongs(ids: number[], projectId: string
         history({ id: "UPDATE", newData: { key: "shows", data: [...(project.shows || []), ...added] }, oldData: { id: projectId }, location: { page: "show", id: "project_ref" } })
     }
     return true
+}
+
+/** An older song has its own arrangements: take the one that is the closest to the plan */
+export async function chooseLayouts(projectIds: string[]) {
+    for (const projectId of projectIds) {
+        const items = get(projects)[projectId]?.shows || []
+        const planned = items.filter((a) => a.providerSongId && a.id !== a.providerSongId)
+        await loadShows(planned.map((a) => a.id))
+
+        const layouts = new Map<ProjectShowRef, string>()
+        planned.forEach((item) => {
+            const show = get(showsCache)[item.id]
+            if (!show || (item.layout && show.layouts?.[item.layout])) return
+            layouts.set(item, findLayout(show, item.plan) || show.settings?.activeLayout || "")
+        })
+        if (!layouts.size) continue
+
+        projects.update((a) => {
+            a[projectId].shows = a[projectId].shows.map((item) => (layouts.has(item) ? { ...item, layout: layouts.get(item) } : item))
+            return a
+        })
+    }
 }

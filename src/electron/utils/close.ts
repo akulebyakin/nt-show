@@ -7,6 +7,8 @@ import { StreamReceiverHost } from "../capture/StreamReceiverHost"
 import { NdiReceiver } from "../ndi/NdiReceiver"
 import { OutputHelper } from "../output/OutputHelper"
 import { RtmpStreamer } from "../streaming/RtmpStreamer"
+import { ContentProviderRegistry } from "../contentProviders"
+import type { ChurchPlanningProvider } from "../contentProviders/churchPlanning/ChurchPlanningProvider"
 import { stopApiListener } from "./api"
 import { stopMidi } from "./midi"
 import { stopMidiCues } from "./midiCues"
@@ -34,6 +36,10 @@ export async function exitApp() {
     console.info("Closing app!")
 
     dialogClose = false
+
+    // Stage Mode stops following, but never wait long for the internet
+    const churchPlanning = ContentProviderRegistry.getProvider<ChurchPlanningProvider>("churchplanning")
+    await Promise.race([churchPlanning?.setLive(null), new Promise((resolve) => setTimeout(resolve, 1000))])
 
     SpeechToText.stop()
 

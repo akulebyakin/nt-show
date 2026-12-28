@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest"
-import { assignNote, defaultMidiCues, findCueItem, getCueType, getNumberedItems, type SelectedItem } from "./midiCueData"
+import { assignNote, defaultMidiCues, findCueItem, getCueType, getNumberedItems, readMidiCues, type SelectedItem } from "./midiCueData"
 
 describe("getCueType", () => {
     it("reads the note", () => {
@@ -27,13 +27,22 @@ describe("assignNote", () => {
 
 const items = [{ id: "intro", type: "section" }, { id: "a" }, { id: "b" }, { id: "photo", type: "image" }, { id: "a" }]
 
+const isSong = (item: { type?: string }) => !item.type
 describe("getNumberedItems", () => {
-    it("counts from top to bottom without headings", () => {
-        expect(getNumberedItems(items, false).map((a) => a.index)).toEqual([1, 2, 3, 4])
+    it("counts only songs from top to bottom", () => {
+        expect(getNumberedItems(items, "songs", isSong).map((a) => a.index)).toEqual([1, 2, 4])
     })
 
-    it("can count headings too", () => {
-        expect(getNumberedItems(items, true)[0].item.id).toBe("intro")
+    it("can count everything but headings, or everything", () => {
+        expect(getNumberedItems(items, "items", isSong).map((a) => a.index)).toEqual([1, 2, 3, 4])
+        expect(getNumberedItems(items, "all", isSong)[0].item.id).toBe("intro")
+    })
+
+    it("does not change the numbers of a player that is already set up", () => {
+        expect(readMidiCues(undefined).count).toBe("songs")
+        expect(readMidiCues({ enabled: true, countSections: false }).count).toBe("items")
+        expect(readMidiCues({ enabled: true, countSections: true })).toEqual({ ...defaultMidiCues, enabled: true, count: "all" })
+        expect(readMidiCues({ countSections: true, count: "songs" }).count).toBe("songs")
     })
 })
 

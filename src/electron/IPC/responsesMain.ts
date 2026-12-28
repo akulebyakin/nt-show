@@ -251,6 +251,7 @@ export const mainResponses: MainResponses = {
     [Main.ONSTAGE_LOAD_SERVICE]: (data) => ContentProviderRegistry.loadOnStageService(data.serviceId, data.data),
     [Main.CHURCH_PLANNING_SEARCH]: async (data) => (await ContentProviderRegistry.getProvider<ChurchPlanningProvider>("churchplanning")?.searchSongs(data.query)) ?? null,
     [Main.CHURCH_PLANNING_SONGS]: async (data) => (await ContentProviderRegistry.getProvider<ChurchPlanningProvider>("churchplanning")?.getSongs(data.ids)) ?? null,
+    [Main.CHURCH_PLANNING_LIVE]: (data) => void ContentProviderRegistry.getProvider<ChurchPlanningProvider>("churchplanning")?.setLive(data),
     // Content Library
     [Main.GET_CONTENT_PROVIDERS]: () => {
         const providers = ContentProviderRegistry.getAvailableProviders()

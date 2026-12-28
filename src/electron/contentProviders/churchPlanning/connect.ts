@@ -31,7 +31,7 @@ export const CHURCH_PLANNING_CLIENT_ID = "https://ntshow.app/oauth/church-planni
 
 const PROVIDER_ID = "churchplanning"
 const SCOPE: ChurchPlanningScopes = "read"
-const OAUTH_SCOPES = "song:read chart:read service:read"
+const OAUTH_SCOPES = "song:read chart:read service:read live:cue"
 const RESOURCE = `${CHURCH_PLANNING_URL}/api`
 const CALLBACK_PATH = "/auth/complete"
 // "localhost" is refused by Church Planning

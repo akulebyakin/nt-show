@@ -94,7 +94,9 @@ import {
     variables,
     windowState
 } from "../stores"
-import { isShowOnScreen } from "../utils/churchPlanning"
+import { chooseLayouts, isShowOnScreen } from "../utils/churchPlanning"
+import { getTitleKey, keepLocalData } from "../utils/churchPlanningSongs"
+import { churchPlanningLiveStatus } from "../utils/churchPlanningLive"
 import { setupCloudSync } from "../utils/cloudSync"
 import { newToast } from "../utils/common"
 import { translateText } from "../utils/language"
@@ -363,6 +365,7 @@ export const mainResponses: MainResponses = {
 
     // CONNECTION
     // UNIFIED PROVIDER CALLBACKS
+    [ToMain.CHURCH_PLANNING_LIVE_STATUS]: (status) => churchPlanningLiveStatus.set(status),
     [ToMain.PROVIDER_CONNECT]: (data) => {
         if (!data?.success) return
 
@@ -490,7 +493,8 @@ export const mainResponses: MainResponses = {
 
             // find existing show with same name and ask to replace
             const showName = normalizeShowName(show?.name)
-            const existingShow = showName ? allShows.find(({ id: existingId, name }) => existingId !== id && normalizeShowName(name) === showName) : null
+            const getName = isChurchPlanning ? getTitleKey : normalizeShowName
+            const existingShow = showName ? allShows.find(({ id: existingId, name }) => existingId !== id && getName(name) === getName(show.name)) : null
             // const existingShowHasContent = existingShow && (await loadShows([existingShow.id])) && getSlidesText(get(showsCache)[existingShow.id].slides)
             if (isChurchPlanning && existingShow && isShowOnScreen(existingShow.id)) {
                 replaceIds[id] = existingShow.id
@@ -529,7 +533,8 @@ export const mainResponses: MainResponses = {
                 if (show.timestamps) show.timestamps.modified = Date.now()
 
                 delete show.id
-                tempShows.push({ id: showId, show: { ...show, origin, name: checkName(show.name, showId) } })
+                const newShow = isChurchPlanning ? keepLocalData(show, get(showsCache)[showId]) : show
+                tempShows.push({ id: showId, show: { ...newShow, origin, name: checkName(show.name, showId) } })
             }
         }
         // in placeholder mode provider shows are never imported
@@ -604,7 +609,9 @@ export const mainResponses: MainResponses = {
 
             // REPLACE IDS
             project.shows = project.shows.map((a) => {
-                const mappedId = replaceIds[a.id] || a.id
+                // a show chosen by hand for this item stays, also when the plan of the service has changed
+                const manualLink = a.providerItemId && data.providerId === "churchplanning" ? getProviderItemLink(data.providerId, a.providerItemId) : null
+                const mappedId = (manualLink?.mode === "manual" && manualLink.showId) || replaceIds[a.id] || a.id
 
                 // in placeholder mode, unmatched provider shows become a show_placeholder item
                 if (placeholderMode && a.type === "show" && !get(shows)[mappedId]) {
@@ -619,6 +626,8 @@ export const mainResponses: MainResponses = {
             else createdProjectIds.push(projectId)
             history({ id: "UPDATE", newData: { data: project }, oldData: { id: projectId }, location: { page: "show", id: "project" } })
         })
+
+        if (data.providerId === "churchplanning") await chooseLayouts(data.projects.map((a) => a.id))
 
         // open closest to today (if newly created)
         const nextProject = data.projects.sort((a, b) => a.scheduledTo - b.scheduledTo)[0]
