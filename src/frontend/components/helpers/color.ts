@@ -114,6 +114,11 @@ export function getContrast(hex: string) {
     return color
 }
 
+// colors of groups and headings as a background: same hue, but all equally bright and calm, so white text is easy to read on every one
+export function getCalmColor(color: string | null | undefined) {
+    return color ? `oklch(from ${color} min(l, 0.54) min(c, 0.115) h)` : ""
+}
+
 export function generateRandomHexColor() {
     // random number between 0 and 16777215 (FFFFFF in hex)
     const randomColor = Math.floor(Math.random() * 16777215).toString(16)

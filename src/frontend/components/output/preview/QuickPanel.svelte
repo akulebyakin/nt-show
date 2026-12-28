@@ -142,7 +142,7 @@
     }
     .tabs button.active {
         color: #ffffff;
-        background-color: var(--secondary);
+        background-color: var(--accent-fill);
     }
     .tabs button:hover > :global(svg),
     .tabs button.active > :global(svg) {

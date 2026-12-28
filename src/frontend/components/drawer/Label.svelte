@@ -1,7 +1,7 @@
 <script lang="ts">
     import { effects, fullColors, overlays, playerVideos, scenes, templates } from "../../stores"
     import { getAccess } from "../../utils/profile"
-    import { getContrast } from "../helpers/color"
+    import { getCalmColor } from "../helpers/color"
     import Icon from "../helpers/Icon.svelte"
     import T from "../helpers/T.svelte"
     import HiddenInput from "../inputs/HiddenInput.svelte"
@@ -57,7 +57,7 @@
     let editActive = false
 </script>
 
-<div class="label" class:alignRight={icon} class:padding={!renameId} data-title={title} class:list={mode !== "grid"} class:grid={mode === "grid"} style={$fullColors ? `background-color: ${color};color: ${getContrast(color || "")};` : mode !== "list" ? (mode === "grid" ? "" : `border-bottom: 2px solid ${color};`) : ""}>
+<div class="label" class:alignRight={icon} class:padding={!renameId} data-title={title} class:list={mode !== "grid"} class:grid={mode === "grid"} style={$fullColors ? `background-color: ${getCalmColor(color)};${color ? "color: #ffffff;" : ""}` : mode !== "list" ? (mode === "grid" ? "" : `border-bottom: 2px solid ${color};`) : ""}>
     {#if icon}
         <Icon id={icon} class="icon" style={icon === "protected" ? "opacity: 0.6;" : ""} size={icon === "protected" ? 0.6 : 1} {white} />
     {/if}
@@ -137,7 +137,7 @@
         height: 24px;
         padding: 0 2px;
         font-size: 12px;
-        color: #d0d0d6;
+        color: var(--text);
         background-color: transparent;
     }
     .dot {

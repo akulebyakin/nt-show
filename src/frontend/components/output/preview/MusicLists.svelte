@@ -173,13 +173,13 @@
         padding: 0 14px;
     }
     .source.active {
-        background-color: var(--focus);
-        box-shadow: inset 0 0 0 1px rgb(255 255 255 / 0.22);
+        background-color: var(--row-selected);
+        box-shadow: inset 0 0 0 1px var(--row-outline);
     }
     .source :global(.glyph) {
         padding: 0.18em;
         color: #ffffff;
-        background-color: var(--secondary);
+        background-color: var(--accent-fill);
         border-radius: var(--radius);
     }
     .track.playing {

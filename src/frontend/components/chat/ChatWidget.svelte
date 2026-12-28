@@ -177,8 +177,8 @@
         height: 20px;
         padding: 0 5px;
         border-radius: 999px;
-        background-color: var(--secondary);
-        color: var(--secondary-text, #fff);
+        background-color: var(--accent-fill);
+        color: var(--accent-fill-text);
         font-size: 0.75em;
         font-weight: 700;
         display: flex;

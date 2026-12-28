@@ -268,7 +268,7 @@
 
         border: 1px solid var(--primary-lighter);
 
-        --background: rgba(35, 35, 45, 0.97);
+        --background: color-mix(in srgb, var(--primary) 97%, transparent);
         background-color: var(--background);
         backdrop-filter: blur(8px);
     }

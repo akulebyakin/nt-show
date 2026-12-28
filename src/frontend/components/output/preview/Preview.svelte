@@ -428,7 +428,7 @@
         width: calc(100% - 10px);
         transform: translateY(calc(-100% - 9px));
 
-        --background: rgba(25, 25, 35, 0.6);
+        --background: color-mix(in srgb, var(--primary-darkest) 60%, transparent);
         background-color: var(--background);
         backdrop-filter: blur(3px);
     }

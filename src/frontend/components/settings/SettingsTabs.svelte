@@ -58,6 +58,8 @@
 
 <style>
     .main {
+        --icon-color: var(--text-muted);
+
         display: flex;
         flex-direction: column;
         height: 100%;
@@ -69,11 +71,10 @@
         width: 100%;
     }
 
-    .main :global(button:nth-child(even)) {
-        background-color: rgb(0 0 20 / 0.08);
-    }
-
     .main :global(button.active) {
-        background-color: var(--primary-darker);
+        font-weight: 600;
+        background-color: var(--row-selected);
+        box-shadow: inset 0 0 0 1px var(--row-outline);
+        border-radius: var(--radius);
     }
 </style>

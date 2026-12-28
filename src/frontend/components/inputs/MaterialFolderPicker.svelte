@@ -180,7 +180,7 @@
     label.selected {
         top: 0.25rem;
         font-size: 0.75rem;
-        color: var(--secondary);
+        color: var(--text-muted);
         font-weight: 500;
         opacity: 1;
     }

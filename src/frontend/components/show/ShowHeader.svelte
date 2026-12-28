@@ -309,7 +309,7 @@
         gap: 14px;
 
         font-weight: 600;
-        background-color: #18181b;
+        background-color: var(--primary-darker);
         border-bottom: 1px solid var(--border);
 
         z-index: 200;

@@ -177,7 +177,10 @@ export function updateSettings(data: any) {
         const pre149 = currentTheme.colors.primary?.toLowerCase() === "#292c36"
         // NT Show: move the inherited FreeShow default colors to NT Dark (FreeShow colors stay available as their own theme)
         const freeShowDefault = currentTheme.colors.primary?.toLowerCase() === "#242832" && currentTheme.colors.secondary?.toLowerCase() === "#f0008c"
-        if (data.theme === "default" && (pre092 || pre149 || freeShowDefault)) {
+        // NT Show: the first, darker NT Dark colors, unless somebody changed them
+        const oldNtDark = { primary: "#1c1c1f", "primary-lighter": "#2a2a30", "primary-darker": "#161618", "primary-darkest": "#0f0f11", text: "#e8e8ec", secondary: "#4c8dff" }
+        const isOldNtDark = Object.entries(oldNtDark).every(([key, value]) => currentTheme.colors[key]?.toLowerCase() === value)
+        if (data.theme === "default" && (pre092 || pre149 || freeShowDefault || isOldNtDark)) {
             themes.update((a) => {
                 a.default = clone(defaultThemes.default)
                 if (!a.freeshow) a.freeshow = clone(defaultThemes.freeshow)

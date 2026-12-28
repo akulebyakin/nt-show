@@ -22,7 +22,7 @@ export const loadingOptions: BrowserWindowConstructorOptions = {
 
 export const mainOptions: BrowserWindowConstructorOptions = {
     icon: "public/icon.png",
-    backgroundColor: "#161618",
+    backgroundColor: "#1a1c1f",
     titleBarStyle: isMac ? "hidden" : "default",
     trafficLightPosition: { x: 16, y: 21 }, // mac buttons, vertically centered in the 56px top bar
     show: false,

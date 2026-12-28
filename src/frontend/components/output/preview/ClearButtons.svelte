@@ -259,11 +259,12 @@
     .clearLayer.filled,
     .scene {
         font-weight: 600;
-        border-color: #6a6a76;
-        background-color: #3a3a44;
+        border-color: color-mix(in srgb, var(--text) 32%, var(--primary));
+        background-color: var(--control-hover);
     }
     .clearLayer.filled {
-        box-shadow: inset 0 -2px 0 var(--secondary);
+        /* something is on the screen in this layer */
+        box-shadow: inset 0 -2px 0 var(--live);
     }
     .timer .clearLayer {
         height: 28px;
@@ -273,12 +274,12 @@
         font-weight: 600;
     }
     .clearLayer.all:not(:disabled) {
-        background-color: #4a1a1c;
-        border-color: #6b2428;
-        color: #ff8a82;
+        background-color: color-mix(in srgb, var(--live) 24%, var(--primary));
+        border-color: color-mix(in srgb, var(--live) 42%, var(--primary));
+        color: color-mix(in srgb, var(--live) 35%, var(--text));
     }
     .clearLayer.all:not(:disabled):hover {
-        background-color: #5c2024;
+        background-color: color-mix(in srgb, var(--live) 34%, var(--primary));
     }
 
     /* thin line under the button, a larger area is clickable */
@@ -296,7 +297,7 @@
         top: 4px;
         height: 3px;
         border-radius: 2px;
-        background-color: #4a4a54;
+        background-color: var(--border);
     }
     .tab:not(:disabled):hover::after {
         background-color: var(--text-muted);

@@ -408,7 +408,7 @@
         font: inherit;
         font-size: 13px;
         white-space: nowrap;
-        color: #b4b4bc;
+        color: var(--text-muted);
         background: none;
         border: none;
         border-radius: var(--radius);
@@ -423,8 +423,8 @@
     }
     .tab.active {
         font-weight: 600;
-        color: white;
-        background-color: #2f2f35;
+        color: var(--text);
+        background-color: var(--primary-lighter);
         opacity: 1;
     }
 
