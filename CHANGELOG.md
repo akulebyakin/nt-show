@@ -2,8 +2,9 @@
 
 A short summary of what changes in each NT Show version. The same text goes into the GitHub release notes.
 
-## 0.1.6 — not released yet
+## 0.1.6 — in development
 
+- **Songs of the next services first.** When you add songs from Church Planning ("Files" → Church Planning), the next services, up to three, are now at the top, each with its songs. Click the songs you need, or click the date to choose all songs of that service. They come with the arrangement planned for that service. The whole library with the search is right below.
 - **No more empty strip at the top on a Mac.** The title bar of the window is gone, and NT Show starts right at the top edge. The red, yellow and green buttons are now in the same row as the modes and the search. Move the window by any empty place in this row.
 
 ## 0.1.5 — December 28, 2026
