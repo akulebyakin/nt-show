@@ -223,8 +223,8 @@
     }
     /* the open playlist */
     .projectItem :global(button.tab.isActive:not(.folder)) {
-        background-color: var(--focus) !important;
-        box-shadow: inset 0 0 0 1px rgb(255 255 255 / 0.22) !important;
+        background-color: var(--row-selected) !important;
+        box-shadow: inset 0 0 0 1px var(--row-outline) !important;
         border-radius: var(--radius);
     }
 
@@ -234,7 +234,7 @@
     .projectItem :global(.glyph) {
         padding: 0.18em;
         color: #ffffff;
-        background-color: var(--secondary);
+        background-color: var(--accent-fill);
         border-radius: var(--radius);
     }
     .projectItem :global(.glyph.archived) {

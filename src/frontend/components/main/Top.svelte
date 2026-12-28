@@ -158,6 +158,7 @@
     }
 
     .logo {
+        color: var(--text);
         font-size: 1.15em;
         font-weight: 600;
         letter-spacing: 0.01em;
@@ -166,7 +167,7 @@
     }
     .logo .nt {
         color: var(--secondary);
-        font-weight: 800;
+        font-weight: 700;
     }
 
     /* mode switch (segmented control) */
@@ -194,13 +195,16 @@
         background-color: transparent;
         border: none;
         border-radius: var(--radius);
-        opacity: 0.7;
+        opacity: 0.75;
         cursor: pointer;
+        transition: background-color 0.12s;
     }
     .mode:hover:not(:disabled) {
         opacity: 1;
+        background-color: var(--hover);
     }
-    .mode.active {
+    .mode.active,
+    .mode.active:hover:not(:disabled) {
         opacity: 1;
         font-weight: 600;
         background-color: var(--primary-lighter);
@@ -239,7 +243,7 @@
         cursor: pointer;
     }
     .search:hover {
-        border-color: rgb(255 255 255 / 0.2);
+        border-color: var(--row-outline);
     }
     .search .placeholder {
         flex: 1;
@@ -255,6 +259,9 @@
     }
 
     .tools {
+        /* blue is only for what is on */
+        --icon-color: var(--text-muted);
+
         display: flex;
         height: 32px;
     }
@@ -284,7 +291,9 @@
         left: 0;
         height: 100%;
         width: 3px;
-        background-color: var(--red);
+        /* red is only for the screens */
+        background-color: #ffb16d;
+        opacity: 0.45;
     }
 
     /* people online */
@@ -327,6 +336,7 @@
     }
     @media screen and (max-width: 1240px) {
         .logo {
+            color: var(--text);
             display: none;
         }
         .mode {

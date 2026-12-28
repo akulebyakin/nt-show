@@ -128,10 +128,11 @@
         width: 24px;
         height: 22px;
 
+        color: var(--text);
         background: none;
         border: none;
         border-radius: var(--radius);
-        opacity: 0.7;
+        opacity: 0.75;
         cursor: pointer;
     }
     .action:hover {
@@ -167,8 +168,9 @@
         background-color: var(--control-hover);
     }
     .category.active {
-        background-color: var(--selected);
-        border-color: var(--secondary);
+        font-weight: 600;
+        background-color: var(--accent-fill);
+        color: var(--accent-fill-text);
     }
     .name {
         overflow: hidden;
@@ -237,6 +239,21 @@
         min-height: 26px;
         font-size: 13px;
         border-radius: var(--radius);
+    }
+
+    /* same rows as in the playlists */
+    .songs :global(button.tab.isActive) {
+        background-color: var(--row-selected) !important;
+        box-shadow: inset 0 0 0 1px var(--row-outline) !important;
+    }
+    .songs :global(button.tab.showOutline) {
+        outline: none;
+        box-shadow: inset 3px 0 0 var(--outline-color) !important;
+    }
+
+    .category.active .count {
+        color: inherit;
+        opacity: 0.8;
     }
 
     .empty {

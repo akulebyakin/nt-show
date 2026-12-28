@@ -105,10 +105,10 @@
 
 <span class="group">
     <MaterialButton title="preview._previous_slide [Arrow Left]" disabled={outSlide?.id === "temp" || (outSlide ? (outSlide.index || 0) < 1 && (linesIndex || 0) < 1 : !layoutLength)} on:click={() => OutputHelper.advanceOutputs("previous")}>
-        <Icon id="previous" size={1.2} />
+        <Icon id="previous" size={1.2} white />
     </MaterialButton>
     <MaterialButton title="preview._next_slide [Arrow Right]" disabled={outSlide?.id === "temp" || (outSlide ? (outSlide.index || 0) + 1 >= length && (linesIndex || 0) + 1 >= (maxLines || 0) : !layoutLength)} on:click={() => OutputHelper.advanceOutputs("next")}>
-        <Icon id="next" size={1.2} />
+        <Icon id="next" size={1.2} white />
     </MaterialButton>
 
     {#if shouldRefresh}
@@ -132,12 +132,14 @@
             activePopup.set("transition")
         }}
     >
-        <Icon size={1.2} id="transition" white={!!customTransition} />
+        <Icon size={1.2} id="transition" style={customTransition ? "fill: var(--secondary);" : ""} />
     </MaterialButton>
 </span>
 
 <style>
     .group {
+        --icon-color: var(--text-muted);
+
         display: flex;
         flex-wrap: wrap;
         align-items: center;

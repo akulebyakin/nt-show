@@ -99,8 +99,8 @@
     class:red
     {disabled}
     style="
-    background: {variant === 'contained' ? (gradient ? 'linear-gradient(160deg, #7cb0ff 0%, var(--secondary) 60%)' : 'var(--secondary)') : variant === 'outlined' ? 'var(--primary-darkest)' : 'transparent'};
-    color: {variant === 'contained' ? 'var(--secondary-text)' : white ? 'var(--text)' : 'var(--text)'};
+    background: {variant === 'contained' ? (gradient ? 'linear-gradient(160deg, color-mix(in srgb, var(--accent-fill) 82%, white) 0%, var(--accent-fill) 60%)' : 'var(--accent-fill)') : variant === 'outlined' ? 'var(--primary-darkest)' : 'transparent'};
+    color: {variant === 'contained' ? 'var(--accent-fill-text)' : white ? 'var(--text)' : 'var(--text)'};
     border-color: {white ? 'rgb(255 255 255 / 0.08)' : variant === 'outlined' ? 'var(--primary-lighter)' : 'transparent'};
     {$$props.style || ''}
   "
@@ -209,13 +209,13 @@
     }
 
     button:not(.contained):not(.isActive):not(:disabled):hover {
-        background: rgba(255, 255, 255, 0.01) !important;
+        background: var(--hover) !important;
     }
     button:not(.contained):not(.isActive):not(:disabled):active {
-        background: rgba(255, 255, 255, 0.04) !important;
+        background: var(--focus) !important;
     }
     button:not(.contained):not(.isActive):not(:disabled):active:hover {
-        background: rgba(255, 255, 255, 0.06) !important;
+        background: var(--focus) !important;
     }
     button.contained:not(:disabled):hover {
         filter: brightness(1.05);
@@ -228,8 +228,7 @@
     }
 
     button.contained {
-        color: var(--secondary-text);
-        filter: saturate(0.8);
+        color: var(--accent-fill-text);
     }
 
     button.outlined {

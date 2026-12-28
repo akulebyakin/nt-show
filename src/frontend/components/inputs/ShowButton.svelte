@@ -484,10 +484,21 @@
         box-shadow: none !important;
     }
     .main.isProject :global(button.tab.isActive) {
-        background-color: var(--focus) !important;
-        box-shadow: inset 0 0 0 1px rgb(255 255 255 / 0.22) !important;
+        background-color: var(--row-selected) !important;
+        box-shadow: inset 0 0 0 1px var(--row-outline) !important;
     }
-    .main.isProject :global(button:not(.isActive):hover) {
+    /* on the screen now: a bar at the start of the row, also when another row is selected */
+    .main.isProject :global(button.tab.showOutline) {
+        outline: none;
+        box-shadow: inset 3px 0 0 var(--outline-color) !important;
+        background-color: color-mix(in srgb, var(--outline-color) 12%, transparent) !important;
+    }
+    .main.isProject :global(button.tab.showOutline.isActive) {
+        box-shadow:
+            inset 3px 0 0 var(--outline-color),
+            inset 0 0 0 1px var(--row-outline) !important;
+    }
+    .main.isProject :global(button:not(.isActive):not(.showOutline):hover) {
         background-color: var(--hover) !important;
     }
     .main.isProject.played :global(button:not(.isActive)) {

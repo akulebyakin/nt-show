@@ -140,8 +140,6 @@
     .section {
         position: relative;
 
-        background-color: var(--primary-darker);
-        border: 1px solid var(--primary-lighter);
         margin: 0 5px;
         border-radius: var(--radius);
 
@@ -154,16 +152,26 @@
         margin-left: 0;
         border-top-left-radius: 0;
         border-bottom-left-radius: 0;
-        border-left-width: 0;
+    }
+
+    /* same rows as in the playlists */
+    .section :global(button.tab) {
+        border-left-color: transparent;
+    }
+    .section :global(button.tab.isActive) {
+        background-color: var(--row-selected) !important;
+        border-left: 4px solid transparent !important;
+        box-shadow: inset 0 0 0 1px var(--row-outline);
+        border-radius: var(--radius);
     }
 
     .title {
-        font-weight: 500;
-        padding: 4px 14px;
-        font-size: 0.8rem;
-        opacity: 0.8;
-        background: var(--primary-darkest);
-        border-bottom: 1px solid var(--primary-lighter);
+        padding: 6px 14px 4px;
+        font-size: 11px;
+        font-weight: 600;
+        letter-spacing: 0.06em;
+        text-transform: uppercase;
+        color: var(--text-muted);
     }
 
     hr {

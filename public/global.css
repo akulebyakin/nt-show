@@ -30,27 +30,36 @@
     src: url("https://cdn.jsdelivr.net/gh/googlefonts/noto-emoji@main/2D/fonts/NotoColorEmoji-flagsonly.ttf");
 }
 
+/* the first block is the NT Dark theme (defaultThemes.ts), the rest is mixed from it, so it fits every theme */
 :root {
-    --primary: #1c1c1f;
-    --primary-lighter: #2a2a30;
-    --primary-darker: #161618;
-    --primary-darkest: #0f0f11;
-    --text: #e8e8ec;
+    --primary: #232529;
+    --primary-lighter: #35383d;
+    --primary-darker: #1a1c1f;
+    --primary-darkest: #141517;
+    --text: #e6e8eb;
     --textInvert: #131313;
-    --secondary: #4c8dff;
-    --secondary-opacity: rgb(76 141 255 / 0.5);
+    --secondary: #69a3f1;
+    --secondary-opacity: rgb(105 163 241 / 0.45);
     --secondary-text: #ffffff;
-    --transparent: #1f1f23;
+    --transparent: #1f2125;
 
     /* live output (ProPresenter style red) */
     --live: #ff453a;
 
     /* panels and controls of the main window */
-    --control: #24242a;
-    --control-hover: #2d2d34;
-    --border: #33333a;
-    --selected: #2b3550;
-    --text-muted: #9a9aa3;
+    --control: color-mix(in srgb, var(--primary-lighter) 65%, var(--primary));
+    --control-hover: color-mix(in srgb, var(--text) 5%, var(--primary-lighter));
+    --border: color-mix(in srgb, var(--text) 16%, var(--primary));
+    --selected: color-mix(in srgb, var(--secondary) 20%, var(--primary));
+    --text-muted: color-mix(in srgb, var(--text) 66%, var(--primary));
+
+    /* buttons with white text: the accent color, but never too light to read the text */
+    --accent-fill: oklch(from var(--secondary) min(l, 0.53) min(c, 0.14) h);
+    --accent-fill-text: #ffffff;
+
+    /* the selected row of a list */
+    --row-selected: var(--focus);
+    --row-outline: color-mix(in srgb, var(--text) 24%, transparent);
 
     --accent: #90caf9;
 
@@ -121,16 +130,16 @@ body[data-resizing] * {
 
 ::-webkit-scrollbar-track,
 ::-webkit-scrollbar-corner {
-    background: rgb(255 255 255 / 0.05);
+    background: transparent;
 }
 
 ::-webkit-scrollbar-thumb {
-    background: rgb(255 255 255 / 0.3);
+    background: color-mix(in srgb, var(--text) 20%, transparent);
     border-radius: 6px;
 }
 
 ::-webkit-scrollbar-thumb:hover {
-    background: rgb(255 255 255 / 0.5);
+    background: color-mix(in srgb, var(--text) 40%, transparent);
 }
 
 /* selection */

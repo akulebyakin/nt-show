@@ -106,8 +106,8 @@
     }
     .send {
         padding: 0 10px;
-        background-color: var(--secondary);
-        color: var(--secondary-text);
+        background-color: var(--accent-fill);
+        color: var(--accent-fill-text);
         border: none;
         border-radius: var(--radius);
         font-weight: 600;

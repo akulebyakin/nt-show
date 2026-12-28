@@ -131,7 +131,7 @@
         z-index: 5000;
         overflow: hidden;
 
-        --background: rgba(35, 35, 45, 0.8);
+        --background: color-mix(in srgb, var(--primary) 85%, transparent);
         background-color: var(--background);
         backdrop-filter: blur(8px);
     }

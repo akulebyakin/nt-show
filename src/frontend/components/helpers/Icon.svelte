@@ -56,7 +56,7 @@
 
 {#if select}
     <svg class={$$props.class} class:flip class:white class:right class:fill class:select class:boxed on:click={click} on:keydown={triggerClickOnEnterSpace} tabindex={0} role="button" style="{$$props.style || ''};{color ? `color: ${color};` : ''}{boxed && color ? `background-color: ${fadeColor(color, 0.3)};` : ''}min-width: {width};{boxed ? `min-height: ${height};` : ''}" {width} {height} viewBox="0 0 {box} {box}" data-title={title}>
-        {#if !white && colorMid && colorEnd && colorStart}
+        {#if !white && (gradient || gradientColor)}
             <defs>
                 <linearGradient id={gradientId} x1="0%" y1="0%" x2="100%" y2="100%">
                     <!-- <stop offset="0%" stop-color="#f0008c" />
@@ -76,7 +76,7 @@
     </svg>
 {:else}
     <svg class={$$props.class} class:flip class:white class:right class:fill class:boxed style="{$$props.style || ''};{color ? `color: ${color};` : ''}{boxed && color ? `background-color: ${fadeColor(color, 0.3)};` : ''}min-width: {width};{boxed ? `min-height: ${height};` : ''}" {width} {height} viewBox="0 0 {box} {box}" data-title={title}>
-        {#if !white && colorMid && colorEnd && colorStart}
+        {#if !white && (gradient || gradientColor)}
             <defs>
                 <linearGradient id={gradientId} x1="0%" y1="0%" x2="100%" y2="100%">
                     <stop offset="0%" stop-color={colorStart} />
@@ -95,7 +95,8 @@
 
 <style>
     svg {
-        fill: var(--secondary);
+        /* a quiet color can be set for a whole toolbar */
+        fill: var(--icon-color, var(--secondary));
     }
 
     svg.select {

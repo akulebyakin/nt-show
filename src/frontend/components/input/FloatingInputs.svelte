@@ -61,7 +61,7 @@
 
         max-width: calc(100% - 22px);
 
-        --background: rgba(25, 25, 35, 0.85);
+        --background: color-mix(in srgb, var(--primary-darkest) 88%, transparent);
         background-color: var(--background);
         backdrop-filter: blur(3px);
     }

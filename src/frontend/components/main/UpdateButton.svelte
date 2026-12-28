@@ -63,7 +63,7 @@
         white-space: nowrap;
 
         color: white;
-        background-color: var(--secondary);
+        background-color: var(--accent-fill);
         border: none;
         border-radius: var(--radius);
         overflow: hidden;
@@ -86,7 +86,7 @@
         position: absolute;
         inset-block: 0;
         inset-inline-start: 0;
-        background-color: var(--secondary);
+        background-color: var(--accent-fill);
         transition: width 0.3s;
     }
     .update > :global(svg),

@@ -13,7 +13,7 @@
     import { getTimeUntilClock } from "../drawer/timers/timers"
     import { openDrawer } from "../edit/scripts/edit"
     import { clone } from "../helpers/array"
-    import { getContrast } from "../helpers/color"
+    import { getCalmColor } from "../helpers/color"
     import { history } from "../helpers/history"
     import { loadShows } from "../helpers/setShow"
     import Icon from "../helpers/Icon.svelte"
@@ -323,7 +323,7 @@
                                         <MaterialButton
                                             {isActive}
                                             class="section {projectReadOnly || isLocked ? '' : `context #project_section ${show.color ? 'color-border' : ''}`}"
-                                            style="--section-color: {show.color || 'var(--control-hover)'};--section-text: {show.color ? getContrast(show.color) : 'var(--text)'};"
+                                            style="--section-color: {getCalmColor(show.color) || 'var(--control-hover)'};--section-text: {show.color ? '#ffffff' : 'var(--text)'};"
                                             on:click={(e) => {
                                                 if (e.detail.ctrl) return
                                                 if ($focusMode) activeFocus.set({ id: show.id, index, type: show.type })

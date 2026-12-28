@@ -8,17 +8,17 @@ export const defaultThemes: { [key: string]: Themes } = {
             family: "",
             size: "1em"
         },
-        // NT Dark: graphite panels, blue selection, red reserved for live output
+        // NT Dark: soft graphite panels, a calm blue for the selection, red reserved for live output (contrast: defaultThemes.test.ts)
         colors: {
-            primary: "#1c1c1f",
-            "primary-lighter": "#2a2a30",
-            "primary-darker": "#161618",
-            "primary-darkest": "#0f0f11",
-            text: "#e8e8ec",
+            primary: "#232529",
+            "primary-lighter": "#35383d",
+            "primary-darker": "#1a1c1f",
+            "primary-darkest": "#141517",
+            text: "#e6e8eb",
             textInvert: "#131313",
             "secondary-text": "#ffffff",
-            secondary: "#4c8dff",
-            "secondary-opacity": "rgb(76 141 255 / 0.5)",
+            secondary: "#69a3f1",
+            "secondary-opacity": "rgb(105 163 241 / 0.45)",
             hover: "rgb(255 255 255 / 0.05)",
             focus: "rgb(255 255 255 / 0.1)"
         }

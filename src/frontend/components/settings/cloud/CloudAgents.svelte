@@ -106,7 +106,7 @@
         user-select: text;
         word-break: break-all;
         white-space: normal;
-        background-color: #141416;
+        background-color: var(--primary-darkest);
         border-radius: var(--radius);
     }
     .code {

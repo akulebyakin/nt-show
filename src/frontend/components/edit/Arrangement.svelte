@@ -4,7 +4,7 @@
     import { activeEdit, activeShow, dictionary, showsCache } from "../../stores"
     import { translateText } from "../../utils/language"
     import { clone } from "../helpers/array"
-    import { getContrast } from "../helpers/color"
+    import { getCalmColor } from "../helpers/color"
     import { history } from "../helpers/history"
     import Icon from "../helpers/Icon.svelte"
     import { getLayoutRef } from "../helpers/show"
@@ -23,7 +23,7 @@
     function getPart(id: string, updater = show) {
         const slide = updater?.slides?.[id]
         const color = slide?.color || "#4a4a52"
-        return { name: !slide?.group || slide.group === "." ? "—" : slide.group, locked: !!slide?.locked, style: `background-color: ${color};color: ${getContrast(color)};` }
+        return { name: !slide?.group || slide.group === "." ? "—" : slide.group, locked: !!slide?.locked, style: `background-color: ${getCalmColor(color)};color: #ffffff;` }
     }
 
     function open(index: number) {
