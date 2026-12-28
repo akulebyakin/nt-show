@@ -103,8 +103,8 @@ afterSign: scripts/macos/notarize.js
 dmg:
     # without a title the window shows the FreeShow version from package.json
     title: NT Show
-    # drawn by scripts/dmg/render.js, dmg@2x.png is picked up for Retina screens
-    background: build/public/dmg.png
+    # see scripts/dmg/README.md
+    background: scripts/dmg/background.tiff
     iconSize: 112
     iconTextSize: 13
     sign: false

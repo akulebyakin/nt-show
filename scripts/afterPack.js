@@ -1,5 +1,6 @@
 const fs = require("fs")
 const path = require("path")
+const { moveHiddenFiles } = require("./dmg/hiddenFiles")
 
 // electron-builder Arch enum: ia32 = 0, x64 = 1, armv7l = 2, arm64 = 3
 const ARCH_NAMES = { 0: "ia32", 1: "x64", 2: "arm", 3: "arm64" }
@@ -14,6 +15,8 @@ function keepMatching(dir, shouldKeep) {
 exports.default = async function afterPack(context) {
     const platform = context.electronPlatformName // "win32" | "darwin" | "linux"
     const arch = ARCH_NAMES[context.arch] || "x64"
+
+    if (platform === "darwin") moveHiddenFiles(context.packager.config.dmg)
 
     const resourcesDir = platform === "darwin" ? path.join(context.appOutDir, `${context.packager.appInfo.productFilename}.app`, "Contents", "Resources") : path.join(context.appOutDir, "resources")
     const unpackedModules = path.join(resourcesDir, "app.asar.unpacked", "node_modules")
