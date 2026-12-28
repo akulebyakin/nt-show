@@ -250,7 +250,8 @@ export const mainResponses: MainResponses = {
     [Main.ONSTAGE_SWITCH_TEAM]: (data) => ContentProviderRegistry.switchOnStageTeam(data.teamId).catch(() => ({ success: false })),
     [Main.ONSTAGE_LOAD_SERVICE]: (data) => ContentProviderRegistry.loadOnStageService(data.serviceId, data.data),
     [Main.CHURCH_PLANNING_SEARCH]: async (data) => (await ContentProviderRegistry.getProvider<ChurchPlanningProvider>("churchplanning")?.searchSongs(data.query)) ?? null,
-    [Main.CHURCH_PLANNING_SONGS]: async (data) => (await ContentProviderRegistry.getProvider<ChurchPlanningProvider>("churchplanning")?.getSongs(data.ids)) ?? null,
+    [Main.CHURCH_PLANNING_UPCOMING]: async () => (await ContentProviderRegistry.getProvider<ChurchPlanningProvider>("churchplanning")?.getUpcomingServices()) ?? null,
+    [Main.CHURCH_PLANNING_SONGS]: async (data) => (await ContentProviderRegistry.getProvider<ChurchPlanningProvider>("churchplanning")?.getSongs(data.songs)) ?? null,
     [Main.CHURCH_PLANNING_LIVE]: (data) => void ContentProviderRegistry.getProvider<ChurchPlanningProvider>("churchplanning")?.setLive(data),
     // Content Library
     [Main.GET_CONTENT_PROVIDERS]: () => {

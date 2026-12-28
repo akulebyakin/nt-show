@@ -41,7 +41,7 @@ export function joinTimeBig(time: number, showHours = true, padding = true) {
 }
 
 // the language the app is shown in
-function getAppLocale(): string | undefined {
+export function getAppLocale(): string | undefined {
     const lang = (get(language) || "").replace("_", "-")
     if (!lang) return undefined
     try {

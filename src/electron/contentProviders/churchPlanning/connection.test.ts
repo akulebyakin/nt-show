@@ -117,6 +117,50 @@ describe("Church Planning services", () => {
         expect(JSON.stringify(shows)).not.toContain("\uFFFD")
     })
 
+    it("offers the songs of the next services, with the planned arrangement", async () => {
+        const { getUpcomingServices, getSongs } = await import("./request")
+        const services = answers["/api/v1/services"]
+        const song = (songId: number, position: number) => ({ ...items[0], itemId: 100 + position, position, songId, songTitle: `Song ${songId}`, arrangementId: null })
+        // not in order, one without songs, and more than are offered
+        answers["/api/v1/services"] = {
+            content: [
+                { id: 13, serviceDate: "2027-01-24" },
+                { id: 12, serviceDate: "2027-01-17" },
+                { id: 11, serviceDate: "2027-01-10" },
+                { id: 10, serviceDate: "2027-01-03", startTime: "18:00" },
+                { id: 9, serviceDate: "2027-01-03", startTime: "10:30" }
+            ],
+            last: true
+        }
+        answers["/api/v1/services/10/charts"] = { serviceId: 10, title: null, serviceDate: "2027-01-03", startTime: "18:00", items: [song(2, 2), song(1, 1), song(2, 3)] }
+        answers["/api/v1/services/11/charts"] = { serviceId: 11, title: "Prayer", serviceDate: "2027-01-10", startTime: null, items: [items[1]] }
+        answers["/api/v1/services/12/charts"] = { serviceId: 12, title: "Sunday", serviceDate: "2027-01-17", startTime: null, items: [song(1, 0)] }
+        answers["/api/v1/services/13/charts"] = { serviceId: 13, title: "Later", serviceDate: "2027-01-24", startTime: null, items: [song(1, 0)] }
+
+        const upcoming = await getUpcomingServices()
+        expect(upcoming!.map((a) => [a.id, a.songs.map(({ id }) => id)])).toEqual([
+            [9, [7]],
+            [10, [1, 2]],
+            [12, [1]]
+        ])
+        expect(upcoming![0]).toEqual({ id: 9, title: "Богослужение", date: "2027-01-03", startTime: "10:30", songs: [{ id: 7, title: "Песма", arrangementId: 5 }] })
+        answers["/api/v1/services"] = services
+
+        const layouts = async (arrangementId?: number | null) => (await getSongs([{ id: 7, arrangementId }]))![0].layout
+        expect(await layouts(5)).toBe("cp_5")
+        expect(await layouts(null)).toBe("cp_song")
+        expect(await layouts()).toBe("cp_5")
+        // deleted after the list was opened
+        expect(await layouts(99)).toBe("cp_5")
+    })
+
+    it("does not open the browser or a window only to offer services", async () => {
+        const { getUpcomingServices } = await import("./request")
+        state.access = null
+        expect(await getUpcomingServices()).toBeNull()
+        expect(state).toMatchObject({ openedUrl: "", sent: [] })
+    })
+
     it("asks to sign in again at startup without opening the browser", async () => {
         const { loadServices } = await import("./request")
         state.access = access(0)
