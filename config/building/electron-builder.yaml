@@ -101,12 +101,17 @@ afterPack: scripts/afterPack.js
 afterSign: scripts/macos/notarize.js
 
 dmg:
+    # without a title the window shows the FreeShow version from package.json
+    title: NT Show
+    # drawn by scripts/dmg/render.js, dmg@2x.png is picked up for Retina screens
     background: build/public/dmg.png
+    iconSize: 112
+    iconTextSize: 13
     sign: false
     contents:
-        - x: 140
-          y: 150
-        - x: 400
-          y: 150
+        - x: 160
+          y: 190
+        - x: 440
+          y: 190
           type: link
           path: /Applications
