@@ -5,6 +5,8 @@
     import Icon from "../helpers/Icon.svelte"
 
     $: isWindows = $os.platform === "win32"
+    // below the top bar, its corner has the window buttons
+    $: isMac = $os.platform === "darwin"
 
     const titles = {
         saving: "toast.saving",
@@ -60,7 +62,7 @@
 </script>
 
 {#if indicatorId}
-    <div class="status" style={isWindows ? "transform: translateY(25px);" : ""} role="none" data-title={translateText(titles[indicatorId] || "")} on:click={onClick} transition:slide={{ axis: "x", duration: 300 }}>
+    <div class="status" style={isWindows ? "transform: translateY(25px);" : isMac ? "top: 56px;" : ""} role="none" data-title={translateText(titles[indicatorId] || "")} on:click={onClick} transition:slide={{ axis: "x", duration: 300 }}>
         <div class={indicatorId}>
             {#if indicatorId === "saving"}
                 <Icon id="save" white />

@@ -48,6 +48,15 @@ async function main() {
         await page.waitForTimeout(4000)
         console.log("✓ main screen with macros")
 
+        if (process.platform === "darwin") {
+            const titleBar = await app.evaluate(({ BrowserWindow }) => {
+                const window = BrowserWindow.getAllWindows().find((a) => a.webContents.getURL().includes("index.html"))
+                return window.getBounds().height - window.getContentBounds().height
+            })
+            if (titleBar) throw new Error(`The Mac title bar takes ${titleBar}px above the interface`)
+            console.log("✓ no title bar above the interface")
+        }
+
         await page.locator("#newShowBtn").click()
         await page.locator("#name").fill("Test song")
         await page.locator(".popup button", { hasText: "Quick lyrics" }).click()

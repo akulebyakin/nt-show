@@ -1,5 +1,5 @@
 <script lang="ts">
-    import { activeEdit, activePage, activePopup, activeProfile, activeProject, activeShow, cloudUsers, dictionary, draw, drawTool, labelsDisabled, os, paintCache, profiles, quickSearchActive, saved, shows, special } from "../../stores"
+    import { activeEdit, activePage, activePopup, activeProfile, activeProject, activeShow, cloudUsers, contextActive, dictionary, draw, drawTool, labelsDisabled, os, paintCache, profiles, quickSearchActive, saved, shows, special } from "../../stores"
     import { getActionKeys } from "../../utils/keybindings/listener"
     import { getCloudUsers } from "../../utils/cloudSync"
     import { translateText } from "../../utils/language"
@@ -31,6 +31,9 @@
         return mode.key && !$special.numberKeys ? ` [${mode.key}]` : ""
     }
 
+    // a drag area takes the clicks of anything that opens on top of it
+    $: isCovered = !!$activePopup || $contextActive || $quickSearchActive
+
     // disabled tabs
 
     let settingsDisabled = false
@@ -52,7 +55,7 @@
     $: quickSearchKeys = getActionKeys("quick_search", $special)
 </script>
 
-<div class="top" class:drag={!isWindows} class:mac={$os.platform === "darwin"}>
+<div class="top" class:drag={!isWindows && !isCovered} class:mac={$os.platform === "darwin"}>
     <div class="side">
         {#if !$saved && $os.platform !== "win32"}
             <div class="unsaved" />
@@ -133,8 +136,8 @@
         border-bottom: 1px solid var(--primary-lighter);
     }
     .top.mac {
-        /* room for the macOS traffic lights */
-        padding-inline-start: 84px;
+        /* room for the macOS traffic lights, always on the left */
+        padding-left: 84px;
     }
 
     /* disabled on Windows because it's causing unexpected behaviour in Windows 11 */

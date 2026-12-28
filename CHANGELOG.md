@@ -2,6 +2,10 @@
 
 A short summary of what changes in each NT Show version. The same text goes into the GitHub release notes.
 
+## 0.1.6 — not released yet
+
+- **No more empty strip at the top on a Mac.** The title bar of the window is gone, and NT Show starts right at the top edge. The red, yellow and green buttons are now in the same row as the modes and the search. Move the window by any empty place in this row.
+
 ## 0.1.5 — December 28, 2026
 
 - **Macros are easier to set up.** Choosing a function for a macro or a slide now opens a window with groups: Popular, Stage screen, Songs and slides, Video and pictures, Music and sound, Timers, Light and others. A search finds a function in any group. "+" in the "Macros" section opens this window right away and names the macro for you. When there are seven macros or more, the section sorts them by what they control (or by your own tags) and has a search; the pencil next to a macro opens its settings.
