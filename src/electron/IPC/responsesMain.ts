@@ -5,6 +5,7 @@ import fs from "fs"
 import os from "os"
 import path from "path"
 import { getMainWindow, isProd, mainWindow, maximizeMain, setGlobalMenu } from ".."
+import type { Bible } from "../../types/Bible"
 import type { MainResponses } from "../../types/IPC/Main"
 import { Main } from "../../types/IPC/Main"
 import { ToMain } from "../../types/IPC/ToMain"
@@ -24,6 +25,7 @@ import { canSync, getSyncTeams, hasTeamData, markAsNewSync, restoreCloudBackup, 
 import { ChurchAppsChat } from "../contentProviders/churchApps/ChurchAppsChat"
 import { ContentProviderRegistry } from "../contentProviders/ContentProviderRegistry"
 import type { ChurchPlanningProvider } from "../contentProviders/churchPlanning/ChurchPlanningProvider"
+import { isBuiltinBible, loadBuiltinBible } from "../data/builtinBibles"
 import { deleteBackup, getBackups, restoreFiles } from "../data/backup"
 import { getLocalIPs } from "../data/bonjour"
 import { checkIfMediaDownloaded, downloadLessonsMedia, downloadMedia } from "../data/downloadMedia"
@@ -355,6 +357,11 @@ function importFiles(data: { id: string; paths: string[] }) {
 
 // BIBLE
 export function loadScripture(msg: { id: string; name: string }) {
+    if (isBuiltinBible(msg.id)) {
+        const builtin = loadBuiltinBible(msg.id, msg.name)
+        return builtin ? { id: msg.id, content: [msg.id, builtin] as [string, Bible] } : { id: msg.id, error: "not_found" }
+    }
+
     const bibleFolder: string = getDataFolderPath("scriptures")
     let filePath: string = path.join(bibleFolder, msg.name + ".fsb")
 

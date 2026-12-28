@@ -1630,7 +1630,13 @@
         "reference_at_bottom": "Move to bottom",
         "red_jesus": "Jesus words in red",
         "show_all": "Show all",
-        "search": "Search in the Bible"
+        "search": "Search in the Bible",
+        "bible_language": "Bible language",
+        "other_languages": "Other languages",
+        "without_internet": "Works without internet",
+        "with_internet": "Needs internet",
+        "list_error": "Could not load the list. Check the internet connection. The Bibles above work without it.",
+        "try_again": "Try again"
     },
     "filter": {
         "blur": "Blur",
