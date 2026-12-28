@@ -36,6 +36,7 @@ import { getPlainEditorText } from "../show/getTextEditor"
 import { pauseTimeline, setTimelineTime, startTimeline, stopTimeline } from "../timeline/TimelinePlayback"
 import type { MessageOptions } from "../stage/message/screenMessage"
 import { runScene, setBlackout, setBrightness } from "../light/light"
+import { isLightIgnored } from "../light/lightAuto"
 import { hideStageMessage, showStageMessage } from "../stage/message/stageMessages"
 import { runActionByName, runActionId, toggleAction } from "./actions"
 import { getActions, getCategories, getOutput, getOutputGroupName, getOutputSlideText, getPlayingAudioData, getPlayingAudioDuration, getPlayingAudioTime, getPlayingPlaylist, getPlayingVideoDuration, getPlayingVideoState, getPlayingVideoTime, getPlaylists, getProject, getProjects, getShow, getShowLayout, getShows, getSlide, getVariable, getVariables } from "./apiGet"
@@ -372,9 +373,9 @@ export const API_ACTIONS = {
     // sync_cloud_now
 
     // LIGHT (Lightkey)
-    light_scene: (data: { id: string; value?: boolean }) => runScene(data.id, data.value !== false),
-    light_brightness: (data: { value?: number }) => setBrightness(data?.value),
-    light_blackout: (data: { value?: boolean }) => setBlackout(data?.value !== false),
+    light_scene: (data: { id: string; value?: boolean }, ref?: { source?: string }) => !isLightIgnored(ref?.source) && runScene(data.id, data.value !== false),
+    light_brightness: (data: { value?: number }, ref?: { source?: string }) => !isLightIgnored(ref?.source) && setBrightness(data?.value),
+    light_blackout: (data: { value?: boolean }, ref?: { source?: string }) => !isLightIgnored(ref?.source) && setBlackout(data?.value !== false),
 
     // EMIT
     send_midi: (data: API_midi) => sendMidi(data), // DEPRECATED, use emit_action instead
@@ -410,7 +411,7 @@ export const API_ACTIONS = {
 
     // ACTION
     name_run_action: (data: API_strval) => runActionByName(data.value, "api"), // BC
-    run_action: (data: API_id) => runActionId(data.id, "api"), // BC
+    run_action: (data: API_id, ref?: { source?: string }) => runActionId(data.id, ref?.source === "slide" ? "slide" : "api"), // BC
     toggle_action: (data: API_toggle) => toggleAction(data),
 
     // ADD
