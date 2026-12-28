@@ -490,6 +490,7 @@ export type Popups =
     | "slide_midi"
     | "lightkey"
     | "midi_cues"
+    | "service_check"
     | "connect"
     | "cloud_sync"
     | "cloud_update"
