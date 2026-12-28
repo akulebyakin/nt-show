@@ -13,6 +13,7 @@
     import MaterialNumberInput from "../../inputs/MaterialNumberInput.svelte"
     import MaterialTextInput from "../../inputs/MaterialTextInput.svelte"
     import MaterialToggleSwitch from "../../inputs/MaterialToggleSwitch.svelte"
+    import LightMoments from "../../light/LightMoments.svelte"
     import { createSceneMacro, removeScene, runScene, updateLightSettings } from "../../light/light"
     import { DEFAULT_PORT, getLightSettings, parseAddress, readScenes } from "../../light/lightData"
 
@@ -147,6 +148,16 @@
             <MaterialButton variant="contained" icon="add" disabled={!newScenes.length} on:click={add}>{translateText("nt.light_add")}{newScenes.length > 1 ? ` (${newScenes.length})` : ""}</MaterialButton>
         </InputRow>
     </section>
+
+    {#if settings.scenes.length}
+        <section>
+            <div class="title">
+                <p>{translateText("nt.light_moments")}</p>
+                <span class="help" data-title={translateText("nt.light_moments_tip")}><Icon id="help" size={0.9} white /></span>
+            </div>
+            <LightMoments />
+        </section>
+    {/if}
 
     <section>
         <MaterialToggleSwitch label="nt.light_one" checked={settings.oneAtATime} defaultValue={true} on:change={(e) => updateLightSettings({ oneAtATime: e.detail })} />

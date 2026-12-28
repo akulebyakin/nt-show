@@ -443,6 +443,11 @@
                                 <Icon id="close" size={0.9} white />
                             </MaterialButton>
                         {:else}
+                            {#if contentItems.length}
+                                <MaterialButton title="popup.service_check" style="width: 22px;height: 22px;min-height: 0;padding: 0;" on:click={() => activePopup.set("service_check")}>
+                                    <Icon id="check" size={0.9} white />
+                                </MaterialButton>
+                            {/if}
                             <MaterialButton class="moreButton" title="create_show.more_options" style="width: 22px;height: 22px;min-height: 0;padding: 0;" on:click={() => (showProjectDropdown = !showProjectDropdown)}>
                                 <Icon id="more" size={0.9} white />
                             </MaterialButton>

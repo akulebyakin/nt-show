@@ -1,4 +1,5 @@
 import { startMidiCues } from "../components/actions/midiCues"
+import { startLightAuto } from "../components/light/lightAuto"
 import { startItemStageModes } from "../components/outputs/itemStageMode"
 import { get } from "svelte/store"
 import { startChurchPlanningLive } from "./churchPlanningLive"
@@ -85,6 +86,7 @@ async function startupMain() {
     startMidiCues()
     startChurchPlanningLive()
     startItemStageModes()
+    startLightAuto()
     remoteListen()
 
     const hasProfiles = Object.keys(get(profiles)).filter((a) => a !== "admin").length > 0
