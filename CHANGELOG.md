@@ -2,8 +2,9 @@
 
 A short summary of what changes in each NT Show version. The same text goes into the GitHub release notes.
 
-## 0.1.6 — not released yet
+## 0.1.6 — in development
 
+- **Songs of the next services first.** When you add songs from Church Planning ("Files" → Church Planning), the next services, up to three, are now at the top, each with its songs. Click the songs you need, or click the date to choose all songs of that service. They come with the arrangement planned for that service. The whole library with the search is right below.
 - **Slide transitions like in PowerPoint.** 37 new transitions: Push, Wipe, Split, Cover, Cube, Doors, Curtains, Honeycomb, Page turn, Airplane and others. The whole slide moves together with its background color. In the transition window they are in the same groups as in PowerPoint, every one has a small picture that plays when you point at it, and many have a choice of direction or shape. PowerPoint presentations keep their own transitions when you import them, with the same direction and length. A few complex ones (for example, Origami, Fracture, Shred) are replaced by a similar one, and Morph becomes a fade. Import a presentation again to get its transitions.
 
 ## 0.1.5 — December 28, 2026
