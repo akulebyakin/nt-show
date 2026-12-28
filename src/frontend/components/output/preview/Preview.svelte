@@ -27,6 +27,7 @@
     import TimerControls from "../tools/TimerControls.svelte"
     import ClearButtons from "./ClearButtons.svelte"
     import MultiOutputs from "./MultiOutputs.svelte"
+    import SongPart from "./SongPart.svelte"
     import StageMonitor from "./StageMonitor.svelte"
     import { musicKey } from "./quickPanel"
 
@@ -295,6 +296,7 @@
             {/if}
 
             {#if $activePage === "show"}
+                <SongPart currentOutput={controlledOutput} />
                 <ClearButtons bind:autoChange activeClear={updatedActiveClear} on:update={(e) => (activeClear = e.detail)} />
 
                 <div class="section controls">

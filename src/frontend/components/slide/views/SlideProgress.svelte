@@ -7,6 +7,7 @@
     import type { ProjectProgressItem } from "../../helpers/projectProgress"
     import { getCurrentProjectIndexes, getProjectItemLabel, getProjectItems } from "../../helpers/projectProgress"
     import { getGroupName, getLayoutRef } from "../../helpers/show"
+    import { getPartProgress, getPartText } from "../../../utils/partProgress"
 
     export let tracker: any
     export let onStage = false // shown inside a stage layout
@@ -14,7 +15,7 @@
     export let item: any = {}
     export let autoSize = 0
 
-    let type: "number" | "bar" | "group" | "project" = "number"
+    let type: "number" | "bar" | "group" | "part" | "project" = "number"
     $: type = tracker.type || "number"
     let projectMetadata = "name"
     $: projectMetadata = tracker.projectMetadata || "name"
@@ -68,6 +69,9 @@
     $: projectItems = getProjectItems($projects[$activeProject || ""]?.shows || [], $showsCache)
     $: currentProjectIndexes = getCurrentProjectIndexes($projects[$activeProject || ""]?.shows || [], currentOutput?.out || {}, typeof $activeShow?.index === "number" ? $activeShow.index : -1)
     $: slidesLength = progressData.slidesLength
+
+    // NT Show
+    $: part = type === "part" ? getPartProgress(layoutGroups, currentShowSlide) : null
 
     let progressElem: HTMLElement | undefined
     $: column = (progressElem?.offsetWidth || 0) < (progressElem?.offsetHeight || 0)
@@ -194,6 +198,14 @@
                 {/if}
             {/each}
         </div>
+    {:else if type === "part"}
+        <!-- NT Show: this part of the song and the next one -->
+        <div class="align part autoFontSize" style="{autoSize ? 'font-size: ' + autoSize + 'px;' : ''}{item?.alignX ? '' : (item?.align || 'justify-content: center;').replaceAll('text-align', 'justify-content')}">
+            {#if part}
+                <span class="now">{getPartText(part)}</span>
+                {#if part.next}<span>→ {part.next}</span>{/if}
+            {/if}
+        </div>
     {:else if type === "project"}
         <!-- project sequence -->
         <div class="align groups projectGroups autoFontSize" style={autoSize ? "font-size: " + autoSize + "px;" : ""}>
@@ -253,6 +265,15 @@
         transition: color 0.2s;
     }
     .group.active {
+        color: var(--accent);
+    }
+
+    /* NT Show */
+    .part {
+        gap: 0.8em;
+        white-space: nowrap;
+    }
+    .part .now {
         color: var(--accent);
     }
 

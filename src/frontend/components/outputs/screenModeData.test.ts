@@ -13,7 +13,7 @@ const output = (values: Partial<Output>): Output => ({ enabled: true, active: tr
 describe("screen modes", () => {
     it("lists the ready-made modes first and keeps a changed name", () => {
         const modes = listModes({ b: { name: "Band", settings: {}, items: {} }, a: { name: "Actors", settings: {}, items: {} }, nt_mirror: { name: "Same", settings: {}, items: {} } }, (key) => key)
-        expect(modes.map((a) => a.name)).toEqual(["nt.mode_current_next", "nt.mode_current", "Same", "Actors", "Band"])
+        expect(modes.map((a) => a.name)).toEqual(["nt.mode_current_next", "nt.mode_current", "nt.mode_song_parts", "Same", "Actors", "Band"])
     })
 
     it("creates a layout that can be edited without changing the ready-made one", () => {
