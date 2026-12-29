@@ -1,6 +1,6 @@
 import type { Display } from "electron"
 import type { ChatMessage, ChatResponse } from "../Chat"
-import type { ChurchPlanningLive } from "../ChurchPlanning"
+import type { ChurchPlanningImportedSong, ChurchPlanningLive, ChurchPlanningSongChoice, ChurchPlanningUpcomingService } from "../ChurchPlanning"
 import type { ExifData } from "exif"
 import type { Stats } from "fs"
 import type { Bible } from "json-bible/lib/Bible"
@@ -199,6 +199,7 @@ export enum Main {
     ONSTAGE_GET_TEAMS = "ONSTAGE_GET_TEAMS",
     ONSTAGE_SWITCH_TEAM = "ONSTAGE_SWITCH_TEAM",
     CHURCH_PLANNING_SEARCH = "CHURCH_PLANNING_SEARCH",
+    CHURCH_PLANNING_UPCOMING = "CHURCH_PLANNING_UPCOMING",
     CHURCH_PLANNING_SONGS = "CHURCH_PLANNING_SONGS",
     CHURCH_PLANNING_LIVE = "CHURCH_PLANNING_LIVE",
     // Content Library
@@ -341,7 +342,7 @@ export interface MainSendPayloads {
     [Main.ONSTAGE_GET_TEAMS]: undefined
     [Main.ONSTAGE_SWITCH_TEAM]: { teamId: string }
     [Main.CHURCH_PLANNING_SEARCH]: { query: string }
-    [Main.CHURCH_PLANNING_SONGS]: { ids: number[] }
+    [Main.CHURCH_PLANNING_SONGS]: { songs: ChurchPlanningSongChoice[] }
     [Main.CHURCH_PLANNING_LIVE]: ChurchPlanningLive | null
     // Content Library
     [Main.GET_CONTENT_LIBRARY]: { providerId: ContentProviderId }
@@ -477,7 +478,8 @@ export interface MainReturnPayloads {
     [Main.ONSTAGE_GET_TEAMS]: Promise<{ id: string; name: string; current: boolean }[]>
     [Main.ONSTAGE_SWITCH_TEAM]: Promise<{ success: boolean }>
     [Main.CHURCH_PLANNING_SEARCH]: Promise<{ id: number; title: string; artist: string }[] | null>
-    [Main.CHURCH_PLANNING_SONGS]: Promise<(Show & { id: string })[] | null>
+    [Main.CHURCH_PLANNING_UPCOMING]: Promise<ChurchPlanningUpcomingService[] | null>
+    [Main.CHURCH_PLANNING_SONGS]: Promise<ChurchPlanningImportedSong[] | null>
     // Content Library
     [Main.GET_CONTENT_PROVIDERS]: { providerId: ContentProviderId; displayName: string; hasContentLibrary: boolean }[]
     [Main.GET_CONTENT_LIBRARY]: Promise<ContentLibraryCategory[]>

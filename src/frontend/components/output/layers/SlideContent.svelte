@@ -32,6 +32,20 @@
     export let styleIdOverride = ""
     export let refreshCounter = 0
 
+    /** NT Show: set when the whole slide moves at once (SlideEffectLayer.svelte), items have no transitions then */
+    export let layerEffect: { begin: () => void; play: (role: "in" | "between") => void } | null = null
+    function changeSlide(update: () => void, animate = true) {
+        if (!layerEffect || !animate) {
+            update()
+            return
+        }
+
+        const hadContent = !!currentItems.length
+        layerEffect.begin()
+        update()
+        layerEffect.play(hadContent ? "between" : "in")
+    }
+
     let origin = ""
     $: if (outSlide.id) updateShow()
     function updateShow() {
@@ -143,7 +157,11 @@
 
     $: if (current && lines) {
         if (!outSlide || !current.outSlide || (current.outSlide.id === outSlide.id && current.outSlide.index === outSlide.index)) {
-            current.lines = clone(lines)
+            // the next lines of the same slide are shown with the effect too
+            const oldLines = current.outSlide ? getLineState(current.lines, current.outSlide) : null
+            const newLines = getLineState(lines, outSlide)
+            const linesChanged = !!oldLines && !!newLines && (oldLines.start !== newLines.start || oldLines.end !== newLines.end)
+            changeSlide(() => (current.lines = clone(lines)), linesChanged)
         }
     }
 
@@ -234,14 +252,19 @@
             timeout = null
             show = false
             scheduleAutoSizePrecompute([])
-            currentItems = []
-            current = {
-                outSlide: clone(outSlide),
-                slideData: clone(slideData),
-                currentSlide: clone(currentSlide),
-                lines: clone(lines),
-                currentStyle: clone(currentStyle)
-            }
+            changeSlide(
+                () => {
+                    currentItems = []
+                    current = {
+                        outSlide: clone(outSlide),
+                        slideData: clone(slideData),
+                        currentSlide: clone(currentSlide),
+                        lines: clone(lines),
+                        currentStyle: clone(currentStyle)
+                    }
+                },
+                current.outSlide?.id !== outSlide?.id || current.outSlide?.index !== outSlide?.index
+            )
 
             // wait for items to properly clear
             // if changing quickly from text to empty to text again, the first text will be displayed again (due to Svelte transition bug)
@@ -296,7 +319,7 @@
 
         let currentTransitionDuration = transitionEnabled ? (itemTransitionDuration ?? currentTransition?.duration ?? 0) : 0
         let waitToShow = currentTransitionDuration * ((currentTransition?.fadeInOffset ?? 50) / 100)
-        const hasNoVisualTransition = currentTransitionDuration === 0 && !hasItemLevelTransition
+        const hasNoVisualTransition = !!layerEffect || (currentTransitionDuration === 0 && !hasItemLevelTransition)
 
         // Identify if any item or text content needs transitioning
         const isSameSlideRefresh = !isTempSlide && current.currentSlide?.id === currentSlide?.id && current.outSlide?.id === outSlide?.id && current.outSlide?.layout === outSlide?.layout && current.outSlide?.index === outSlide?.index
@@ -314,7 +337,7 @@
         if (timeout) clearTimeout(timeout)
 
         // If all items are unchanged, skip the show/hide cycle entirely
-        if (!hasTransitioningItems && currentSlide.items.length > 0) {
+        if (!hasTransitioningItems && currentSlide.items.length > 0 && !(layerEffect && isDifferentSlide)) {
             // Just update the context without triggering transitions
             setCurrentState()
             show = true
@@ -329,10 +352,12 @@
 
             const applyInstantSwap = () => {
                 if (gen !== updateGeneration) return
-                renderVersion++
-                setCurrentState()
-                show = true
-                transitioningBetween = false
+                changeSlide(() => {
+                    renderVersion++
+                    setCurrentState()
+                    show = true
+                    transitioningBetween = false
+                }, isDifferentSlide)
             }
 
             if (precomputePending.size) {
@@ -482,9 +507,9 @@
 <!-- Render all items in original order to maintain z-index layering -->
 {#each currentItems as item, index}
     {#if item && shouldItemBeShown(item, (item.type || "text") === "text" ? [] : currentItems, showItemRef, conditionsUpdater) && (!item.clickReveal || current.outSlide?.itemClickReveal)}
-        {@const itemTransition = item.actions?.transition}
+        {@const itemTransition = layerEffect ? null : item.actions?.transition}
         {@const currentTransition = itemTransition || transition.between || transition.in || transition}
-        {#if !transitionEnabled || currentTransition?.type === "none" || currentTransition?.duration === 0}
+        {#if !transitionEnabled || layerEffect || currentTransition?.type === "none" || currentTransition?.duration === 0}
             <!-- No transition enabled: render directly without transition wrapper -->
             <Textbox
                 backdropFilter={current.slideData?.["backdrop-filter"] || ""}

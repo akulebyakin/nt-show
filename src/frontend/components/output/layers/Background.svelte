@@ -3,6 +3,7 @@
     import type { Styles } from "../../../../types/Settings"
     import type { OutBackground, Transition } from "../../../../types/Show"
     import { clone } from "../../helpers/array"
+    import { isSlideEffect } from "../../../utils/slideEffects"
     import BackgroundMedia from "./BackgroundMedia.svelte"
 
     export let data: OutBackground
@@ -114,7 +115,8 @@
             }, maxLoadTimeout)
         }
 
-        const mountDelay = !noTransition && (background1 || background2) ? duration / 4 + 20 : 0
+        // effects move the old and the new one together, so there is nothing to wait for
+        const mountDelay = !noTransition && !isSlideEffect(transition.type) && (background1 || background2) ? duration / 4 + 20 : 0
         if (mountDelay) timeout = setTimeout(mountNew, mountDelay)
         else mountNew()
     }

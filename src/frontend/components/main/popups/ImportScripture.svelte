@@ -3,107 +3,118 @@
     import { uid } from "uid"
     import { Main } from "../../../../types/IPC/Main"
     import { requestMain, sendMain } from "../../../IPC/main"
-    import { scriptures } from "../../../stores"
+    import { drawerTabsData, language, scriptures } from "../../../stores"
     import { translateText } from "../../../utils/language"
-    import { replace } from "../../../utils/languageData"
+    import { addBuiltinBible, builtinBibles, getBibleLanguage, getLanguageName, MAIN_LANGUAGES, normalizeLanguage, sortLanguages } from "../../drawer/bible/bibleLanguages"
     import { customBibleData, getApiBiblesList } from "../../drawer/bible/scripture"
-    import { clone, sortByName } from "../../helpers/array"
+    import { sortByName } from "../../helpers/array"
     import T from "../../helpers/T.svelte"
     import HRule from "../../input/HRule.svelte"
     import Link from "../../inputs/Link.svelte"
     import MaterialButton from "../../inputs/MaterialButton.svelte"
     import MaterialCheckbox from "../../inputs/MaterialCheckbox.svelte"
-    import MaterialMultiChoice from "../../inputs/MaterialMultiChoice.svelte"
+    import MaterialDropdown from "../../inputs/MaterialDropdown.svelte"
     import MaterialTextInput from "../../inputs/MaterialTextInput.svelte"
     import Center from "../../system/Center.svelte"
     import Loader from "../Loader.svelte"
 
-    let bibles: CustomBibleListContent[] = []
-    let recommended: CustomBibleListContent[] = []
-    let error: null | string = null
+    let page: "translations" | "file" = "translations"
 
-    $: if (importType === "api") loadApiBibles()
-    async function loadApiBibles() {
+    // LANGUAGE
+
+    // start with the language of the open Bible
+    const activeId = $drawerTabsData.scripture?.activeSubTab || ""
+    const activeLanguage = $scriptures[activeId]?.collection ? "" : getBibleLanguage(activeId, $scriptures[activeId])
+    const appLanguage = normalizeLanguage($language)
+    let selectedLanguage = MAIN_LANGUAGES.includes(appLanguage) ? appLanguage : MAIN_LANGUAGES.includes(activeLanguage) ? activeLanguage : "en"
+
+    $: otherLanguages = sortLanguages(onlineBibles.map((a) => a.languageCode))
+        .filter((a) => a && !MAIN_LANGUAGES.includes(a))
+        .map((value) => ({ value, label: getLanguageName(value, $language) }))
+        .sort((a, b) => a.label.localeCompare(b.label))
+
+    // ONLINE
+
+    type OnlineBible = CustomBibleListContent & { languageCode: string }
+    let onlineBibles: OnlineBible[] = []
+    let isLoading = true
+    let hasError = false
+
+    loadOnlineBibles()
+    async function loadOnlineBibles() {
+        isLoading = true
+        hasError = false
+
         try {
-            let bibleList = await getApiBiblesList()
-            bibleList = bibleList.map((a) => {
+            const list = (await getApiBiblesList()).map((a) => {
                 const bible = customBibleData(a)
-                if (bible.description && (bible.description.toLowerCase() === "common" || bible.description === "Holy Bible" || bible.name.includes(bible.description))) bible.description = ""
-                return bible
+                const name = bible.nameLocal || bible.name
+                let description = bible.nameLocal && bible.nameLocal !== bible.name ? bible.name : bible.description
+                if (description?.toLowerCase() === "common" || description === "Holy Bible" || name.includes(description)) description = ""
+                return { ...bible, name, description, languageCode: normalizeLanguage(bible.language) }
             })
 
-            // get list of bibles in language
-            let langCode = window.navigator.language.slice(-2).toLowerCase()
             // if it needs attribution, it's probably more in demand!
-            bibleList = sortByName(bibleList).sort((a, b) => ((b.attributionRequired || b.attributionString) as any) - ((a.attributionRequired || a.attributionString) as any))
-            let newSorted: any[] = []
-            bibleList.forEach((bible) => {
-                let lang = bible.language
-                if (lang === "nob" || lang === "nor" || lang === "nno") lang = "no"
-
-                newSorted.push(bible)
-                let match = false
-                // eng <> en
-                if (lang.includes(langCode)) match = true
-                else {
-                    langCode = replace[langCode] ? langCode : Object.entries(replace).find(([_id, r]) => r.includes(langCode))?.[0] || ""
-                    if (lang.includes(langCode)) match = true
-                }
-
-                if (match) {
-                    recommended.push({ ...bible, name: bible.nameLocal || bible.name, description: bible.nameLocal ? bible.name : bible.description })
-                    newSorted.pop()
-                }
-            })
-            bibles = newSorted
-            recommended = recommended
+            const isWanted = (a: OnlineBible) => Number(!!(a.attributionRequired || a.attributionString))
+            onlineBibles = sortByName(list).sort((a, b) => isWanted(b) - isWanted(a))
         } catch (err) {
-            error = err
+            console.error("Could not load the list of Bibles:", err)
+            hasError = true
         }
+
+        isLoading = false
     }
 
-    let searchedBibles: CustomBibleListContent[] = []
-    let searchedRecommendedBibles: CustomBibleListContent[] = []
-    $: searchedBibles = bibles
-    $: searchedRecommendedBibles = clone(recommended)
+    // SEARCH
 
-    function toggleScripture(bible: CustomBibleListContent) {
+    let searchValue = ""
+    $: searchWords = searchValue.toLowerCase().split(" ").filter(Boolean)
+    $: isSearching = searchValue.trim().length > 1
+
+    // search in all languages
+    function isShown(bible: { name: string; description?: string; abbreviation?: string }, code: string, _updater: any) {
+        if (!isSearching) return code === selectedLanguage
+        const text = [bible.name, bible.description, bible.abbreviation].join(" ").toLowerCase()
+        return searchWords.every((word) => text.includes(word))
+    }
+
+    $: shownBuiltin = builtinBibles.filter((a) => isShown(a, a.language, [selectedLanguage, searchValue]))
+    $: shownOnline = onlineBibles.filter((a) => isShown(a, a.languageCode, [selectedLanguage, searchValue]))
+
+    // ADD
+
+    function toggleBuiltin(id: string) {
+        if (!$scriptures[id]) {
+            addBuiltinBible(id)
+            return
+        }
+
+        scriptures.update((a) => {
+            delete a[id]
+            return a
+        })
+    }
+
+    $: addedOnline = Object.values($scriptures).map((a: any) => a.id)
+    function toggleOnline(bible: OnlineBible) {
         scriptures.update((a) => {
             const id = bible.sourceKey
             const existingId = Object.entries(a).find(([_key, value]: any) => value.id === id)?.[0]
 
             if (existingId) delete a[existingId]
-            else a[uid()] = { name: bible.name, api: true, id, metadata: { copyright: bible.copyright }, attributionRequired: bible.attributionRequired, attributionString: bible.attributionString }
+            else a[uid()] = { name: bible.name, api: true, id, language: bible.languageCode, metadata: { copyright: bible.copyright }, attributionRequired: bible.attributionRequired, attributionString: bible.attributionString } as any
 
             return a
         })
     }
 
-    function search(e: any) {
-        let value = e.detail.toLowerCase()
-
-        if (value.length < 2) {
-            searchedBibles = bibles
-            searchedRecommendedBibles = clone(recommended)
-            return
-        }
-
-        searchedBibles = bibles.filter((a) => value.split(" ").find((value) => a.name.toLowerCase().includes(value)))
-        searchedRecommendedBibles = clone(recommended).filter((a) => value.split(" ").find((value) => a.name.toLowerCase().includes(value)))
-    }
-
-    let importType = ""
-    const importTypes = [
-        { id: "api", name: "API", icon: "web" }, // translate | scripture_alt
-        { id: "local", name: translateText("cloud.local"), icon: "folder" } // scripture
-    ]
+    // FILE
 
     let localBibles: { path: string; name: string }[] = []
-    $: if (importType === "local") getLocalBibles()
+    $: if (page === "file") getLocalBibles()
     async function getLocalBibles() {
         localBibles = (await requestMain(Main.READ_BIBLES_FOLDER)) || []
         const existingBibles = Object.values($scriptures).map((a) => a.name.replace(/\.fsb$/i, ""))
-        console.log(localBibles, existingBibles, $scriptures)
         // remove already existing
         localBibles = localBibles.filter((a) => !existingBibles.includes(a.name))
     }
@@ -112,49 +123,9 @@
     }
 </script>
 
-{#if importType}
-    <MaterialButton class="popup-back" icon="back" iconSize={1.3} title="actions.back" on:click={() => (importType = "")} />
-{/if}
+{#if page === "file"}
+    <MaterialButton class="popup-back" icon="back" iconSize={1.3} title="actions.back" on:click={() => (page = "translations")} />
 
-{#if importType === "api"}
-    {#if error}
-        <T id="error.bible_api" />
-    {:else}
-        <div class="info">
-            {translateText("captions.powered_by")} API.Bible & YouVersion
-        </div>
-
-        <MaterialTextInput label="main.search" id="scriptureApiSearchInput" value="" on:input={search} autofocus />
-
-        <div class="list">
-            {#if searchedRecommendedBibles.length}
-                {#each searchedRecommendedBibles as bible}
-                    <MaterialCheckbox label={bible.name} title="{bible.source === 'youversion' ? '[YouVersion] ' : ''}{bible.name}" data={bible.description} style={bible.source === "youversion" ? "border-left: 2px solid #4a3a30;" : bible.source === "api.bible" ? "border-left: 2px solid #253354;" : ""} checked={!!Object.values($scriptures).find((a) => a.id === bible.sourceKey)} on:change={() => toggleScripture(bible)} />
-                {/each}
-
-                {#if searchedBibles.length}
-                    <hr />
-                {/if}
-            {/if}
-
-            {#if bibles.length}
-                {#if searchedBibles.length}
-                    {#each searchedBibles as bible}
-                        <MaterialCheckbox label={bible.name} title="{bible.source === 'youversion' ? '[YouVersion] ' : ''}{bible.name}" data={bible.description} style={bible.source === "youversion" ? "border-left: 2px solid #4a3a30;" : bible.source === "api.bible" ? "border-left: 2px solid #253354;" : ""} checked={!!Object.values($scriptures).find((a) => a.id === bible.sourceKey)} on:change={() => toggleScripture(bible)} />
-                    {/each}
-                {:else if !searchedRecommendedBibles.length}
-                    <Center faded>
-                        <T id="empty.search" />
-                    </Center>
-                {/if}
-            {:else}
-                <Center>
-                    <Loader />
-                </Center>
-            {/if}
-        </div>
-    {/if}
-{:else if importType === "local"}
     {#if localBibles.length}
         <div class="existingBiblesList">
             {#each localBibles as localBible}
@@ -185,48 +156,91 @@
         <T id="scripture.local" />
     </MaterialButton>
 {:else}
-    <MaterialMultiChoice options={importTypes} on:click={(e) => (importType = e.detail)} />
+    <div class="languages">
+        {#each MAIN_LANGUAGES as code}
+            <MaterialButton variant="outlined" isActive={!isSearching && selectedLanguage === code} on:click={() => (selectedLanguage = code)}>{getLanguageName(code)}</MaterialButton>
+        {/each}
+        <MaterialDropdown style="flex: 1;" label="scripture.other_languages" disabled={!otherLanguages.length} options={otherLanguages} value={MAIN_LANGUAGES.includes(selectedLanguage) ? "" : selectedLanguage} on:change={(e) => (selectedLanguage = e.detail)} />
+    </div>
+
+    <MaterialTextInput label="main.search" id="scriptureApiSearchInput" value={searchValue} on:input={(e) => (searchValue = e.detail)} autofocus />
+
+    <div class="list">
+        {#if shownBuiltin.length}
+            <p class="title"><T id="scripture.without_internet" /></p>
+            {#each shownBuiltin as bible (bible.id)}
+                <MaterialCheckbox label={bible.name} checked={!!$scriptures[bible.id]} on:change={() => toggleBuiltin(bible.id)} />
+            {/each}
+        {/if}
+
+        {#if isLoading || hasError || shownOnline.length || !shownBuiltin.length}
+            <p class="title">
+                <T id="scripture.with_internet" />
+                <span class="source">API.Bible, YouVersion</span>
+            </p>
+        {/if}
+
+        {#if isLoading}
+            <Center padding={20}><Loader /></Center>
+        {:else if hasError}
+            <div class="message">
+                <p><T id="scripture.list_error" /></p>
+                <MaterialButton variant="outlined" icon="refresh" on:click={loadOnlineBibles}><T id="scripture.try_again" /></MaterialButton>
+            </div>
+        {:else}
+            {#each shownOnline as bible (bible.sourceKey)}
+                <MaterialCheckbox label={bible.name} title="{bible.source === 'youversion' ? '[YouVersion] ' : ''}{bible.name}" data={bible.description} checked={addedOnline.includes(bible.sourceKey)} on:change={() => toggleOnline(bible)} />
+            {:else}
+                <p class="message"><T id="empty.search" /></p>
+            {/each}
+        {/if}
+    </div>
+
+    <MaterialButton variant="outlined" icon="folder" style="margin-top: 10px;" on:click={() => (page = "file")} white>
+        <T id="scripture.local" />
+    </MaterialButton>
 {/if}
 
 <style>
+    .languages {
+        display: flex;
+        align-items: stretch;
+        gap: 5px;
+        margin-bottom: 5px;
+        min-width: 620px;
+    }
+
     .list {
         display: flex;
         flex-direction: column;
-        max-height: 55vh;
+        height: 45vh;
         margin-top: 10px;
         overflow: auto;
 
         background-color: var(--primary-darker);
         border-radius: var(--radius);
-        padding: 10px 0;
-    }
-    /* .list :global(button:nth-child(odd)) {
-        background-color: var(--primary-darkest) !important;
-    } */
-
-    .list :global(button) {
-        justify-content: start;
-        font-weight: normal;
-
-        line-height: 1.5em;
-
-        border-radius: 0;
-        cursor: pointer;
-        padding: 16px 20px;
+        padding-bottom: 10px;
     }
 
-    hr {
-        border: 1px solid var(--primary-lighter);
-        margin: 20px 0;
+    .title {
+        display: flex;
+        flex-shrink: 0;
+        justify-content: space-between;
+        padding: 14px 20px 6px;
+        font-size: 0.8em;
+        opacity: 0.7;
+    }
+    .source {
+        opacity: 0.7;
     }
 
-    .info {
-        position: absolute;
-        right: 40px;
-        top: 8px;
+    .message {
+        display: flex;
+        flex-direction: column;
+        align-items: flex-start;
+        gap: 10px;
         padding: 10px 20px;
-        font-size: 0.7em;
-        opacity: 0.3;
+        opacity: 0.8;
     }
 
     .existingBiblesList {

@@ -1,6 +1,7 @@
 <script lang="ts">
     import { activePopup, activeScripture, drawerTabsData, labelsDisabled, openScripture, scriptures } from "../../../stores"
     import { getAccess } from "../../../utils/profile"
+    import { getBibleLanguage, getLanguageName, OTHER_LANGUAGE, sortLanguages } from "../bible/bibleLanguages"
     import { keysToID } from "../../helpers/array"
     import Icon from "../../helpers/Icon.svelte"
     import T from "../../helpers/T.svelte"
@@ -19,8 +20,13 @@
     $: localBibles = scripturesList.filter((a) => !a.collection && !a.api)
     $: favoritesList = scripturesList.filter((a) => a.favorite)
 
+    // one group for each language
+    $: bibles = scripturesList.filter((a) => !a.collection)
+    $: bibleLanguages = sortLanguages(bibles.map((a) => getBibleLanguage(a.id, a)))
+    $: bibleSection = bibleLanguages.flatMap((code) => [{ id: "SEPARATOR", label: code === OTHER_LANGUAGE ? "settings.other" : getLanguageName(code) }, ...convertToButton(bibles.filter((a) => getBibleLanguage(a.id, a) === code))])
+
     let sections: any[] = []
-    $: sections = [...(favoritesList.length ? [[{ id: "TITLE", label: "category.favourites" }, ...convertToButton(favoritesList)]] : []), [{ id: "TITLE", label: "scripture.collections" }, ...convertToButton(collections)], [{ id: "TITLE", label: "scripture.bibles_section" }, ...convertToButton(localBibles), ...(localBibles.length && apiBibles.length ? [{ id: "SEPARATOR", label: "API" }] : []), ...convertToButton(apiBibles)]]
+    $: sections = [...(favoritesList.length ? [[{ id: "TITLE", label: "category.favourites" }, ...convertToButton(favoritesList)]] : []), [{ id: "TITLE", label: "scripture.collections" }, ...convertToButton(collections)], [{ id: "TITLE", label: "scripture.bibles_section" }, ...bibleSection]]
 
     function convertToButton(categories: any[]) {
         return categories

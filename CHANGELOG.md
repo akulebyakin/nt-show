@@ -2,8 +2,13 @@
 
 A short summary of what changes in each NT Show version. The same text goes into the GitHub release notes.
 
-## 0.1.6
+## 0.1.6 — in development
 
+- **Choose the language of the Bible.** The Bible no longer depends on the language of the program. Press RU, EN or SR next to the verses, and the same place opens in that language, even where the numbers differ: Psalm 22 in the Russian Bible is Psalm 23 in the English and Serbian ones. NT Show remembers the last translation you used in each language.
+- **More Bibles, and they work without internet.** Russian (Synodal and the modern Freedom Bible, still a draft), English (King James, Berean Standard, World English, American Standard, Young's Literal, Darby) and Serbian (Daničić-Karadžić and the modern New Serbian Translation by Biblica, both in Cyrillic and Latin) are now part of the program. Press "New scripture" to add them. Below them is the list of translations that need the internet, such as the New Russian Translation or NIV, now sorted by language and with a search.
+- **Several languages on the screen at once stay together.** In a collection of Bibles, each verse now shows the same text in every translation, also in the Psalms and other places where the numbers differ.
+- **Songs of the next services first.** When you add songs from Church Planning ("Files" → Church Planning), the next services, up to three, are now at the top, each with its songs. Click the songs you need, or click the date to choose all songs of that service. They come with the arrangement planned for that service. The whole library with the search is right below.
+- **Slide transitions like in PowerPoint.** 37 new transitions: Push, Wipe, Split, Cover, Cube, Doors, Curtains, Honeycomb, Page turn, Airplane and others. The whole slide moves together with its background color. In the transition window they are in the same groups as in PowerPoint, every one has a small picture that plays when you point at it, and many have a choice of direction or shape. PowerPoint presentations keep their own transitions when you import them, with the same direction and length. A few complex ones (for example, Origami, Fracture, Shred) are replaced by a similar one, and Morph becomes a fade. Import a presentation again to get its transitions.
 - **A new install window on Mac.** The window that opens from the .dmg file now looks like NT Show: the blue horizon from the logo and an arrow from the app to Applications. It is sharp on Retina screens, there is no white strip when you make it larger, and its title is simply "NT Show" instead of a version number that did not match the release.
 
 ## 0.1.5 — December 28, 2026

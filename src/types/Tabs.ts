@@ -34,6 +34,8 @@ export interface PlayerVideo extends Category {
 export interface BibleCategories extends Category {
     customName?: string
     api?: boolean
+    builtin?: boolean // comes with NT Show, works without internet
+    language?: string // "ru", "en", "sr"
     metadata?: { [key: string]: string } // metadata information
     copyright?: string // API copyright information (should move to metadata)
     attributionRequired?: boolean // API needs attribution
