@@ -1,25 +1,28 @@
 import { blur, crossfade, fade, fly, scale } from "svelte/transition"
-import type { TransitionType } from "./../../types/Show"
+import type { SlideEffectType, TransitionType } from "./../../types/Show"
 // import { quintInOut } from "svelte/easing"
 import { backInOut, bounceInOut, circInOut, cubicInOut, elasticInOut, linear, sineInOut } from "svelte/easing"
 import type { API_transition } from "../components/actions/api"
 import { transitionData } from "../stores"
+import { clearEffectMask, getEffectBox, setEffectMask } from "./slideEffectPlayer"
+import { getEffectFrame, isSlideEffect, slideEffects, type EffectGroup, type EffectRole } from "./slideEffects"
 
 // https://stackoverflow.com/questions/70531875/svelte-crossfade-transition-between-pages
 // export const crossfade = cfade({})
 // export const [send, receive] = crossfade
 
-export const transitionTypes: { id: TransitionType; name: string }[] = [
+export const transitionTypes: { id: TransitionType; name: string; group?: EffectGroup }[] = [
     { id: "none", name: "transition.none" },
     { id: "fade", name: "transition.fade" },
     // { id: "crossfade", name: "transition.crossfade" },
     { id: "blur", name: "transition.blur" },
     { id: "spin", name: "transition.spin" },
     { id: "scale", name: "transition.scale" },
-    { id: "slide", name: "transition.slide" }
+    { id: "slide", name: "transition.slide" },
+    ...(Object.keys(slideEffects) as TransitionType[]).map((id) => ({ id, name: `transition.${id}`, group: slideEffects[id]!.group }))
 ]
 
-export const transitions: { [key in TransitionType]: any } = {
+export const transitions: { [key in Exclude<TransitionType, SlideEffectType>]: any } = {
     none: (node, data) => fade(node, { ...data, duration: 0 }),
     blur,
     fade,
@@ -71,10 +74,29 @@ export const easings: any[] = [
 ]
 
 // : Transition
-export function custom(node: any, { type = "fade", duration = 500, easing = "sine", delay = 0, custom: customData = {} }: any) {
-    const customTransition = { ...transitions[type as TransitionType](node, customData), duration: type === "none" ? 0 : duration, easing: easings.find((a) => a.value === easing)?.function || linear, delay }
+export function custom(node: any, { type = "fade", duration = 500, easing = "sine", delay = 0, custom: customData = {} }: any, options: { direction?: string } = {}) {
+    const create = isSlideEffect(type) ? () => slideEffect(node, type, customData, options.direction === "out" ? "out" : "in") : transitions[type as keyof typeof transitions] || transitions.fade
+    const customTransition = { ...create(node, customData), duration: type === "none" ? 0 : duration, easing: getEasing(easing), delay }
     // if (type === "crossfade") customTransition.key = "a"
     return customTransition
+}
+
+export function getEasing(id: string | undefined): (t: number) => number {
+    return easings.find((a) => a.value === id)?.function || linear
+}
+
+// an effect of a single item, a background or an overlay (whole slides are moved by SlideEffectLayer.svelte)
+function slideEffect(node: HTMLElement, type: TransitionType, customData: any, role: EffectRole) {
+    const box = getEffectBox(node)
+    setEffectMask(node, type, role, customData)
+
+    return {
+        // Svelte counts from 1 to 0 when something disappears
+        css: (t: number) => getEffectFrame(type, role === "out" ? 1 - t : t, role, customData, box),
+        tick: (t: number) => {
+            if (role === "in" && t === 1) clearEffectMask(node)
+        }
+    }
 }
 
 export function updateTransition(data: API_transition) {

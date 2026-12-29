@@ -28,6 +28,7 @@ import { isMainLocked } from "../../output/mainLock"
 import { showSlideOnStage } from "../../output/stageSlide"
 import { checkName } from "../../helpers/show"
 import { VideoPlayer } from "../../media/video/videoPlayer"
+import { convertToBible } from "./bibleReference"
 
 const SCRIPTURE_API_URL = "https://api.churchapps.org/content/bibles"
 
@@ -142,7 +143,11 @@ export async function getActiveScripturesContent(selectedVerses: (number | strin
     const selectedScriptureData = get(scriptures)[tabId]
     if (!selectedScriptureData) return null
 
-    const active = get(activeScripture).reference
+    const currentScriptures = selectedScriptureData.collection?.versions || [tabId]
+
+    // the place can be chosen in another Bible, where chapters and verses have other numbers
+    const chosen = get(activeScripture)
+    const active = chosen.reference && chosen.id ? await convertToBible(chosen.reference, chosen.id, currentScriptures[0]) : chosen.reference
 
     if (!selectedVerses) {
         selectedVerses =
@@ -154,13 +159,22 @@ export async function getActiveScripturesContent(selectedVerses: (number | strin
 
     if (!selectedVerses[0]?.length) return null
 
-    const currentScriptures = selectedScriptureData.collection?.versions || [tabId]
+    const mainVerses = selectedVerses
 
     return (await Promise.all(
         currentScriptures
             .map(async (id) => {
                 const BibleData = await loadJsonBible(id)
                 if (!BibleData) return null
+
+                const offsetId = `${id}-${active?.book}-${active?.chapters[0]}`
+                const offsets = selectedScriptureData?.collection?.offsets || {}
+                const offset = offsets[offsetId] || 0
+
+                // an offset set by hand is stronger
+                const main = { book: active?.book ?? 1, chapters: active?.chapters || [], verses: mainVerses }
+                const place = offset ? main : await convertToBible(main, currentScriptures[0], id)
+                const selectedVerses = place.verses
 
                 const scriptureData = get(scriptures)[id]
                 const version = scriptureData?.customName || scriptureData?.name || ""
@@ -172,10 +186,10 @@ export async function getActiveScripturesContent(selectedVerses: (number | strin
                 let selectedChapters: number[] = []
                 let Chapters: ChapterInstance[] = []
                 try {
-                    const Book = await BibleData.getBook(active?.book)
+                    const Book = await BibleData.getBook(place.book)
                     bookName = Book.name
                     bookAbbr = Book.getAbbreviation()
-                    selectedChapters = active?.chapters.map((c) => Number(c)) || []
+                    selectedChapters = place.chapters.map((c) => Number(c))
                     Chapters = await Promise.all(selectedChapters.map((c) => Book.getChapter(c)))
                 } catch (err) {
                     console.error("Error loading scripture book/chapter data:", id, err)
@@ -203,12 +217,8 @@ export async function getActiveScripturesContent(selectedVerses: (number | strin
                     return id >= minVerseNumber && id <= maxVerseNumber
                 })
 
-                const offsetId = `${id}-${active?.book}-${active?.chapters[0]}`
-                const offsets = selectedScriptureData?.collection?.offsets || {}
-                const offset = offsets[offsetId] || 0
-
                 const splitLongVerses = get(scriptureSettings).splitLongVerses
-                const expandedSelectedVerses: (number | string)[][] = clone(selectedVerses)!.map((chapterVs) => {
+                const expandedSelectedVerses: (number | string)[][] = clone(selectedVerses).map((chapterVs) => {
                     if (!offset) return [...chapterVs]
 
                     const vs = chapterVs.map((v) => {
@@ -272,7 +282,7 @@ export async function getActiveScripturesContent(selectedVerses: (number | strin
 
                 // const reference = Chapter.getVerse(selectedVerses[0]).getReference()
 
-                return { id, isApi: !!scriptureData?.api, version, metadata, book: bookName, bookAbbr, bookId: active?.book || "", chapters: selectedChapters, verses: allVersesText, activeVerses: expandedSelectedVerses, attributionString, attributionRequired } as BibleContent
+                return { id, isApi: !!scriptureData?.api, version, metadata, book: bookName, bookAbbr, bookId: place.book, chapters: selectedChapters, verses: allVersesText, activeVerses: expandedSelectedVerses, attributionString, attributionRequired } as BibleContent
             })
             .filter(Boolean)
     )) as BibleContent[]

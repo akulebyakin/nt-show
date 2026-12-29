@@ -309,7 +309,7 @@ export async function syncDataDrive(data: DriveData) {
 
     async function syncBibles() {
         const localBibles: string[] = Object.values(bibles!)
-            .filter((a) => !a.api && !a.collection)
+            .filter((a) => !a.api && !a.collection && !a.builtin)
             .map((a) => a.name + ".fsb")
 
         if (!localBibles.length) return
