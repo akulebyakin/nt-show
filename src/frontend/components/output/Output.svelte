@@ -29,6 +29,8 @@
     import PdfOutput from "./layers/PdfOutput.svelte"
     import SceneMedia from "./layers/SceneMedia.svelte"
     import SlideContent from "./layers/SlideContent.svelte"
+    import SlideEffectLayer from "./transitions/SlideEffectLayer.svelte"
+    import { isSlideEffect, slideEffects } from "../../utils/slideEffects"
     import RepaintTick from "./RepaintTick.svelte"
     import Window from "./Window.svelte"
 
@@ -397,7 +399,10 @@
         if (slideTimeout) clearTimeout(slideTimeout)
         slideTimeout = setTimeout(
             () => {
-                actualSlide = slideActive ? clone(slide) : null
+                const newSlide = slideActive ? clone(slide) : null
+                const isLeaving = prepareSlideEffect(newSlide)
+
+                actualSlide = newSlide
                 actualSlideData = clone(slideData)
                 actualCurrentSlide = clone(currentSlide)
                 actualCurrentLineId = clone(currentLineId)
@@ -406,13 +411,89 @@
                     slideRemountCounter += pendingSlideRemounts
                     pendingSlideRemounts = 0
                 }
+
+                if (isLeaving) playSlideEffect("out")
             },
             slide ? updateLinesTime : 0
         )
     }
+
+    // SLIDE EFFECTS (NT Show)
+    // transitions that move the whole slide together with its background color
+
+    let effectLayer: SlideEffectLayer | undefined
+    let layered = false
+    const hasContent = (value: OutSlide | null) => !!value && value.type !== "pdf" && value.type !== "ppt"
+    const getTransitionPart = (value: Transition, role: "in" | "out" | "between") => ({ custom: value.custom, ...(value[role] || value) }) as Transition
+
+    /** decides how the next slide is shown, returns true when the current one is only removed */
+    function prepareSlideEffect(newSlide: OutSlide | null) {
+        const isShown = hasContent(actualSlide)
+        const isLeaving = isShown && !hasContent(newSlide)
+
+        if (isLeaving) {
+            if (layered) effectLayer?.begin()
+            return layered
+        }
+
+        if (!hasContent(newSlide)) return false
+        const next = getTransitionPart(textTransition, isShown ? "between" : "in")
+        // go on the same way until the slide is cleared, so that the old and the new slide always fit together
+        layered = (isSlideEffect(next.type) && !!next.duration) || (layered && isShown)
+        return false
+    }
+
+    function playSlideEffect(role: "in" | "out" | "between") {
+        const chosen = role === "out" ? textTransition : actualTextTransition
+        const transition = getTransitionPart(chosen, role)
+        const oldColor = layerColor
+        layerColor = canColorLayer ? backgroundColor : null
+        const colors = oldColor !== null && layerColor !== null ? { old: oldColor, new: layerColor } : null
+
+        colorDuration = colors ? (slideEffects[transition.type]?.contentOnly ? transition.duration : 0) : null
+        showBackgroundColor()
+        effectLayer?.play(transition, colors)
+    }
+
+    const layerEffect = { begin: () => effectLayer?.begin(), play: playSlideEffect }
+
+    // the color belongs to the slide only when nothing else is shown between them
+    $: canColorLayer = backgroundColor !== "transparent" && !backgroundData && !styleBackground && !sceneMedia && !(overlaysActive && outUnderlays.length) && !$colorbars[outputId]
+    let layerColor: string | null = null
+    $: updateLayerColor(canColorLayer)
+    function updateLayerColor(canColor: boolean) {
+        if (!layered) layerColor = canColor ? shownBackgroundColor : null
+    }
+
+    // the color changes together with the slide, not a moment before
+    let shownBackgroundColor = ""
+    let colorDuration: number | null = null
+    let colorTimeout: NodeJS.Timeout | null = null
+    $: if (backgroundColor !== shownBackgroundColor) updateBackgroundColor(backgroundColor)
+    function updateBackgroundColor(_updater: string) {
+        const waitForSlide = shownBackgroundColor && canColorLayer && (layered || isSlideEffect(textTransition?.type))
+        if (!waitForSlide) {
+            colorDuration = null
+            showBackgroundColor()
+            return
+        }
+
+        // the slide might be the same one with another color
+        if (colorTimeout) clearTimeout(colorTimeout)
+        colorTimeout = setTimeout(showBackgroundColor, 400)
+    }
+    function showBackgroundColor() {
+        if (colorTimeout) clearTimeout(colorTimeout)
+        colorTimeout = null
+        shownBackgroundColor = backgroundColor
+        updateLayerColor(canColorLayer)
+    }
+    onDestroy(() => {
+        if (colorTimeout) clearTimeout(colorTimeout)
+    })
 </script>
 
-<Zoomed id={outputId} background={backgroundColor} checkered={(preview || mirror) && backgroundColor === "transparent"} backgroundDuration={layerSwitching || transitions.media?.type === "none" ? 0 : (transitions.media?.duration ?? 800)} align={alignPosition} center style={zoomedStyle} {resolution} styleIdOverride={styleId} {mirror} {drawZoom} {cropping} bind:ratio>
+<Zoomed id={outputId} background={shownBackgroundColor} checkered={(preview || mirror) && backgroundColor === "transparent"} backgroundDuration={layerSwitching || (colorDuration === null && transitions.media?.type === "none") ? 0 : colorDuration !== null ? colorDuration : (transitions.media?.duration ?? 800)} align={alignPosition} center style={zoomedStyle} {resolution} styleIdOverride={styleId} {mirror} {drawZoom} {cropping} bind:ratio>
     <!-- always show style background (behind other backgrounds) -->
     {#if styleBackground && actualSlide?.type !== "pdf"}
         <Background data={styleBackgroundData} {outputId} transition={transitions.media} {currentStyle} {slideFilter} {ratio} animationStyle={animationData.style?.background || ""} mirror />
@@ -445,6 +526,12 @@
     {/if}
 
     <!-- slide -->
+    <SlideEffectLayer bind:this={effectLayer} active={layered}>
+        {#if actualSlide && hasContent(actualSlide)}
+            <SlideContent {outputId} outSlide={actualSlide} isClearing={isSlideClearing} slideData={actualSlideData} currentSlide={actualCurrentSlide} {currentStyle} {animationData} currentLineId={actualCurrentLineId} {lines} {ratio} {mirror} {preview} transition={layered ? noTransition : actualTextTransition} transitionEnabled={!mirror || preview} layerEffect={layered ? layerEffect : null} styleIdOverride={styleIdOverride || sceneStyleId} refreshCounter={slideRemountCounter} />
+        {/if}
+    </SlideEffectLayer>
+
     {#if actualSlide?.type === "pdf" && layers.includes("background")}
         <span style="zoom: {1 / ratio};">
             <PdfOutput slide={actualSlide} {currentStyle} transition={slideMediaTransition} />
@@ -456,11 +543,9 @@
             {/if}
         </span>
     {:else if actualSlide && actualSlide?.type !== "pdf"}
-        <SlideContent {outputId} outSlide={actualSlide} isClearing={isSlideClearing} slideData={actualSlideData} currentSlide={actualCurrentSlide} {currentStyle} {animationData} currentLineId={actualCurrentLineId} {lines} {ratio} {mirror} {preview} transition={actualTextTransition} transitionEnabled={!mirror || preview} styleIdOverride={styleIdOverride || sceneStyleId} refreshCounter={slideRemountCounter} />
-
         <!-- metadata -->
         <!-- {#if !layers.includes("!metadata")} -->
-        <Overlay overlay={{ items: currentMetadataItems }} isClearing={isMetadataClearing || isSlideClearing} {outputId} transition={actualTextTransition} styleIdOverride={styleIdOverride || sceneStyleId} />
+        <Overlay overlay={{ items: currentMetadataItems }} isClearing={isMetadataClearing || isSlideClearing} {outputId} transition={isSlideEffect(actualTextTransition.type) ? { ...actualTextTransition, type: "fade" } : actualTextTransition} styleIdOverride={styleIdOverride || sceneStyleId} />
         <!-- {/if} -->
     {/if}
 
