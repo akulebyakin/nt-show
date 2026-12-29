@@ -1413,7 +1413,7 @@
     }
     .main copy {
         opacity: 0.5;
-        padding: 32px 120px;
+        padding: 32px 20px 64px;
         font-size: 0.8em;
         font-style: italic;
         width: 100%;

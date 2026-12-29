@@ -1,7 +1,7 @@
 /*
  * Builds the Bibles that come with NT Show (public/bibles) from freely licensed sources.
  *
- *   node scripts/bibles/build.js <folder for the downloaded sources>
+ *   node scripts/bibles/build.js <folder for the downloaded sources> [only these files, e.g. rst kjv]
  *
  * Only needed when a translation is added or corrected: the result is committed.
  * Every text is cleaned here, so the program only has to read it.
@@ -11,17 +11,18 @@ const path = require("path")
 const zlib = require("zlib")
 const { BOOK_IDS, BOOK_NAMES } = require("./books")
 
+const EBIBLE = "https://ebible.org/Scriptures"
 const SCROLLMAPPER = "https://raw.githubusercontent.com/scrollmapper/bible_databases/master/sources"
 const OPEN_BIBLES = "https://raw.githubusercontent.com/seven1m/open-bibles/master"
 
 const OUTPUT = path.join(__dirname, "..", "..", "public", "bibles")
-const sources = process.argv[2]
+const [sources, ...only] = process.argv.slice(2)
 if (!sources) {
     console.error("Usage: node scripts/bibles/build.js <folder for the downloaded sources>")
     process.exit(1)
 }
 
-async function download(name, url) {
+async function download(name, url, encoding = "utf8") {
     const file = path.join(sources, name)
     if (!fs.existsSync(file)) {
         const response = await fetch(url)
@@ -29,7 +30,7 @@ async function download(name, url) {
         fs.mkdirSync(sources, { recursive: true })
         fs.writeFileSync(file, Buffer.from(await response.arrayBuffer()))
     }
-    return fs.readFileSync(file, "utf8")
+    return fs.readFileSync(file, encoding)
 }
 
 // READING
@@ -74,6 +75,35 @@ async function readUsfx(name) {
             })
         return chapters
     })
+}
+
+// one line for each verse: "JOH 3:16 For God so loved the world"
+const EBIBLE_IDS = { SNG: "SOL", EZK: "EZE", JOL: "JOE", NAM: "NAH", MRK: "MAR", JHN: "JOH", PHP: "PHI", JAS: "JAM", "1JN": "1JO", "2JN": "2JO", "3JN": "3JO" }
+async function readEbible(id) {
+    const text = unzip(await download(`${id}_vpl.zip`, `${EBIBLE}/${id}_vpl.zip`, null), `${id}_vpl.txt`)
+    const books = {}
+    text.split(/\r?\n/).forEach((line) => {
+        const match = line.match(/^\uFEFF?(\w{3}) (\d+):(\d+)(.*)$/)
+        if (!match) return
+        const chapters = (books[match[1]] ||= [])
+        // the text itself stays as it is
+        ;(chapters[match[2] - 1] ||= [])[match[3] - 1] = match[4].trim()
+    })
+    return BOOK_IDS.map((bookId) => Array.from(books[EBIBLE_IDS[bookId] || bookId], (verses) => dropEmptyEnd(Array.from(verses, (a) => a || ""))))
+}
+
+function unzip(zip, name) {
+    let position = zip.readUInt32LE(zip.lastIndexOf("PK\u0005\u0006", undefined, "latin1") + 16)
+    while (zip.readUInt32LE(position) === 0x02014b50) {
+        const [nameLength, extraLength, commentLength] = [28, 30, 32].map((a) => zip.readUInt16LE(position + a))
+        if (zip.toString("utf8", position + 46, position + 46 + nameLength) === name) {
+            const header = zip.readUInt32LE(position + 42)
+            const start = header + 30 + zip.readUInt16LE(header + 26) + zip.readUInt16LE(header + 28)
+            return zlib.inflateRawSync(zip.subarray(start, start + zip.readUInt32LE(position + 20))).toString("utf8")
+        }
+        position += 46 + nameLength + extraLength + commentLength
+    }
+    throw new Error(`${name} is not in the archive`)
 }
 
 const decode = (text) =>
@@ -254,6 +284,8 @@ const noHebrewLetters = (text) => text.replace(/[\u0590-\u05ff]+\.?/g, "")
 // WRITING
 
 function write(id, language, abbreviation, books) {
+    if (only.length && !only.includes(id)) return
+
     const names = BOOK_NAMES[language]
     const bible = { abbreviation, books: books.map((chapters, i) => ({ name: names[i][0], abbreviation: names[i][1], chapters })) }
 
@@ -270,6 +302,10 @@ function write(id, language, abbreviation, books) {
 
 async function build() {
     write("rst", "ru", "RST", await readSynodal())
+
+    write("rusfb", "ru", "БС", await readEbible("rusfb"))
+    write("nsp", "sr", "НСП", await readEbible("srponspc"))
+    write("nsp-latin", "sr-latin", "NSP", await readEbible("srponstl"))
 
     const serbian = await readSerbian()
     write("sr-ek", "sr", "ДК", serbian.ekavian)

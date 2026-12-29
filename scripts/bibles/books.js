@@ -26,6 +26,10 @@ const BOOK_NAMES = {
 }
 BOOK_NAMES["sr-ijek"] = BOOK_NAMES.sr.map(([name, short]) => [name === "Проповедник" ? "Проповједник" : name === "Песма над песмама" ? "Пјесма над пјесмама" : name === "Дела апостолска" ? "Дјела апостолска" : name, name === "Песма над песмама" ? "Пнп" : short])
 
+const LATIN = Object.fromEntries("а:a б:b в:v г:g д:d ђ:đ е:e ж:ž з:z и:i ј:j к:k л:l љ:lj м:m н:n њ:nj о:o п:p р:r с:s т:t ћ:ć у:u ф:f х:h ц:c ч:č џ:dž ш:š".split(" ").map((a) => a.split(":")))
+const toLatin = (text) => text.replace(/[а-џ]/gi, (letter) => (LATIN[letter] ? LATIN[letter] : LATIN[letter.toLowerCase()][0].toUpperCase() + LATIN[letter.toLowerCase()].slice(1)))
+BOOK_NAMES["sr-latin"] = BOOK_NAMES.sr.map((names) => names.map(toLatin))
+
 Object.entries(BOOK_NAMES).forEach(([language, names]) => {
     if (names.length !== 66) throw new Error(`${language}: ${names.length} book names`)
 })
