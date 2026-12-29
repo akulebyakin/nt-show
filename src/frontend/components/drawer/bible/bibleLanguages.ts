@@ -12,10 +12,13 @@ export const OTHER_LANGUAGE = "other"
 type BuiltinBible = { id: string; language: string; name: string; copyright: string }
 
 const PUBLIC_DOMAIN = "Public Domain"
+// the licence asks for this notice and for the full name, and the text may not be changed
+const BIBLICA = "© 2005, 2017 Biblica, Inc. Biblica® Open New Serbian Translation™, CC BY-SA 4.0. “Biblica” is a trademark registered in the United States Patent and Trademark Office by Biblica, Inc. Used with permission."
 
 // Bibles that come with NT Show and work without internet. The first one of a language is the main one.
 export const builtinBibles: BuiltinBible[] = [
     { id: "nt_rst", language: "ru", name: "Синодальный перевод", copyright: PUBLIC_DOMAIN },
+    { id: "nt_rusfb", language: "ru", name: "Библия свободы (черновой перевод)", copyright: PUBLIC_DOMAIN },
     { id: "nt_kjv", language: "en", name: "King James Version", copyright: PUBLIC_DOMAIN },
     { id: "nt_bsb", language: "en", name: "Berean Standard Bible", copyright: PUBLIC_DOMAIN },
     { id: "nt_web", language: "en", name: "World English Bible", copyright: PUBLIC_DOMAIN },
@@ -24,6 +27,8 @@ export const builtinBibles: BuiltinBible[] = [
     { id: "nt_darby", language: "en", name: "Darby Bible", copyright: PUBLIC_DOMAIN },
     { id: "nt_sr-ek", language: "sr", name: "Даничић-Караџић (екавица)", copyright: PUBLIC_DOMAIN },
     { id: "nt_sr-ek-lat", language: "sr", name: "Daničić-Karadžić (ekavica)", copyright: PUBLIC_DOMAIN },
+    { id: "nt_nsp", language: "sr", name: "Biblica® Нови српски превод, слободна права", copyright: BIBLICA },
+    { id: "nt_nsp-latin", language: "sr", name: "Biblica® Novi srpski prevod, slobodna prava", copyright: BIBLICA },
     { id: "nt_sr-ijek", language: "sr", name: "Даничић-Караџић (ијекавица)", copyright: PUBLIC_DOMAIN },
     { id: "nt_sr-ijek-lat", language: "sr", name: "Daničić-Karadžić (ijekavica)", copyright: PUBLIC_DOMAIN }
 ]

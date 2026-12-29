@@ -224,6 +224,7 @@
 
     .title {
         display: flex;
+        flex-shrink: 0;
         justify-content: space-between;
         padding: 14px 20px 6px;
         font-size: 0.8em;

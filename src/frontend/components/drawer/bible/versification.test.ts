@@ -67,6 +67,9 @@ describe("convertReference", () => {
 describe("the Bibles that come with NT Show", () => {
     const bibles: { [id: string]: { versification: VersificationId; language: string } } = {
         rst: { versification: "rsc", language: "ru" },
+        rusfb: { versification: "eng", language: "ru" },
+        nsp: { versification: "srp", language: "sr" },
+        "nsp-latin": { versification: "srp", language: "sr" },
         "sr-ek": { versification: "srp", language: "sr" },
         "sr-ijek": { versification: "srp", language: "sr" },
         kjv: { versification: "eng", language: "en" },
@@ -83,7 +86,8 @@ describe("the Bibles that come with NT Show", () => {
             expect(books.length, id).toBe(66)
             expect(books.flat(2).filter((a) => !a).length, id).toBeLessThan(20)
             expect(
-                books.flat(2).filter((a) => /[<>[\]{}]/.test(a)),
+                // this one has words of the translators in brackets, and its licence does not allow changes
+                books.flat(2).filter((a) => (id.startsWith("nsp") ? /[<>{}]/ : /[<>[\]{}]/).test(a)),
                 id
             ).toEqual([])
         })

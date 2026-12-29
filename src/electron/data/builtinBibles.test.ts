@@ -10,6 +10,10 @@ describe("built-in Bibles", () => {
         expect(verse("nt_rst", 43, 3, 16)?.text).toMatch(/^Ибо так возлюбил Бог мир/)
         expect(verse("nt_sr-ek", 43, 3, 16)?.text).toMatch(/^Јер Богу тако омиле свет/)
         expect(verse("nt_sr-ijek", 43, 3, 16)?.text).toMatch(/свијет/)
+        expect(verse("nt_rusfb", 43, 3, 16)?.text).toMatch(/^Ведь Бог так полюбил мир/)
+        expect(verse("nt_nsp", 43, 3, 16)?.text).toMatch(/^Јер Бог је тако заволео свет/)
+        expect(verse("nt_nsp-latin", 43, 3, 16)?.text).toMatch(/^Jer Bog je tako zavoleo svet/)
+        expect(loadBuiltinBible("nt_nsp-latin", "Name", folder)?.books[42].name).toBe("Jovan")
         ;["nt_kjv", "nt_bsb", "nt_web", "nt_asv", "nt_ylt", "nt_darby"].forEach((id) => expect(verse(id, 43, 3, 16)?.text, id).toMatch(/^[“"]?For God (so|did so)/i))
     })
 
