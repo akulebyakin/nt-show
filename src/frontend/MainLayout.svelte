@@ -49,9 +49,9 @@
 <div class="column">
     {#if !$focusMode}
         <Top {isWindows} />
-    {:else if $os.platform === "darwin"}
-        <!-- the macOS window buttons are here, and the window can be moved by it -->
-        <div class="macBar" />
+    {:else if $os.platform === "darwin" || $os.platform === "linux"}
+        <!-- the window buttons are here, and the window can be moved by it -->
+        <div class="windowBar" />
     {/if}
     <div class="row">
         {#if page === "outputs"}
@@ -188,7 +188,7 @@
         height: 100%;
     }
 
-    .macBar {
+    .windowBar {
         min-height: 56px;
         background-color: var(--primary);
         border-bottom: 1px solid var(--primary-lighter);
