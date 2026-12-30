@@ -132,8 +132,8 @@
         "quick_lyrics_tip": "Paste text or enter manually",
         "quick_lyrics_example_tip": "Enter lyrics or any text here",
         "quick_lyrics_example_text": "Line",
-        "empty": "Empty show",
-        "exists": "Found an existing show with the same name",
+        "empty": "Empty presentation",
+        "exists": "There is already a presentation with this name",
         "slideshow": "Slideshow"
     },
     "preview": {
@@ -481,7 +481,7 @@
     },
     "popup": {
         "choose_music": "Choose music",
-        "show": "New show",
+        "show": "New presentation",
         "select_show": "Select show",
         "select_template": "Select template",
         "select_overlay": "Select overlay",
@@ -634,7 +634,7 @@
     "new": {
         "create": "Create new",
         "show": "New show",
-        "empty_show": "New empty show",
+        "empty_show": "New empty presentation",
         "show_convert": "Convert to show",
         "project": "New project",
         "section": "New section",
@@ -2089,6 +2089,8 @@
         "locked": "The output is locked"
     },
     "nt": {
+        "new_presentation": "New presentation",
+        "new_presentation_tip": "Create a presentation or a song and add it to this playlist",
         "show": "Show",
         "edit": "Editor",
         "reflow": "Text",
