@@ -1,4 +1,7 @@
 <script lang="ts">
+    import { VideoPlayer } from "../media/video/videoPlayer"
+    import { jumpedToMarker } from "../media/inspector/mediaCues"
+    import { getPlacementCss, getRotation } from "../media/inspector/playback"
     import BlurFill from "../media/BlurFill.svelte"
     import { withSettings } from "../helpers/placedMediaData"
     import { onDestroy } from "svelte"
@@ -358,7 +361,7 @@
         pausedByEdit = false
     }
 
-    $: mediaStyleString = `width: 100%;height: 100%;filter: ${mediaStyle.filter || ""};object-fit: ${mediaStyle.fit === "blur" ? "contain" : mediaStyle.fit || "contain"};object-position: ${mediaStyle.fit === "cover" ? mediaStyle.fitOptions?.fitPosition || "center" : "center"};transform: scale(${mediaStyle.flipped ? "-1" : "1"}, ${mediaStyle.flippedY ? "-1" : "1"});`
+    $: mediaStyleString = `${getPlacementCss(mediaStyle, true)}filter: ${mediaStyle.filter || ""};`
 
     onDestroy(() => {
         const cleanupVideo = (el: HTMLVideoElement | null | undefined) => {
@@ -389,7 +392,7 @@
 </script>
 
 {#key mediaPath || showId}
-    <div id={mediaPath || showId} class="media context #media{type === 'player' ? '_player' : ''}_preview" style="flex: 1;overflow: hidden;position: relative;">
+    <div id={mediaPath || showId} class="media context #media{type === 'player' ? '_player' : ''}_preview" style="flex: 1;overflow: hidden;position: relative;{getRotation(mediaStyle) % 180 ? 'container-type: size;' : ''}">
         {#if isStandalone && hasOutputWithoutBackground}
             <FloatingBadge icon="type_foreground" title="preview.standalone" />
         {/if}
@@ -475,9 +478,11 @@
                             style="font-weight: normal;"
                             class="context #video_marker"
                             on:click={() => {
-                                if (!edit) {
-                                    playVideo(marker.time || 0)
-                                }
+                                if (edit) return
+                                if (playingInOutput && type !== "player") {
+                                    VideoPlayer.seekTo(mediaPath, outputId, marker.time || 0)
+                                    jumpedToMarker(mediaPath, marker)
+                                } else playVideo(marker.time || 0)
                             }}
                         >
                             <p style="display: flex;align-items: center;">

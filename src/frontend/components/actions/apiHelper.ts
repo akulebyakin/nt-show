@@ -840,7 +840,7 @@ export function toggleMediaMute() {
     if (!currentBg) return
 
     const isMuted = currentBg.muted !== false
-    setOutput("background", { ...currentBg, muted: !isMuted })
+    setOutput("background", { ...currentBg, muted: !isMuted, keepTime: true })
 }
 
 // AUDIO

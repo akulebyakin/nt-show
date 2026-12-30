@@ -3,6 +3,7 @@
     import type { OutBackground } from "../../../../types/Show"
     import { downloadOnlineMedia, getExtension, getMediaType } from "../../helpers/media"
     import Image from "../../media/Image.svelte"
+    import { getRotation } from "../../media/inspector/playback"
     import Video from "../../media/Video.svelte"
     import MediaLayerSlot from "./MediaLayerSlot.svelte"
 
@@ -72,7 +73,7 @@
             <Video {outputId} {path} syncPath={currentSyncPath || path} bind:video bind:videoData bind:videoTime startAt={data.startAt} {mediaStyle} {animationStyle} {mirror} {fadingOut} {pauseCenter} on:loaded on:ended on:error={reload} />
         </div>
     {:else if type === "image"}
-        <div class="image" style="height: 100%;{animationStyle}">
+        <div class="image" style="height: 100%;{getRotation(mediaStyle) % 180 ? 'container-type: size;' : ''}{animationStyle}">
             <Image path={useAlternative ? path2 : path} {mediaStyle} on:error={reload} on:loaded />
         </div>
     {/if}

@@ -51,6 +51,7 @@
     import { keysToID } from "../helpers/array"
     import Icon from "../helpers/Icon.svelte"
     import { getExtension, getMediaType } from "../helpers/media"
+    import { getInspectorFiles } from "../media/inspector/inspectorData"
     import { resolveRepeat } from "../media/video/videoRepeatData"
     import { getLayoutRef, getSlideHighlightIndexes } from "../helpers/show"
     import { _show } from "../helpers/shows"
@@ -316,6 +317,10 @@
                 let path = $selected.data[0]?.path || $selected.data[0]?.id
                 enabled = !!$media[path]?.favourite
             }
+        },
+        inspector: () => {
+            // online files and streams have no settings of their own
+            if (!getInspectorFiles($selected, null, $activeShow).length) disabled = true
         },
         repeat_video: () => {
             const path = $selected.data[0]?.path || $selected.data[0]?.id || ""

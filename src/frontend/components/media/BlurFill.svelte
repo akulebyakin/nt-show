@@ -4,6 +4,7 @@
     import { onDestroy, onMount } from "svelte"
     import type { MediaStyle } from "../../../types/Main"
     import { DEFAULT_BLUR_AMOUNT, getBlurFillStyle, getCopySize, getCoverCrop, hasBars } from "./blurFill"
+    import { getRotation } from "./inspector/playback"
 
     /** the element that shows the media, its own frames are copied, so the fill is always in step with it */
     export let source: HTMLImageElement | HTMLVideoElement | null | undefined = null
@@ -53,7 +54,8 @@
         const media = followed instanceof HTMLVideoElement ? { width: followed.videoWidth, height: followed.videoHeight } : { width: followed.naturalWidth, height: followed.naturalHeight }
         const screen = { width: container.clientWidth, height: container.clientHeight }
 
-        visible = hasBars(media, screen)
+        const isSideways = getRotation(mediaStyle) % 180 !== 0
+        visible = hasBars(isSideways ? { width: media.height, height: media.width } : media, screen)
         if (!visible || (isVideo && (followed as HTMLVideoElement).readyState < 2)) return
 
         const copy = getCopySize(screen, blurAmount)

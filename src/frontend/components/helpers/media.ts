@@ -428,6 +428,8 @@ export function getMediaStyle(mediaObj: MediaStyle | undefined, currentStyle: St
         softLoop: 0,
         videoType: "",
         cropping: {},
+        fitPosition: "",
+        rotation: 0,
         style: ""
     }
 

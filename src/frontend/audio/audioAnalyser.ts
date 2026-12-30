@@ -6,7 +6,9 @@ import { AudioMultichannel, MultichannelInfo } from "./audioMultichannel"
 import { AudioPlayer } from "./audioPlayer"
 import { AudioProcessor, PitchShiftNode } from "./audioProcessor"
 import { AudioSender } from "./audioSender"
+import { CueNode } from "./cueNode"
 import { MIN_DB } from "./dBUtils"
+import type { MediaChannel } from "../../types/Main"
 import { AudioInputCapture } from "./routing/audioInputCapture"
 import { AudioRoutingManager } from "./routing/audioRoutingManager"
 
@@ -24,6 +26,7 @@ export class AudioAnalyser {
     private static sources: Record<string, AudioNode> = {}
     private static processors: Record<string, PitchShiftNode> = {}
     private static gainNodes: Record<string, GainNode> = {}
+    private static cueNodes: Record<string, CueNode> = {} // NT Show: between the source and its volume
     private static sourceVolumes: Record<string, number> = {}
     private static destinationNodes = new Map<string, GainNode>()
     private static elementSources = new WeakMap<HTMLMediaElement, AudioNode>()
@@ -86,14 +89,14 @@ export class AudioAnalyser {
                 }
             }
             try {
-                if (isShared) oldSource.disconnect(sourceGain)
+                if (isShared) oldSource.disconnect(this.cueNodes[key]?.input || sourceGain)
                 else oldSource.disconnect()
             } catch {}
         }
         try {
             const newSource = this.createSourceNode(audio)
             this.sources[key] = newSource
-            newSource.connect(sourceGain)
+            newSource.connect(this.cueNodes[key]?.input || sourceGain)
         } catch (err) {
             console.error("Could not update media source:", err)
         }
@@ -139,7 +142,12 @@ export class AudioAnalyser {
         const initialVolume = this.sourceVolumes[key] ?? this.sourceVolumes[id] ?? (audio instanceof HTMLMediaElement ? audio.volume : 1.0)
         sourceGain.gain.setValueAtTime(initialVolume, this.ac.currentTime)
 
-        this.sources[key].connect(sourceGain)
+        const cueNode = new CueNode(this.ac)
+        this.cueNodes[key] = cueNode
+
+        this.sources[key].connect(cueNode.input)
+        cueNode.output.connect(sourceGain)
+        if (audio instanceof HTMLMediaElement) this.updateChannels(id)
         sourceGain.connect(processor.input)
 
         const nodeIds = this.getInputNodeIds(id, outputId)
@@ -161,6 +169,37 @@ export class AudioAnalyser {
         }
 
         this.detectAndUpgradeChannels(id, audio)
+    }
+
+    // NT Show: media inspector
+
+    private static getCueNodes(id: string): CueNode[] {
+        return Object.keys(this.cueNodes)
+            .filter((key) => key === id || key.startsWith(`${id}_`))
+            .map((key) => this.cueNodes[key])
+    }
+
+    /** fades the sound without changing its volume */
+    static fadeCue(id: string, to: number, seconds: number, from?: number) {
+        this.getCueNodes(id).forEach((node) => node.fade(to, seconds, from))
+    }
+
+    /** volume and output of the channels of a file */
+    static updateChannels(id: string, channels?: MediaChannel[]) {
+        if (!channels) {
+            // a video from a playlist or a slide has its own settings
+            const settings = get(playingVideos).find((a) => a.path === id)?.settings || get(media)[AudioPlayer.getPath(id)]
+            channels = settings?.channels
+        }
+        const nodes = this.getCueNodes(id)
+        if (!channels?.length) {
+            nodes.forEach((node) => node.setChannels(undefined, 2))
+            return
+        }
+
+        nodes.forEach((node) => node.setChannels(channels, Math.max(2, channels!.length)))
+        const highest = Math.max(...channels.map((a, i) => (a?.to ?? i) + 1))
+        if (highest > this.channels) this.updateChannelCount(highest)
     }
 
     static setSourceVolume(id: string, volume: number, outputId?: string) {
@@ -275,6 +314,8 @@ export class AudioAnalyser {
         } catch {}
 
         delete this.processors[key]
+        const cueNode = this.cueNodes[key]
+        delete this.cueNodes[key]
         delete this.gainNodes[key]
         delete this.sourceVolumes[key]
         delete this.sourceVolumes[id]
@@ -289,8 +330,9 @@ export class AudioAnalyser {
         }
 
         try {
-            if (isShared && targetGainNode) source.disconnect(targetGainNode)
+            if (isShared && targetGainNode) source.disconnect(cueNode?.input || targetGainNode)
             else source.disconnect()
+            cueNode?.dispose()
         } catch {}
     }
 

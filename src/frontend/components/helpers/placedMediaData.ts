@@ -7,7 +7,7 @@
 
 import type { MediaSettings, MediaStyle } from "../../../types/Main"
 
-export const mediaSettingKeys = ["filter", "flipped", "flippedY", "blend", "fit", "speed", "volume", "pitch", "fromTime", "toTime", "softLoop", "videoType", "cropping"] as const
+export const mediaSettingKeys = ["filter", "flipped", "flippedY", "blend", "fit", "speed", "volume", "pitch", "fromTime", "toTime", "softLoop", "videoType", "cropping", "playCount", "playTime", "endBehavior", "retrigger", "delay", "duration", "fitPosition", "rotation", "transition", "fadeIn", "fadeOut", "channels"] as const
 
 export function pickSettings(data: MediaStyle | undefined | null): MediaSettings {
     const settings: any = {}

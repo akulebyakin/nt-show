@@ -16,7 +16,7 @@
     import { custom } from "../../utils/transitions"
     import Draw from "../draw/Draw.svelte"
     import { clone } from "../helpers/array"
-    import { defaultLayers, getCurrentStyle, getMetadata, getOutputLines, getOutputTransitions, getResolution, getSlideFilter, getStyleTemplate, setTemplateStyle } from "../helpers/output"
+    import { defaultLayers, getBackgroundTransition, getCurrentStyle, getMetadata, getOutputLines, getOutputTransitions, getResolution, getSlideFilter, getStyleTemplate, setTemplateStyle } from "../helpers/output"
     import { _show } from "../helpers/shows"
     import Image from "../media/Image.svelte"
     import { resolveRepeat } from "../media/video/videoRepeatData"
@@ -359,6 +359,8 @@
     $: templateBackgroundData = { path: templateBackground, ...($media[templateBackground] || {}), loop: resolveRepeat($media[templateBackground]?.loop, true, $special.backgroundVideoEnd), settings: resolveSettings($media[templateBackground], styleTemplate?.settings?.backgroundSettings) }
     $: backgroundData = templateBackground ? templateBackgroundData : background
 
+    $: backgroundTransition = mirror && (!preview || !!$special.cursorThief) ? transitions.media : getBackgroundTransition(backgroundData, transitions.media, $media)
+
     // remove slide transition when replaced by "standalone" media (drawn below slide)
     const noTransition: Transition = { type: "none", duration: 0, easing: "" }
     $: textTransition = !slide && backgroundData?.isStandalone ? noTransition : transitions.text
@@ -506,7 +508,7 @@
 
     <!-- background -->
     {#if (backgroundData?.isStandalone ? layers.includes("background") || !layers.includes("!standalone") : layers.includes("background")) && !sceneHideLayers && backgroundData}
-        <Background data={backgroundData} {outputId} transition={transitions.media} {currentStyle} {slideFilter} {ratio} animationStyle={animationData.style?.background || ""} {mirror} />
+        <Background data={backgroundData} {outputId} transition={backgroundTransition} {currentStyle} {slideFilter} {ratio} animationStyle={animationData.style?.background || ""} {mirror} />
     {/if}
 
     <!-- colorbars for testing -->
