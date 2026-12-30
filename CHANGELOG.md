@@ -24,6 +24,7 @@ A short summary of what changes in each NT Show version. The same text goes into
 - **Safer windows.** The installed program had two permissions left on that only developers need. Now they are off: the windows and the websites shown on slides cannot be allowed to run system functions themselves, only the main part of the program can. The developer tools can no longer be opened by accident during a service.
 - **Make an event right in the timer window.** "Time until event" no longer stops at "There are no upcoming events": fill in the name, date and time, and the event is added to the calendar together with the timer. When you already have events, choose one from the list, with the nearest first, or press "New event".
 - **No more extra timers in the list.** A new timer is added only when you press "Create". You can open "New timer", look through the settings and close the window, and the list stays as it was.
+- **Safer MIDI from multitrack on a Mac.** NT Show no longer closes by itself when the multitrack player quits or its MIDI device is unplugged. It also finds a player that you open after NT Show, even when you have just restarted NT Show; before, it often did not see the player until the next restart. Signals start to work about 10 seconds after NT Show opens.
 
 ## 0.1.5 — December 28, 2026
 

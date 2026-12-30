@@ -6,6 +6,8 @@
 import JZZ from "jzz"
 import { ToMain } from "../../types/IPC/ToMain"
 import { sendToMain } from "../IPC/main"
+import { isMac } from ".."
+import { getMacInputNames, prepareMidi } from "./midiSystem"
 
 const CHECK_INTERVAL = 2000
 const NOTE_ON = 0x90
@@ -19,8 +21,11 @@ let lastStatus = ""
 
 const openPorts: { [name: string]: any } = {}
 
-export function setMidiCues(data: MidiCuesConfig) {
+export async function setMidiCues(data: MidiCuesConfig) {
     config = data
+    if (config.enabled) await prepareMidi()
+    if (config !== data) return // changed again while waiting
+
     lastStatus = "" // always answer with the current devices
 
     if (checkTimer) clearInterval(checkTimer)
@@ -59,6 +64,8 @@ async function checkDevices() {
 }
 
 async function getInputNames(): Promise<string[]> {
+    if (isMac) return getMacInputNames()
+
     const midi = await JZZ().refresh()
     return midi.info().inputs.map((a: { name: string }) => a.name)
 }
