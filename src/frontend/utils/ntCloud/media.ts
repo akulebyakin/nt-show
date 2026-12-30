@@ -14,7 +14,7 @@ import { destroyMain, receiveToMain, requestMain } from "../../IPC/main"
 import { rtmpStatus } from "../../stores"
 import { getFileName, mediaRefresh } from "../../components/helpers/media"
 import { countFile } from "./syncStats"
-import { isLocalMediaPath, parseCloudPath, parseDownloadedPath, replaceTexts, safeName, toCloudPath, type CloudFile } from "./mediaPaths"
+import { getFileType, isLocalMediaPath, parseCloudPath, parseDownloadedPath, replaceTexts, safeName, toCloudPath, type CloudFile } from "./mediaPaths"
 
 interface SentFile extends CloudFile {
     size: number
@@ -45,6 +45,9 @@ export interface MediaStatus {
     size: number
 }
 
+/** "library": the "NT Cloud" folder in the media library (see library.ts) */
+export type MediaSkip = "video" | "image" | "audio" | "library"
+
 interface Connection {
     url: string
     token: string
@@ -62,6 +65,8 @@ const DOWNLOADS_AT_ONCE = 2
 
 let connection: Connection | null = null
 let enabled = false
+/** what this computer does not send or load */
+let skipped: MediaSkip[] = []
 let folder = ""
 let state: MediaState = { files: {}, pending: {}, wanted: {}, library: {} }
 /** files that exist on this computer, by cloud path */
@@ -133,6 +138,17 @@ export function setMediaEnabled(value: boolean) {
     enabled = value
     updateStatus()
     runTransfers()
+}
+
+export function setMediaSkip(value: MediaSkip[]) {
+    skipped = value
+    updateStatus()
+    runTransfers()
+}
+/** PDF and other files are always synced */
+export function isTypeSynced(path: string) {
+    const type = getFileType(path)
+    return !type || !skipped.includes(type)
 }
 
 export function isSearchNeeded() {
@@ -216,12 +232,15 @@ function offer(path: string, docKey: string) {
 }
 
 function toLoad() {
-    return Object.keys(state.wanted).filter((path) => !loaded.has(path))
+    return Object.keys(state.wanted).filter((path) => !loaded.has(path) && isTypeSynced(path))
+}
+function toSend() {
+    return Object.keys(state.pending).filter(isTypeSynced)
 }
 
 function updateStatus() {
     const files = new Set([...Object.values(state.files).map((a) => a.sha), ...Object.keys(state.wanted).map((path) => parseDownloadedPath(path)?.sha)])
-    ntCloudMedia.update((a) => ({ ...a, files: files.size, toSend: connection?.canSend ? Object.keys(state.pending).length : 0, toLoad: toLoad().length }))
+    ntCloudMedia.update((a) => ({ ...a, files: files.size, toSend: connection?.canSend ? toSend().length : 0, toLoad: toLoad().length }))
 }
 
 // LIBRARY (see library.ts)
@@ -287,8 +306,10 @@ async function sendFiles() {
     let failed = false
 
     try {
-        for (const path of Object.keys(state.pending)) {
+        for (const path of toSend()) {
             if (!current || connection !== current || !enabled || !current.canSend) return
+            // turned off meanwhile
+            if (!isTypeSynced(path)) continue
             // the stream needs the upload speed
             if (isStreaming()) {
                 failed = true
@@ -340,7 +361,7 @@ async function sendFiles() {
         if (connection !== current) scheduleTransfers()
         else {
             if (failed) retryLater()
-            else if (Object.keys(state.pending).length) scheduleTransfers()
+            else if (toSend().length) scheduleTransfers()
         }
     }
 }
@@ -358,6 +379,7 @@ async function loadFiles() {
         while (queue.length && !failed) {
             if (!current || connection !== current || !enabled) return
             const path = queue.shift()!
+            if (!isTypeSynced(path)) continue
             const sha = parseDownloadedPath(path)?.sha || ""
             const result = await requestMain(Main.NT_MEDIA_DOWNLOAD, { url: current.url, token: current.token, sha, path }, undefined, TRANSFER_TIMEOUT)
             if (connection !== current) return
