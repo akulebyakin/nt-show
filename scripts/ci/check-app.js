@@ -48,6 +48,15 @@ async function main() {
         await page.waitForTimeout(4000)
         console.log("✓ main screen with macros")
 
+        if (process.platform === "darwin") {
+            const titleBar = await app.evaluate(({ BrowserWindow }) => {
+                const window = BrowserWindow.getAllWindows().find((a) => a.webContents.getURL().includes("index.html"))
+                return window.getBounds().height - window.getContentBounds().height
+            })
+            if (titleBar) throw new Error(`The Mac title bar takes ${titleBar}px above the interface`)
+            console.log("✓ no title bar above the interface")
+        }
+
         await page.locator("#newShowBtn").click()
         await page.locator("#name").fill("Test song")
         await page.locator(".popup button", { hasText: "Quick lyrics" }).click()
@@ -57,10 +66,14 @@ async function main() {
         console.log("✓ new song")
         await page.screenshot({ path: join(out, "main.png") })
 
-        await page.locator(".top .transfer button").click()
-        await page.locator(".popup .tile", { hasText: "ProPresenter playlist" }).waitFor()
-        await page.locator("#transfer_export").click()
-        await page.locator(".popup .tile", { hasText: "Whole library" }).waitFor()
+        const openExport = async (timeout) => {
+            await page.locator(".top .transfer button").click()
+            await page.locator(".popup .tile", { hasText: "ProPresenter playlist" }).waitFor({ timeout })
+            await page.locator("#transfer_export").click({ timeout })
+            await page.locator(".popup .tile", { hasText: "Whole library" }).waitFor({ timeout })
+        }
+        // the warning about video can come right now, and it takes the place of the open window
+        await openExport(8000).catch(() => openExport())
         await page.screenshot({ path: join(out, "import-export.png") })
         await page.locator(".popup .popup-close").click()
         await page.locator(".popup").waitFor({ state: "detached" })

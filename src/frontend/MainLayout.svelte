@@ -49,6 +49,9 @@
 <div class="column">
     {#if !$focusMode}
         <Top {isWindows} />
+    {:else if $os.platform === "darwin"}
+        <!-- the macOS window buttons are here, and the window can be moved by it -->
+        <div class="macBar" />
     {/if}
     <div class="row">
         {#if page === "outputs"}
@@ -183,6 +186,13 @@
     .column {
         flex-direction: column;
         height: 100%;
+    }
+
+    .macBar {
+        min-height: 56px;
+        background-color: var(--primary);
+        border-bottom: 1px solid var(--primary-lighter);
+        -webkit-app-region: drag;
     }
 
     .row {

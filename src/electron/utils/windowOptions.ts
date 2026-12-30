@@ -4,7 +4,10 @@
 
 import type { BrowserWindowConstructorOptions } from "electron"
 import { join } from "path"
-import { isMac, isProd } from ".."
+import { isProd } from ".."
+
+// not imported from "..": that file loads this one first, so its isMac is still undefined here
+const isMac = process.platform === "darwin"
 
 export const loadingOptions: BrowserWindowConstructorOptions = {
     width: 500,
