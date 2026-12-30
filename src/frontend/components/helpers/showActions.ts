@@ -407,7 +407,10 @@ export function updateOut(showId: string, index: number, layout: LayoutRef[], ex
             const settings = resolveSettings(m?.data, ownSettings)
             const isPlaying = m?.path === outputBg?.path && isSameSettings(settings, outputBg?.settings || pickSettings(m?.data)) && (outputBg?.repeat ?? null) === getPlacedRepeat(bg)
 
-            if (bg && m && !isPlaying) {
+            // the file should start again on every slide it is on, if it was chosen for it
+            const isRestarted = settings.retrigger === "always" && (isSlideBg || data.background === background)
+
+            if (bg && m && (!isPlaying || isRestarted)) {
                 const name = bg.name || get(playerVideos)[bgPath]?.name || removeExtension(getFileName(m.path))
 
                 const outputStyle = get(styles)[get(outputs)[outputId]?.style || ""]
@@ -1350,6 +1353,9 @@ const dynamicValues = {
     video_time: ({ videoData }) => joinTime(secondsToTime(videoData?.currentTime || 0)),
     video_countdown: ({ videoData }) => joinTime(secondsToTime(videoData?.duration > 0 ? videoData.duration - Math.floor(videoData?.currentTime || 0) : 0)),
     video_duration: ({ videoData }) => joinTime(secondsToTime(videoData?.duration || 0)),
+    video_marker: ({ videoData }) => videoData?.marker || "",
+    video_marker_next: ({ videoData }) => videoData?.nextMarker || "",
+    video_marker_countdown: ({ videoData }) => joinTime(secondsToTime(Math.ceil(videoData?.nextMarkerIn || 0))),
 
     // audio
     audio_title: ({ audioPath }) => getMetadata(audioPath).title || removeExtension(getFileName(audioPath)) || "",

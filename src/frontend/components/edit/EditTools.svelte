@@ -3,6 +3,7 @@
     import type { TabsObj } from "../../../types/Tabs"
     import { activeEdit, activeShow, copyPasteEdit, overlays, showsCache, storedEditMenuState, templates } from "../../stores"
     import { getAccess } from "../../utils/profile"
+    import { simpleMode } from "../../utils/simpleMode"
     import Icon from "../helpers/Icon.svelte"
     import T from "../helpers/T.svelte"
     import { clone } from "../helpers/array"
@@ -47,7 +48,7 @@
 
     // is not template or overlay
     $: isShow = !activeId
-    $: tabs.filters.remove = !isShow // TODO: set filters in template / overlay ? ( && $activeEdit.type !== "template")
+    $: tabs.filters.remove = !isShow || $simpleMode // TODO: set filters in template / overlay ? ( && $activeEdit.type !== "template")
     $: tabs.theme.remove = !isShow
     $: tabs.slide.remove = (!isShow && $activeEdit.type !== "template" && $activeEdit.type !== "overlay") || templateTextMode
     $: if ((tabs.slide.remove && active === "slide") || (tabs.filters.remove && active === "filters") || (tabs.theme.remove && active === "theme")) active = "text"

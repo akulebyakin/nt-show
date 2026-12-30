@@ -9,11 +9,10 @@ import { Main } from "../../../types/IPC/Main"
 import { clearMediaCaches, mediaRefresh } from "../../components/helpers/media"
 import { requestMain } from "../../IPC/main"
 import { audioFolders, mediaFolders } from "../../stores"
-import { audioExtensions, imageExtensions, videoExtensions } from "../../values/extensions"
 import { translateText } from "../language"
 import { changedFolder } from "../watchedFolders"
-import { getLibraryPlace, isLoadingFiles, setError, setLibraryFile } from "./media"
-import { safeName } from "./mediaPaths"
+import { getLibraryPlace, isLoadingFiles, isTypeSynced, setError, setLibraryFile } from "./media"
+import { getFileType, safeName } from "./mediaPaths"
 import type { LibraryFile } from "./ops"
 
 type LibraryType = "media" | "audio"
@@ -73,17 +72,9 @@ export function updateLibrary(delay = UPDATE_DELAY) {
     }, delay)
 }
 
-export function getLibraryType(name: string): "image" | "video" | "audio" | null {
-    const extension = name.slice(name.lastIndexOf(".") + 1).toLowerCase()
-    if (audioExtensions.includes(extension)) return "audio"
-    if (videoExtensions.includes(extension)) return "video"
-    if (imageExtensions.includes(extension)) return "image"
-    return null
-}
-
 /** where a file goes; null: nowhere, "wait": not known yet */
 export function sortLibraryFile(file: LibraryFile): { type: LibraryType; isSlidePicture: boolean } | "wait" | null {
-    const type = getLibraryType(file.name)
+    const type = getFileType(file.name)
     if (!type) return null
     if (type === "image" && !file.usedIn && file.age < SETTLE_TIME) return "wait"
     return { type: type === "audio" ? "audio" : "media", isSlidePicture: type === "image" && file.usedIn === "show" }
@@ -111,7 +102,7 @@ async function loadLibrary() {
 
         for (const file of files) {
             const place = sortLibraryFile(file)
-            if (!place) continue
+            if (!place || !isTypeSynced(file.name)) continue
             if (place === "wait") {
                 nextUpdate = Math.min(nextUpdate, SETTLE_TIME)
                 continue
@@ -123,6 +114,8 @@ async function loadLibrary() {
             // the files of songs and playlists are needed first
             while (isLoadingFiles() && options === current) await new Promise((resolve) => setTimeout(resolve, 1000))
             if (options !== current || !current.isEnabled()) return
+            // turned off meanwhile
+            if (!isTypeSynced(file.name)) continue
 
             const name = safeName(file.name)
             const subfolder = place.isSlidePicture ? safeName(translateText("nt_cloud.library_slides")) : ""

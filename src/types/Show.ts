@@ -616,6 +616,14 @@ export interface SceneContent {
 
 // output
 
+/** a moment of a video or sound, the action starts when it is passed */
+export interface MediaMarker {
+    name: string
+    time: number
+    color?: string
+    action?: string
+}
+
 export interface OutBackground {
     id?: ID
     path?: string
@@ -637,6 +645,9 @@ export interface OutBackground {
     folderPath?: string // project media folder
 
     isStandalone?: boolean // standalone background type
+
+    ended?: "black" | "fade_black" // NT Show: it has ended, black is shown instead
+    cut?: boolean // NT Show: remove it without a transition
 
     settings?: MediaSettings // from the place it was started from, the library settings are used if not set
     placed?: PlacedMediaRef

@@ -1,4 +1,5 @@
 <script lang="ts">
+    import { getPlacementCss, getRotation, hasCropping } from "./inspector/playback"
     import { createEventDispatcher, onDestroy } from "svelte"
     import type { MediaStyle } from "../../../types/Main"
     import { currentWindow, media, playingVideoState, renderGroups } from "../../stores"
@@ -27,8 +28,10 @@
     let softLoopVideo: HTMLVideoElement | null = null
     let softLoopOpacity = 0
 
+    // the copied frames are always in the middle
+    $: hasOwnPlace = !!mediaStyle.fitPosition || !!getRotation(mediaStyle) || hasCropping(mediaStyle)
     // a follower mirror paints the renderer's frames instead of decoding again
-    $: groupRendererId = mirror && !$currentWindow ? findGroupRendererId($renderGroups, outputId) : null
+    $: groupRendererId = mirror && !$currentWindow && !hasOwnPlace ? findGroupRendererId($renderGroups, outputId) : null
     $: cloneSource = groupRendererId && $mirrorRegistryTick >= 0 ? getMirrorVideo(mirrorVideoKey(groupRendererId, path)) : null
 
     const mirrorRegistration = new MirrorRegistration()
@@ -211,7 +214,7 @@
         }, 20)
     }
 
-    $: mediaStyleString = `width: 100%;height: 100%;object-fit: ${mediaStyle.fit === "blur" ? "contain" : mediaStyle.fit || "contain"};object-position: ${mediaStyle.fit === "cover" ? mediaStyle.fitOptions?.fitPosition || "center" : "center"};filter: ${mediaStyle.filter || ""};transform: scale(${mediaStyle.flipped ? "-1" : "1"}, ${mediaStyle.flippedY ? "-1" : "1"});mix-blend-mode: ${mediaStyle.blend || "normal"};`
+    $: mediaStyleString = `${getPlacementCss(mediaStyle, true)}filter: ${mediaStyle.filter || ""};mix-blend-mode: ${mediaStyle.blend || "normal"};`
 
     // Soft loop
 
@@ -227,7 +230,7 @@
     $: if (softLoopVideo && softLoopVideo.playbackRate !== safeTargetPlaybackRate) softLoopVideo.playbackRate = safeTargetPlaybackRate
 </script>
 
-<div style="position: relative;display: flex;width: 100%;height: 100%;place-content: center;{animationStyle}">
+<div style="position: relative;display: flex;width: 100%;height: 100%;place-content: center;{getRotation(mediaStyle) % 180 ? 'container-type: size;' : ''}{animationStyle}">
     {#if mediaStyle.fit === "blur"}
         <BlurFill source={cloneSource || video} {mediaStyle} />
     {/if}

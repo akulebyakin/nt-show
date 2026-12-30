@@ -6,6 +6,7 @@
     import { activePopup, activeProject, activeShow, editingProjectTemplate, focusMode, openToolsTab, outputs, projects, projectTemplates, selected, shows, showsCache, slidesOptions, special, styles, templates } from "../../stores"
     import { translateText } from "../../utils/language"
     import { getAccess } from "../../utils/profile"
+    import { simpleMode } from "../../utils/simpleMode"
     import { clone, keysToID, sortByName } from "../helpers/array"
     import { duplicate } from "../helpers/clipboard"
     import { history } from "../helpers/history"
@@ -152,9 +153,9 @@
     $: layoutSlides = layouts?.[activeLayout]?.slides || []
     $: disabledLayouts = !layoutSlides.length || isLocked || !layoutSlides.some((a) => a && currentShow?.slides?.[a.id]?.group !== null && currentShow?.slides?.[a.id]?.group !== ".")
 
-    $: showArrangement = !!activeLayoutData && (multipleLayouts || (!disabledLayouts && !hasReference && !$focusMode))
+    $: showArrangement = !!activeLayoutData && (multipleLayouts || (!disabledLayouts && !hasReference && !$focusMode && !$simpleMode))
 
-    $: canEditArrangement = !!activeLayoutData && !disabledLayouts && !hasReference && !$focusMode
+    $: canEditArrangement = !!activeLayoutData && !disabledLayouts && !hasReference && !$focusMode && !$simpleMode
 
     // SIZE
     // fewer columns = bigger slides, so the slider goes the opposite way

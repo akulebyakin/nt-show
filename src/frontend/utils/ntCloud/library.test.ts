@@ -16,7 +16,7 @@ const file = (char: string, name: string, extra = {}) => ({ sha: sha(char), name
 describe("NT Cloud library", async () => {
     const { Main } = await import("../../../types/IPC/Main")
     const { audioFolders, mediaFolders } = await import("../../stores")
-    const { startMedia, stopMedia, toCloudDoc } = await import("./media")
+    const { ntCloudMedia, fromCloud, setMediaSkip, startMedia, stopMedia, toCloudDoc } = await import("./media")
     const { LIBRARY_FOLDER_ID, sortLibraryFile, startLibrary, stopLibrary, updateLibrary } = await import("./library")
 
     const connection = { url: "https://cloud", token: "t", churchId: "church" }
@@ -54,6 +54,7 @@ describe("NT Cloud library", async () => {
     afterEach(() => {
         stopLibrary()
         stopMedia()
+        setMediaSkip([])
         vi.useRealTimers()
     })
 
@@ -92,6 +93,31 @@ describe("NT Cloud library", async () => {
         files = [file("a", "Snow.mp4")]
         await update()
         expect(toCloudDoc({ path: "/data/NT Cloud/church/media/Snow.mp4" }, "show:1")).toEqual({ path: `ntcloud://${sha("a")}/Snow.mp4` })
+    })
+
+    it("leaves out the types that are turned off, and loads them when they are turned on again", async () => {
+        files = [file("a", "Snow.mp4"), file("b", "Song.mp3")]
+        setMediaSkip(["video"])
+        await update()
+        expect(requests().map((a) => a.name)).toEqual(["Song.mp3"])
+
+        const downloads = () => ipc.requestMain.mock.calls.filter((a) => a[0] === Main.NT_MEDIA_DOWNLOAD).length
+        const uploads = () => ipc.requestMain.mock.calls.filter((a) => a[0] === Main.NT_MEDIA_HASH).length
+        const cloudDoc = { path: `ntcloud://${sha("c")}/Rain.mp4` }
+        const local = fromCloud(cloudDoc)
+        toCloudDoc({ path: "/home/me/Own.mp4" }, "show:1")
+        onDisk.add("/home/me/Own.mp4")
+        await vi.advanceTimersByTimeAsync(5000)
+        expect([downloads(), uploads()]).toEqual([0, 0])
+        expect(get(ntCloudMedia)).toMatchObject({ toSend: 0, toLoad: 0 })
+        // the song itself does not change
+        expect(toCloudDoc(local, "show:2")).toEqual(cloudDoc)
+
+        setMediaSkip([])
+        await update()
+        expect(requests().map((a) => a.name)).toEqual(["Song.mp3", "Snow.mp4"])
+        expect(downloads()).toBeGreaterThan(0)
+        expect(uploads()).toBeGreaterThan(0)
     })
 
     it("does not add a folder again that the user removed", async () => {

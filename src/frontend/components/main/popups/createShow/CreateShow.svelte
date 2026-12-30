@@ -5,6 +5,7 @@
     import { activePopup, activeProject, activeShow, categories, drawerTabsData, formatNewShow, quickTextCache, shows, special, splitLines } from "../../../../stores"
     import { newToast } from "../../../../utils/common"
     import { translateText } from "../../../../utils/language"
+    import { simpleMode } from "../../../../utils/simpleMode"
     import { getNormalizedKey } from "../../../../utils/shortcuts"
     import { customIconsColors } from "../../../../values/customIcons"
     import { clone, sortObject } from "../../../helpers/array"
@@ -58,6 +59,8 @@
     if ($drawerTabsData.shows?.activeSubTab && $categories[$drawerTabsData.shows.activeSubTab]) selectedCategory = cats.find((a) => a.id === $drawerTabsData.shows.activeSubTab)
     // get the category from the active show
     else if ($shows[$activeShow?.id || ""]?.category && $categories[$shows[$activeShow!.id].category!]) selectedCategory = cats.find((a) => a.id === $shows[$activeShow?.id || ""]?.category)
+    // people who come from PowerPoint make presentations
+    else if ($simpleMode && $categories.presentation) selectedCategory = cats.find((a) => a.id === "presentation")
     // set to "Songs" if it exists & nothing else if selected
     else if ($categories.song) selectedCategory = cats.find((a) => a.id === "song")
     // otherwise set to first category
@@ -146,7 +149,8 @@
         let category = selectedCategory?.id?.length ? selectedCategory.id : null
 
         if (sections.length) {
-            convertText({ name: values.name, category, text, origin: values.origin })
+            const noGroups = $simpleMode && category === "presentation" && !/^\[.+\]/m.test(text)
+            convertText({ name: values.name, category, text, origin: values.origin, noGroups })
         } else {
             let show = new ShowObj(false, category)
             show.name = checkName(values.name)

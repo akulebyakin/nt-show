@@ -2,6 +2,7 @@
     import type { Output } from "../../../types/Output"
     import type { LayoutRef } from "../../../types/Show"
     import { activeEdit, activePage, activePopup, activeShow, outLocked, playerVideos, popupData, showsCache } from "../../stores"
+    import { simpleMode } from "../../utils/simpleMode"
     import Icon from "../helpers/Icon.svelte"
     import { refreshOut, setOutput } from "../helpers/output"
     import { OutputHelper } from "../helpers/OutputHelper"
@@ -121,9 +122,11 @@
         </MaterialButton>
     {/if}
 
-    <MaterialButton title={($outLocked ? "nt.unlock_main" : "nt.lock_main") + " [Ctrl+L]"} on:click={toggleMainLock} red={$outLocked}>
-        <Icon id={$outLocked ? "locked" : "unlocked"} size={1.1} white={$outLocked} />
-    </MaterialButton>
+    {#if !$simpleMode || $outLocked}
+        <MaterialButton title={($outLocked ? "nt.unlock_main" : "nt.lock_main") + " [Ctrl+L]"} on:click={toggleMainLock} red={$outLocked}>
+            <Icon id={$outLocked ? "locked" : "unlocked"} size={1.1} white={$outLocked} />
+        </MaterialButton>
+    {/if}
     <MaterialButton
         title="popup.transition"
         on:click={() => {

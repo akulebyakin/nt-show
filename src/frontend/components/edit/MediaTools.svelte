@@ -12,6 +12,7 @@
     import FloatingInputs from "../input/FloatingInputs.svelte"
     import MaterialButton from "../inputs/MaterialButton.svelte"
     import Tabs from "../main/Tabs.svelte"
+    import { openInspector } from "../media/inspector/inspectorData"
     import { VideoPlayer } from "../media/video/videoPlayer"
     import { addFilterString } from "./scripts/textStyle"
     import EditValues from "./tools/EditValues.svelte"
@@ -68,7 +69,7 @@
 
             const newBg = clone(bg)
             modifyFunction(newBg)
-            setOutput("background", newBg, false, outId)
+            setOutput("background", { ...newBg, keepTime: true }, false, outId)
         })
     }
 
@@ -156,6 +157,9 @@
     </div>
 
     <FloatingInputs>
+        {#if mediaType === "video" || mediaType === "image"}
+            <MaterialButton icon="options" title="popup.media_inspector" on:click={() => openInspector([{ path: mediaId, type: mediaType === "video" ? "video" : "image", placed }])} />
+        {/if}
         <MaterialButton icon="reset" title="actions.reset" on:click={reset} />
     </FloatingInputs>
 </div>

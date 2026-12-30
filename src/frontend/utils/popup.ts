@@ -87,6 +87,7 @@ import ServiceCheck from "../components/main/popups/ServiceCheck.svelte"
 import SlideMidi from "../components/main/popups/SlideMidi.svelte"
 import SlideShortcut from "../components/main/popups/SlideShortcut.svelte"
 import SyncFolders from "../components/main/popups/SyncFolders.svelte"
+import MediaInspector from "../components/media/inspector/MediaInspector.svelte"
 import TemplateInfo from "../components/main/popups/TemplateInfo.svelte"
 import TemplateStyleOverrides from "../components/main/popups/TemplateStyleOverrides.svelte"
 import Timecode from "../components/main/popups/Timecode.svelte"
@@ -182,6 +183,7 @@ export const popups: { [key in Popups]: ComponentType } = {
     midi_cues: MidiCues,
     service_check: ServiceCheck,
     timer_drop: TimerDrop,
+    media_inspector: MediaInspector,
     connect: Connect,
     cloud_sync: CloudSync,
     cloud_update: CloudUpdate,

@@ -6,22 +6,22 @@ export const DEFAULT_DICTIONARY = {
     empty: {
         general: "Nothing here",
         project_select: "Select a project",
-        show: "No show selected",
-        shows: "No shows",
+        show: "No presentation selected",
+        shows: "No presentations",
         slides: "No slides",
         search: "No match",
-        backgrounds: "No backgrounds in show",
+        backgrounds: "No backgrounds in the presentation",
         groups: "No groups",
         events: "No events",
         text: "Type something",
         timers: "No timers"
     },
     new: {
-        show: "New show",
+        show: "New presentation",
         project: "New project"
     },
     tabs: {
-        shows: "Shows",
+        shows: "Presentations",
         media: "Media",
         audio: "Audio",
         overlays: "Overlays",
@@ -96,8 +96,8 @@ export const DEFAULT_DICTIONARY = {
     remote: {
         projects: "Projects",
         project: "Project",
-        shows: "Shows",
-        show: "Show",
+        shows: "Presentations",
+        show: "Presentation",
         slide: "Slide",
         lyrics: "Lyrics",
         end: "End",

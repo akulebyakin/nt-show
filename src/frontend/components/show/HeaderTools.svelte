@@ -4,6 +4,7 @@
     import { fade } from "svelte/transition"
     import { activePopup, autoOpenedTimeline, outputs, popupData, showNotesActive, showsCache, special, stageShows } from "../../stores"
     import { translateText } from "../../utils/language"
+    import { simpleMode } from "../../utils/simpleMode"
     import { hasOwnTransitions } from "../../utils/showTransitions"
     import { keysToID, sortByName } from "../helpers/array"
     import { history } from "../helpers/history"
@@ -58,8 +59,12 @@
 
     type Tool = { id: string; icon: string; label: string; isOn: boolean; info?: string; tip?: string; disabled?: boolean; run: () => void }
 
-    let tools: Tool[] = []
-    $: tools = [
+    // known from PowerPoint
+    const SIMPLE_TOOLS = ["transition", "notes"]
+
+    let allTools: Tool[] = []
+    $: tools = $simpleMode ? allTools.filter((a) => SIMPLE_TOOLS.includes(a.id)) : allTools
+    $: allTools = [
         ...(canArrange ? [{ id: "arrangement", icon: "groups", label: "nt.arrangement_edit", isOn: $arrangementOpen, run: () => arrangementOpen.set(!$arrangementOpen) }] : []),
         {
             id: "transition",

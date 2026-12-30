@@ -4,11 +4,26 @@
 
 import type { BrowserWindowConstructorOptions } from "electron"
 import { join } from "path"
-import { isProd } from ".."
+import { isProd } from "./env"
 
-// not imported from "..": that file loads this one first, so its isMac is still undefined here
+// not imported from "..": that file loads this one first, so its values are still undefined here
 const isMac = process.platform === "darwin"
 const isLinux = process.platform === "linux"
+
+// the same for every window: pages reach the computer only through the preload script
+const secureDefaults = {
+    devTools: !isProd,
+    nodeIntegration: false,
+    contextIsolation: true
+}
+// the preload script loads streamLink.ts, which needs "require" and a native module
+const preloadOptions = {
+    ...secureDefaults,
+    preload: join(__dirname, "..", "preload"),
+    sandbox: false,
+    // calendars, RSS, YouTube titles, HTTP actions etc. are loaded from sites that do not send CORS headers
+    webSecurity: false
+}
 
 export const loadingOptions: BrowserWindowConstructorOptions = {
     width: 500,
@@ -19,8 +34,8 @@ export const loadingOptions: BrowserWindowConstructorOptions = {
     resizable: false,
     frame: false,
     webPreferences: {
-        nodeIntegration: true,
-        contextIsolation: false
+        ...secureDefaults,
+        preload: join(__dirname, "..", "simplePreload.js") // a sandboxed preload needs the file extension
     }
 }
 
@@ -33,11 +48,7 @@ export const mainOptions: BrowserWindowConstructorOptions = {
     trafficLightPosition: { x: 16, y: 21 }, // mac buttons, vertically centered in the 56px top bar
     show: false,
     webPreferences: {
-        preload: join(__dirname, "..", "preload"), // browser - node communication
-        devTools: !isProd, // enable dev tools in dev
-        webSecurity: isProd, // access local files in dev
-        nodeIntegration: !isProd,
-        contextIsolation: true,
+        ...preloadOptions,
         allowRunningInsecureContent: false,
         webviewTag: true, // website item
         backgroundThrottling: false, // allow "timers" to run in background
@@ -65,11 +76,7 @@ export const outputOptions: BrowserWindowConstructorOptions = {
     // roundedCorners: false, // disable rounded corners on mac
     // thickFrame: false, // remove window shadow and window animations on Windows
     webPreferences: {
-        preload: join(__dirname, "..", "preload"),
-        webSecurity: isProd,
-        nodeIntegration: !isProd,
-        sandbox: false, // the preload maps the shared-memory frame ring (streamPort.ts) with a native module
-        contextIsolation: true,
+        ...preloadOptions,
         allowRunningInsecureContent: false,
         webviewTag: true,
         backgroundThrottling: false,
@@ -85,8 +92,8 @@ export const screenIdentifyOptions: BrowserWindowConstructorOptions = {
     skipTaskbar: true,
     hasShadow: false,
     webPreferences: {
-        nodeIntegration: !isProd,
-        contextIsolation: false
+        ...secureDefaults,
+        preload: join(__dirname, "..", "simplePreload.js") // a sandboxed preload needs the file extension
     }
 }
 
@@ -96,11 +103,7 @@ export const exportOptions: BrowserWindowConstructorOptions = {
     modal: true,
     frame: false,
     webPreferences: {
-        preload: join(__dirname, "..", "preload"),
-        webSecurity: isProd,
-        nodeIntegration: !isProd,
-        // contextIsolation: true,
-        // enableRemoteModule: false,
+        ...preloadOptions,
         autoplayPolicy: "no-user-gesture-required"
     }
 }
@@ -111,10 +114,7 @@ export const captureOptions: BrowserWindowConstructorOptions = {
     frame: false,
     skipTaskbar: true,
     webPreferences: {
-        preload: join(__dirname, "..", "preload"),
-        webSecurity: isProd,
-        nodeIntegration: !isProd,
-        contextIsolation: true,
+        ...preloadOptions,
         allowRunningInsecureContent: false,
         webviewTag: true,
         backgroundThrottling: false,
