@@ -7,6 +7,7 @@
     import { destroyMain, receiveToMain, requestMain, sendMain } from "../../../IPC/main"
     import { drawerTabsData, labelsDisabled, media, mediaFolders, providerConnections, special } from "../../../stores"
     import { getAccess } from "../../../utils/profile"
+    import { changedFolder } from "../../../utils/watchedFolders"
     import { keysToID, sortObject } from "../../helpers/array"
     import { addDrawerFolder } from "../../helpers/dropActions"
     import Icon from "../../helpers/Icon.svelte"
@@ -25,7 +26,7 @@
 
     let allCount = 0
     let folderLengths: { [key: string]: number } = {}
-    $: if (foldersList.length) getCounts()
+    $: if (foldersList.length || $changedFolder) getCounts()
     async function getCounts() {
         const folderPaths = foldersList.map((a) => a.path || "")
         const data = keysToID((await requestMain(Main.READ_FOLDER, { path: folderPaths })) || {})
@@ -75,7 +76,7 @@
         return sortObject(categories, "name").map((a) => {
             const type = a.mediaType
             const option = type ? { title: `clock.type: <b>preview.${type}</b>`, icon: `type_${type}`, style: "opacity: 0.6;" } : null
-            return { id: a.id, label: a.name, icon: a.icon || "folder", option, count: lengths[a.path], boxedIcon: true }
+            return { id: a.id, label: a.name, title: a.cloud ? "nt_cloud.library_tip" : "", icon: a.icon || "folder", option, count: lengths[a.path], boxedIcon: true }
         })
     }
 
