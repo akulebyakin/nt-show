@@ -28,6 +28,8 @@
     import DropArea from "../system/DropArea.svelte"
     import SelectElem from "../system/SelectElem.svelte"
     import { clipboardToProject, isProjectLinked } from "./project"
+    import ServicePart from "./ServicePart.svelte"
+    import { isServicePart } from "./servicePart"
 
     export let tree: Tree[]
     export let isTemplate: boolean = false
@@ -132,7 +134,7 @@
 
     $: projectSelectData = projectItemsList.map((show, index) => (typeof show === "object" ? { ...show, name: show.name || removeExtension(getFileName(show.id)), index } : null))
 
-    let splittedProjectsList: { color: string; items: ProjectShowRef[] }[] = []
+    let splittedProjectsList: { color: string; items: ProjectShowRef[]; isPart?: boolean }[] = []
     $: if (projectItemsList) splitProjectItemsToSections()
     function splitProjectItemsToSections() {
         splittedProjectsList = []
@@ -153,6 +155,7 @@
             if (currentType === "image" || currentType === "video") currentType = "image"
 
             if (!splittedProjectsList.at(-1)) newSection()
+            else if (isServicePart(projectItemsList, index)) newSection()
             else if (currentType === "section" && (a.color || previousType === "section" || nextType === "section")) newSection()
             else if (currentType !== "section" && previousType !== "section" && projectItemsList[index - 2]?.type !== "section" && currentType !== previousType) {
                 if (splittedProjectsList.at(-1)?.color === "") newSection()
@@ -163,7 +166,7 @@
             splittedProjectsList.at(-1)!.items.push(a)
 
             function newSection() {
-                splittedProjectsList.push({ color: a.color || "", items: [] })
+                splittedProjectsList.push({ color: a.color || "", items: [], isPart: isServicePart(projectItemsList, index) })
             }
         })
     }
@@ -206,7 +209,7 @@
     }
     $: query = filter.trim()
     $: visibleSections = splittedProjectsList.map((section) => filterSection(section, query)).filter((a) => a.items.length)
-    function filterSection(section: { color: string; items: ProjectShowRef[] }, search: string) {
+    function filterSection(section: { color: string; items: ProjectShowRef[]; isPart?: boolean }, search: string) {
         if (!search) return section
         const items = section.items.filter((a) => a.type !== "DIVIDER" && matchesSearch(((a.type || "show") === "show" ? $shows[a.id]?.name : $overlays[a.id]?.name) || a.name || removeExtension(getFileName(a.id)), search))
         // the heading stays above what is found in it
@@ -316,11 +319,24 @@
                                 <div class="divider"></div>
                             {:else}
                                 <SelectElem id="show" dropAbove={isFirst} triggerOnHover data={projectSelectData[index]} shiftRange={projectSelectData} {fileOver} borders={show.type === "show_placeholder" ? "all" : "edges"} trigger="column" draggable={!isLocked} selectable={!isLocked}>
-                                    {#if show.type === "section"}
+                                    {#if show.type === "section" && splittedItemsList.isPart}
+                                        <ServicePart
+                                            {show}
+                                            {isActive}
+                                            action={triggerAction}
+                                            timeLeft={sectionTime > 0 && closestTime === sectionTime ? sectionTime : 0}
+                                            class={projectReadOnly || isLocked ? "" : "context #project_section"}
+                                            on:click={(e) => {
+                                                if (e.detail.ctrl) return
+                                                if ($focusMode) activeFocus.set({ id: show.id, index, type: show.type })
+                                                else activeShow.set({ ...show, index })
+                                            }}
+                                        />
+                                    {:else if show.type === "section"}
                                         <MaterialButton
                                             {isActive}
                                             class="section {projectReadOnly || isLocked ? '' : `context #project_section ${show.color ? 'color-border' : ''}`}"
-                                            style="--section-color: {getCalmColor(show.color) || 'var(--control-hover)'};--section-text: {show.color ? '#ffffff' : 'var(--text)'};"
+                                            style="--section-line: {show.color ? getCalmColor(show.color) : 'var(--primary-lighter)'};{(triggerAction && $actions[triggerAction]) || isActive || (isCollapsed && splittedItemsList.items.length > 1) ? 'padding-inline-end: 30px !important;' : ''}"
                                             on:click={(e) => {
                                                 if (e.detail.ctrl) return
                                                 if ($focusMode) activeFocus.set({ id: show.id, index, type: show.type })
@@ -562,23 +578,39 @@
         outline-offset: -2px;
     }
 
-    /* section title: a solid bar in its color */
+    /* section title: a small caption with a thin line in its color */
+    .listSection:not(:first-child) :global(button.section) {
+        margin-top: 6px;
+    }
     .listSection :global(button.section) {
         justify-content: flex-start !important;
+        gap: 8px;
         min-height: 24px;
-        padding: 0 14px !important;
+        padding: 0 14px;
 
         font-size: 11px !important;
         font-weight: 700;
         letter-spacing: 0.04em;
-        text-transform: uppercase;
-        color: var(--section-text) !important;
-        background-color: var(--section-color) !important;
+        background-color: transparent !important;
         border: none !important;
         box-shadow: none !important;
     }
+    .listSection :global(button.section p) {
+        margin: 0;
+    }
+    .listSection :global(button.section::after) {
+        content: "";
+        flex: 1;
+        min-width: 12px;
+        height: 1px;
+        background-color: var(--section-line);
+    }
+    .listSection :global(button.section:not(.isActive):hover) {
+        background-color: var(--hover) !important;
+    }
     .listSection :global(button.section.isActive) {
-        box-shadow: inset 0 0 0 2px rgb(255 255 255 / 0.6) !important;
+        background-color: var(--row-selected) !important;
+        box-shadow: inset 0 0 0 1px var(--row-outline) !important;
     }
 
     .list :global(.section) {
