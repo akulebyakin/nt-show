@@ -2596,6 +2596,14 @@
         "transition_scope_all": "Everywhere",
         "transition_mixed": "The slides have different transitions. Your choice will be set for all of them.",
         "transition_own": "This presentation has its own transitions, so this choice does not change it.",
-        "transition_use_common": "Use it here too"
+        "transition_use_common": "Use it here too",
+        "arrangement_edit": "Order of the parts",
+        "slideshow": "Change slides by themselves",
+        "seconds_short": "s",
+        "show_on": "Where to show",
+        "show_on_screens": "On the screens",
+        "show_on_all": "All screens",
+        "show_on_mixed": "The slides go to different screens",
+        "timeline": "Timeline"
     }
 }
