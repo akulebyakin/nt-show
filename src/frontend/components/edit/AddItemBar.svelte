@@ -4,6 +4,7 @@
     import type { ItemType } from "../../../types/Show"
     import { activeEdit, activePopup, dictionary, selected } from "../../stores"
     import { translateText } from "../../utils/language"
+    import { simpleMode } from "../../utils/simpleMode"
     import Icon from "../helpers/Icon.svelte"
     import { addItem } from "./scripts/itemHelpers"
 
@@ -18,6 +19,8 @@
         { id: "timer", label: "items.timer" },
         { id: "ticker", label: "nt.item_ticker" }
     ]
+    // the same as on the "Insert" tab in PowerPoint
+    const simpleItems = [...mainItems.filter((a) => ["text", "shape", "media"].includes(a.id)), { id: "table", label: "items.table" }]
     const moreItems = [
         { id: "clock", icon: "clock" },
         { id: "table", icon: "grid" },
@@ -64,24 +67,26 @@
 
 <div class="bar">
     <div class="items">
-        {#each mainItems as item}
+        {#each $simpleMode ? simpleItems : mainItems as item}
             <button disabled={isLocked} on:click={() => add(item.id)}>{translateText(item.label, $dictionary)}</button>
         {/each}
 
-        <div class="more">
-            <button disabled={isLocked} aria-expanded={moreOpen} on:click={() => (moreOpen = !moreOpen)}>{translateText("nt.more", $dictionary)}</button>
+        {#if !$simpleMode}
+            <div class="more">
+                <button disabled={isLocked} aria-expanded={moreOpen} on:click={() => (moreOpen = !moreOpen)}>{translateText("nt.more", $dictionary)}</button>
 
-            {#if moreOpen}
-                <div class="menu">
-                    {#each moreItems as item}
-                        <button on:click={() => add(item.id)}>
-                            <Icon id={item.icon} white />
-                            {translateText("items." + item.id, $dictionary)}
-                        </button>
-                    {/each}
-                </div>
-            {/if}
-        </div>
+                {#if moreOpen}
+                    <div class="menu">
+                        {#each moreItems as item}
+                            <button on:click={() => add(item.id)}>
+                                <Icon id={item.icon} white />
+                                {translateText("items." + item.id, $dictionary)}
+                            </button>
+                        {/each}
+                    </div>
+                {/if}
+            </div>
+        {/if}
     </div>
 
     <slot />

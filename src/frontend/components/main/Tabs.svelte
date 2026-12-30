@@ -28,7 +28,7 @@
         checkOverflow()
     }
 
-    $: firstOverflowIndex = Object.values(tabs).findIndex((a) => a.overflow)
+    $: firstOverflowIndex = Object.values(tabs).findIndex((a) => a.overflow && !a.remove)
     export let overflowHidden = true
 
     onMount(checkOverflow)

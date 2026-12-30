@@ -1,16 +1,16 @@
 <script lang="ts">
-    import type { SettingsTabs } from "../../../types/Tabs"
     import { activePage, activeProfile, focusMode, profiles, settingsTab } from "../../stores"
+    import { simpleMode } from "../../utils/simpleMode"
+    import { isHiddenSetting } from "../../utils/simpleModeParts"
     import { settingsTabIcons, settingsTabs } from "../../values/tabs"
     import { clone } from "../helpers/array"
     import Icon from "../helpers/Icon.svelte"
     import T from "../helpers/T.svelte"
     import Button from "../inputs/Button.svelte"
 
-    let activeTabs: SettingsTabs[] = []
     $: profile = $profiles[$activeProfile || ""]
-    $: if (profile) activeTabs = clone(settingsTabs).filter((tabId) => profile.access.settings?.[tabId] !== "none")
-    else activeTabs = clone(settingsTabs)
+    $: allowedTabs = profile ? clone(settingsTabs).filter((tabId) => profile.access.settings?.[tabId] !== "none") : clone(settingsTabs)
+    $: activeTabs = $simpleMode ? allowedTabs.filter((tabId) => !isHiddenSetting(tabId)) : allowedTabs
 
     function keydown(e: KeyboardEvent) {
         if (e.target?.closest?.(".edit") || e.ctrlKey || e.metaKey) return
@@ -23,7 +23,7 @@
 
             nextTab = Math.min(activeTabs.length - 1, currentTabIndex + 1)
 
-            if ((currentTabIndex + 1 >= activeTabs.length || $settingsTab === "profiles") && !activeTabs.includes("profiles")) {
+            if ((currentTabIndex + 1 >= activeTabs.length || $settingsTab === "profiles") && !activeTabs.includes("profiles") && !$simpleMode) {
                 settingsTab.set("profiles")
                 return
             }

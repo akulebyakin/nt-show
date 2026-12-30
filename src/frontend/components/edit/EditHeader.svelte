@@ -1,6 +1,7 @@
 <script lang="ts">
     import { fade } from "svelte/transition"
     import { activeEdit, activePopup, editMode, groups, showsCache, slideNotesActive, special, templates } from "../../stores"
+    import { simpleMode } from "../../utils/simpleMode"
     import Icon from "../helpers/Icon.svelte"
     import T from "../helpers/T.svelte"
     import MaterialButton from "../inputs/MaterialButton.svelte"
@@ -70,17 +71,19 @@
                         <p><T id="items.slide_notes" /></p>
                     </MaterialButton>
 
-                    <div class="DIVIDER"></div>
+                    {#if !$simpleMode}
+                        <div class="DIVIDER"></div>
 
-                    <MaterialButton title="timeline.toggle_timeline" on:click={() => special.update((a) => ({ ...a, slideTimelineActive: !a.slideTimelineActive }))}>
-                        <Icon id="timeline" white={!$special.slideTimelineActive} />
+                        <MaterialButton title="timeline.toggle_timeline" on:click={() => special.update((a) => ({ ...a, slideTimelineActive: !a.slideTimelineActive }))}>
+                            <Icon id="timeline" white={!$special.slideTimelineActive} />
 
-                        {#if $special.slideTimelineActive}
-                            <Icon id="check" size={0.7} white />
-                        {/if}
+                            {#if $special.slideTimelineActive}
+                                <Icon id="check" size={0.7} white />
+                            {/if}
 
-                        <p><T id="timeline.toggle_timeline" /></p>
-                    </MaterialButton>
+                            <p><T id="timeline.toggle_timeline" /></p>
+                        </MaterialButton>
+                    {/if}
 
                     <!-- <div class="DIVIDER"></div> -->
 

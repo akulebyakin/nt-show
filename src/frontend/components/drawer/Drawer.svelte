@@ -9,6 +9,8 @@
     import { getNormalizedKey, shouldOpenReplace } from "../../utils/shortcuts"
     import { isTypingTarget } from "../../utils/shortcutsHelper"
     import { binTabs, getActiveBinTab, openBinTab, type BinTab } from "../../utils/binTabs"
+    import { simpleMode } from "../../utils/simpleMode"
+    import { isHiddenBinTab } from "../../utils/simpleModeParts"
     import { viewMode } from "../../utils/viewModes"
     import Content from "../drawer/Content.svelte"
     import Navigation from "../drawer/Navigation.svelte"
@@ -129,7 +131,7 @@
 
     $: activeBinTab = getActiveBinTab($activeDrawerTab, $drawerTabsData[$activeDrawerTab]?.activeSubTab)
     $: activeTab = activeBinTab?.id
-    $: visibleTabs = binTabs.filter((a) => $drawerTabsData[a.drawerTab]?.enabled !== false && getAccess(a.drawerTab).global !== "none" && (!$focusMode || !hiddenInFocusMode.includes(a.id)))
+    $: visibleTabs = binTabs.filter((a) => $drawerTabsData[a.drawerTab]?.enabled !== false && getAccess(a.drawerTab).global !== "none" && (!$focusMode || !hiddenInFocusMode.includes(a.id)) && (!$simpleMode || !isHiddenBinTab(a.id)))
     function openTab(tab: BinTab) {
         if (activeTab === tab.id) return
 
@@ -147,7 +149,8 @@
 
     // details of the selected item, only open from the start where they are needed all the time
     const infoOpenByDefault = ["scripture", "calendar"]
-    $: infoOpen = $special.ntBinInfo?.[$activeDrawerTab] ?? infoOpenByDefault.includes($activeDrawerTab)
+    $: infoHidden = $simpleMode && !infoOpenByDefault.includes($activeDrawerTab)
+    $: infoOpen = !infoHidden && ($special.ntBinInfo?.[$activeDrawerTab] ?? infoOpenByDefault.includes($activeDrawerTab))
     function toggleInfo() {
         // when closed, the click opens the bin
         const open = height <= minHeight ? true : !infoOpen
@@ -309,9 +312,11 @@
                 </button>
             {/if}
 
-            <button class="tab iconOnly" class:active={infoOpen && height > minHeight} data-title={translateText("nt.bin_info", $dictionary)} on:click={toggleInfo}>
-                <Icon id="info" size={1.1} white />
-            </button>
+            {#if !infoHidden}
+                <button class="tab iconOnly" class:active={infoOpen && height > minHeight} data-title={translateText("nt.bin_info", $dictionary)} on:click={toggleInfo}>
+                    <Icon id="info" size={1.1} white />
+                </button>
+            {/if}
         </div>
     </div>
 
