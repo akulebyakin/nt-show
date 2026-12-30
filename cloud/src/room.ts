@@ -4,7 +4,7 @@
 // Changed documents are copied to R2 a minute later as a backup.
 
 import { DurableObject } from "cloudflare:workers"
-import { applyOps, diffDoc, docHash, isDocKind, normalizeDoc, pathId, stableStringify, type ClientMessage, type DocKind, type DocMeta, type Op, type PresenceUser, type ServerMessage } from "../../src/frontend/utils/ntCloud/ops"
+import { applyOps, diffDoc, docHash, isDocKind, normalizeDoc, pathId, stableStringify, type ClientMessage, type DocKind, type DocMeta, type LibraryFile, type Op, type PresenceUser, type ServerMessage } from "../../src/frontend/utils/ntCloud/ops"
 import type { Env } from "./index"
 import { storeMedia, type StoredMedia } from "./media"
 import { createUploadTables, finishUpload, savePart, startUpload, uploadTarget, type PartTarget } from "./uploads"
@@ -124,6 +124,7 @@ export class ChurchRoom extends DurableObject<Env> {
             this.sql.exec("INSERT INTO meta (k, v) VALUES ('catalog', ?) ON CONFLICT(k) DO UPDATE SET v = excluded.v", JSON.stringify(catalog))
             return json({ ok: true })
         }
+        if (path === "/media" && request.method === "GET") return json({ files: await this.mediaLibrary(member.churchId) })
         if (path === "/index" && request.method === "GET") return json({ docs: this.index(), users: this.presence() })
 
         const match = path.match(/^\/docs\/([a-z]+)\/([^/]+)$/)
@@ -202,27 +203,17 @@ export class ChurchRoom extends DurableObject<Env> {
             catalog: () => room.catalog(),
             online: () => room.presence().map((u) => ({ name: u.name, device: u.deviceName, live: u.live || undefined, activeShow: u.activeShow })),
             mediaExists: async (sha) => !!(await room.env.BUCKET.head(`churches/${member.churchId}/media/${sha}`)),
-            async mediaFiles() {
-                const prefix = `churches/${member.churchId}/media/`
-                const files: CloudMedia[] = []
-                let cursor: string | undefined
-                // up to 5 000 files is plenty for a church; R2 lists 1 000 at a time
-                for (let page = 0; page < 5; page++) {
-                    // `include` is supported by R2 but missing in older workers-types
-                    const options = { prefix, cursor, include: ["customMetadata"] }
-                    const list = await room.env.BUCKET.list(options as R2ListOptions)
-                    list.objects.forEach((o) => files.push({ sha: o.key.slice(prefix.length), name: o.customMetadata?.name || "", size: o.size, uploaded: o.uploaded.getTime() }))
-                    if (!list.truncated) break
-                    cursor = list.cursor
-                }
-                return files
-            },
+            mediaFiles: () => room.mediaFiles(member.churchId),
             putMedia: (source, name, contentType, max) => room.putMedia(member, source, name, contentType, max),
             async startUpload(name, contentType, size) {
                 const upload = await startUpload(room.sql, room.env.BUCKET, member, name, contentType, size)
                 return { ...upload, url: `${origin}/api/uploads/${member.churchId}/${upload.id}` }
             },
-            finishUpload: (id) => finishUpload(room.sql, room.env.BUCKET, member, id),
+            async finishUpload(id) {
+                const finished = await finishUpload(room.sql, room.env.BUCKET, member, id)
+                if (!("error" in finished)) room.broadcast({ type: "media" }, null)
+                return finished
+            },
             async queueImport(item) {
                 const id = await insertInbox(room.env, member, item)
                 return { id, computers: await room.inboxChanged() }
@@ -234,7 +225,37 @@ export class ChurchRoom extends DurableObject<Env> {
 
     /** stores a media file (also from the Telegram bot): hashed here, where a request gets 30 s of CPU, not in the Worker (10 ms on the free plan) */
     async putMedia(member: MemberInfo, source: ReadableStream<Uint8Array> | ArrayBuffer, name: string, contentType: string, max: number): Promise<StoredMedia> {
-        return storeMedia(this.env.BUCKET, source, { churchId: member.churchId, name, contentType, by: member.memberName, max })
+        const stored = await storeMedia(this.env.BUCKET, source, { churchId: member.churchId, name, contentType, by: member.memberName, max })
+        this.broadcast({ type: "media" }, null)
+        return stored
+    }
+
+    /** the media files of the church in R2 */
+    async mediaFiles(churchId: string): Promise<CloudMedia[]> {
+        const prefix = `churches/${churchId}/media/`
+        const files: CloudMedia[] = []
+        let cursor: string | undefined
+        // up to 5 000 files is plenty for a church; R2 lists 1 000 at a time
+        for (let page = 0; page < 5; page++) {
+            // `include` is supported by R2 but missing in older workers-types
+            const options = { prefix, cursor, include: ["customMetadata"] }
+            const list = await this.env.BUCKET.list(options as R2ListOptions)
+            list.objects.forEach((o) => files.push({ sha: o.key.slice(prefix.length), name: o.customMetadata?.name || "", size: o.size, uploaded: o.uploaded.getTime() }))
+            if (!list.truncated) break
+            cursor = list.cursor
+        }
+        return files
+    }
+
+    /** the same files for the "NT Cloud" folder of the media library, and where each one is used */
+    async mediaLibrary(churchId: string): Promise<LibraryFile[]> {
+        const shows = new Set<string>()
+        const projects = new Set<string>()
+        const rows = this.sql.exec<{ kind: string; json: string }>("SELECT kind, json FROM docs WHERE kind IN ('show', 'project') AND deleted = 0 AND json LIKE '%ntcloud://%'")
+        for (const row of rows) for (const match of row.json.matchAll(/ntcloud:\/\/([a-f0-9]{64})\//g)) (row.kind === "show" ? shows : projects).add(match[1])
+
+        const now = Date.now()
+        return (await this.mediaFiles(churchId)).filter((a) => a.name).map(({ sha, name, size, uploaded }) => ({ sha, name, size, age: Math.max(0, now - uploaded), usedIn: projects.has(sha) ? "project" : shows.has(sha) ? "show" : null }))
     }
 
     /** parts of a big file (uploads.ts): the Worker streams them to R2 itself */

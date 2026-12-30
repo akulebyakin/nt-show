@@ -37,6 +37,7 @@
 
     let profile = getAccess("projects")
     let readOnly = profile.global === "read"
+    const canCreateShow = getAccess("shows").global !== "read"
 
     // autoscroll
     let scrollElem: HTMLElement | undefined
@@ -167,10 +168,6 @@
         })
     }
 
-    // function createShow() {
-    //     activePopup.set("show")
-    //     openDrawer("shows")
-    // }
     function openSearch(page: string) {
         openDrawer(page)
         triggerFunction("drawer_search")
@@ -468,19 +465,14 @@
     {#if addMenuOpen}
         <!-- new show, new media, new PDF/PPT?, new scripture, new section -->
         <div class="addMenu" transition:fade={{ duration: 80 }} role="none" on:click={() => (addMenuOpen = false)}>
-            <!-- createShow -->
-            <MaterialButton variant="outlined" icon="slide" title="tooltip.show" on:click={() => openSearch("shows")}>
-                <div class="label">
-                    <p><T id="formats.show" /></p>
-                    <!-- <p class="description" data-title={translateText("tabs.shows_info")}><T id="tabs.shows_info" /></p> -->
-                </div>
-
-                <div class="actionType">
-                    <Icon id="search" size={0.7} white />
-                </div>
-            </MaterialButton>
-
-            {#if isTemplate}
+            <!-- a new show goes into the open playlist, never into a template: that one has placeholders -->
+            {#if !isTemplate}
+                <MaterialButton variant="outlined" icon="slide" title="nt.new_presentation_tip" disabled={!canCreateShow} on:click={() => activePopup.set("show")}>
+                    <div class="label">
+                        <p><T id="nt.new_presentation" /></p>
+                    </div>
+                </MaterialButton>
+            {:else}
                 <MaterialButton variant="outlined" icon="slide" title="new.placeholder" on:click={addShowPlaceholder} white>
                     <div class="label">
                         <p><T id="new.placeholder" /></p>
