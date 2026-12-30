@@ -491,6 +491,7 @@ export type Popups =
     | "lightkey"
     | "midi_cues"
     | "service_check"
+    | "timer_drop"
     | "connect"
     | "cloud_sync"
     | "cloud_update"

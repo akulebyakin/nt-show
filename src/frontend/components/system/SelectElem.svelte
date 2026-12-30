@@ -343,7 +343,7 @@
     on:contextmenu={contextmenu} -->
     <!-- TODO: validateDrop(id, $selected.id, true) -->
     {#if trigger && (dragActive || fileOver)}
-        <div id={thisId} class="trigger {trigger} {dragover ? dragover : ''}" style="flex-direction: {trigger};" on:dragleave={stopDrag}>
+        <div id={thisId} class="trigger {trigger} {dragover ? dragover : ''}" class:wideCenter={id === "slide" && $selected.id === "global_timer"} style="flex-direction: {trigger};" on:dragleave={stopDrag}>
             {#if dropAbove}
                 <span id="start" class="TriggerBlock over" />
             {/if}
@@ -424,6 +424,16 @@
     .trigger span {
         width: 100%;
         height: 100%;
+    }
+
+    /* timers mostly go on the slide, so only the edges are "between the slides" */
+    .trigger.wideCenter.row #start,
+    .trigger.wideCenter.row #end {
+        width: 25%;
+    }
+    .trigger.wideCenter.column #start,
+    .trigger.wideCenter.column #end {
+        height: 25%;
     }
 
     .between {
