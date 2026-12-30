@@ -103,6 +103,10 @@
         <!-- on:ended={videoEnded} -->
         <Player {outputId} {id} {mirror} on:loaded={loaded} />
     {/if}
+    <!-- NT Show: the video has ended -->
+    {#if data.ended}
+        <div class="black" class:fade={data.ended === "fade_black"} />
+    {/if}
 </OutputTransition>
 
 <style>
@@ -110,6 +114,21 @@
         max-width: 100%;
         max-height: 100%;
     } */
+
+    .black {
+        position: absolute;
+        inset: 0;
+        background-color: black;
+        z-index: 2;
+    }
+    .black.fade {
+        animation: toBlack 0.8s ease-in-out;
+    }
+    @keyframes toBlack {
+        from {
+            opacity: 0;
+        }
+    }
 
     .marker {
         display: none;

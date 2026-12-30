@@ -1,10 +1,10 @@
-import { withPlaceSettings } from "../helpers/placedMedia"
+import { getOpenedProjectRef, getOwnSettings, getPlaceSettings, withPlaceSettings } from "../helpers/placedMedia"
 import { get } from "svelte/store"
 import { uid } from "uid"
 import { EXPORT, OUTPUT } from "../../../types/Channels"
 import type { HistoryPages } from "../../../types/History"
 import { Main } from "../../../types/IPC/Main"
-import type { MediaStyle, PlacedMediaRef, Selected, SelectIds } from "../../../types/Main"
+import type { MediaSettings, MediaStyle, PlacedMediaRef, Selected, SelectIds } from "../../../types/Main"
 import type { Item, LayoutRef, Media, SlideData } from "../../../types/Show"
 import { AudioPlayer } from "../../audio/audioPlayer"
 import { duplicateEffectInStack, removeEffectFromStack } from "../../audio/effects/audioEffectsHelpers"
@@ -115,8 +115,9 @@ import { clone, removeDuplicates, sortObjectNumbers } from "../helpers/array"
 import { copy, cut, deleteAction, duplicate, paste, selectAll } from "../helpers/clipboard"
 import { history, redo, undo } from "../helpers/history"
 import { getExtension, getFileName, getMediaLayerType, getMediaStyle, getMediaType, removeExtension, splitPath } from "../helpers/media"
+import { getInspectorFiles, openInspector } from "../media/inspector/inspectorData"
 import { setFileRepeat } from "../media/video/videoRepeat"
-import { resolveRepeat } from "../media/video/videoRepeatData"
+import { getPlacedRepeat, resolveRepeat } from "../media/video/videoRepeatData"
 import { defaultOutput, getCurrentStyle, getFirstActiveOutput, isOutputBound, resolveOutputId, setOutput, toggleOutput, toggleOutputs, updateActiveSceneOutputs } from "../helpers/output"
 import { select } from "../helpers/select"
 import { bindSlidesToOutput, checkName, formatToFileName, getLayoutRef, openShow, removeTemplatesFromShow, updateShowsList } from "../helpers/show"
@@ -145,6 +146,15 @@ export function menuClick(id: string, enabled = true, menu: ContextMenuItem | nu
     console.info("MENU CLICK: " + id, obj)
 
     clickActions[id](obj)
+}
+
+/** NT Show: a file in the playlist is played with its own settings, not the ones from the library */
+function getPlaylistPlace(obj: ObjData): { settings?: MediaSettings; placed?: PlacedMediaRef; repeat?: boolean | null } {
+    const item = obj.sel?.id === "show" ? obj.sel.data[0] : null
+    const placed = getOpenedProjectRef(item)
+    if (!placed) return {}
+
+    return { settings: getPlaceSettings(item.path || item.id, getOwnSettings(placed)), placed, repeat: getPlacedRepeat(item, true) }
 }
 
 const clickActions = {
@@ -1715,7 +1725,8 @@ const clickActions = {
 
         const currentOutput = getFirstActiveOutput()
         const outputStyle = get(styles)[currentOutput?.style || ""]
-        const mediaStyle: MediaStyle = getMediaStyle(get(media)[path], outputStyle)
+        const place = getPlaylistPlace(obj)
+        const mediaStyle: MediaStyle = getMediaStyle(place.settings || get(media)[path], outputStyle)
 
         const videoType = getMediaLayerType(path, mediaStyle)
 
@@ -1723,7 +1734,7 @@ const clickActions = {
         if (isStandalone) clearSlide(true)
 
         const type = getMediaType(getExtension(path))
-        setOutput("background", { path, ...mediaStyle, type, loop: false, muted: false, isStandalone })
+        setOutput("background", { path, ...mediaStyle, type, loop: place.repeat === true, muted: false, isStandalone, ...place })
     },
     play_no_audio: (obj: ObjData) => {
         if (get(outLocked)) return
@@ -1734,10 +1745,11 @@ const clickActions = {
         const currentOutput = getFirstActiveOutput()
         const currentStyle = getCurrentStyle(get(styles), currentOutput?.style)
 
-        const mediaStyle: MediaStyle = getMediaStyle(get(media)[path], currentStyle)
+        const place = getPlaylistPlace(obj)
+        const mediaStyle: MediaStyle = getMediaStyle(place.settings || get(media)[path], currentStyle)
 
         const type = getMediaType(getExtension(path))
-        setOutput("background", { path, ...mediaStyle, type, loop: true, muted: true })
+        setOutput("background", { path, ...mediaStyle, type, loop: true, muted: true, ...place })
     },
     play_no_filters: (obj: ObjData) => {
         if (get(outLocked)) return
@@ -1779,6 +1791,9 @@ const clickActions = {
             })
             return a
         })
+    },
+    inspector: (obj: ObjData) => {
+        openInspector(getInspectorFiles(obj.sel, obj.contextElem, get(activeShow)))
     },
     repeat_video: (obj: ObjData) => {
         const paths: string[] = (obj.sel?.data || []).map((a) => a.path || a.id).filter((a) => a && getMediaType(getExtension(a)) === "video")
