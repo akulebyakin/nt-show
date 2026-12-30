@@ -1,7 +1,7 @@
 // NT Cloud: the same file has another path on every computer. In the cloud a file is written as
 // ntcloud://<sha256>/<name>, and every computer puts its own path there.
 
-import { audioExtensions, mediaExtensions, presentationExtensions } from "../../values/extensions"
+import { audioExtensions, imageExtensions, mediaExtensions, presentationExtensions, videoExtensions } from "../../values/extensions"
 
 export interface CloudFile {
     sha: string
@@ -14,6 +14,14 @@ const CLOUD_FILE = /^ntcloud:\/\/([a-f0-9]{64})\/([^/]+)$/
 const DOWNLOADED_FILE = /[/\\]nt-cloud-files[/\\]([a-f0-9]{64})[/\\]([^/\\]+)$/
 
 const EXTENSIONS = new Set([...mediaExtensions, ...audioExtensions, ...presentationExtensions, "pdf"])
+
+export function getFileType(name: string): "image" | "video" | "audio" | null {
+    const extension = name.slice(name.lastIndexOf(".") + 1).toLowerCase()
+    if (audioExtensions.includes(extension)) return "audio"
+    if (videoExtensions.includes(extension)) return "video"
+    if (imageExtensions.includes(extension)) return "image"
+    return null
+}
 
 export function toCloudPath({ sha, name }: CloudFile) {
     return PREFIX + sha + "/" + encodeURIComponent(name)
