@@ -15,7 +15,7 @@ export const DEFAULT_DICTIONARY = {
     },
     error: {
         wrongPass: "Wrong password!",
-        noShow: "Could not find active show!",
+        noShow: "Could not find the active presentation!",
         overLimit: "Maximum connections reached!"
     },
     remote: {
