@@ -1,5 +1,6 @@
 import type { Display } from "electron"
 import type { ChatMessage, ChatResponse } from "../Chat"
+import type { ChurchPlanningImportedSong, ChurchPlanningLive, ChurchPlanningSongChoice, ChurchPlanningUpcomingService } from "../ChurchPlanning"
 import type { ExifData } from "exif"
 import type { Stats } from "fs"
 import type { Bible } from "json-bible/lib/Bible"
@@ -15,7 +16,7 @@ import type { PerformanceMetrics } from "../../electron/utils/performance"
 import type { AIProviderId, AiSetupOptions, EngineStatus } from "../ai/Ai"
 import type { SttEngineOptions } from "../ai/AiSettings"
 import type { ErrorLog, FileFolder, LessonsData, LyricSearchResult, MainFilePaths, Media, MediaCodecInfo, OS, SpotifyState, Subtitle } from "../Main"
-import type { NtMediaFile, NtMediaResult, NtMediaStatus, NtMediaTransfer } from "../NtCloud"
+import type { NtLibraryResult, NtLibraryTransfer, NtMediaFile, NtMediaResult, NtMediaStatus, NtMediaTransfer } from "../NtCloud"
 import type { NtPhoneFile } from "../NtPhone"
 import type { Output } from "../Output"
 import type { Folders, Projects } from "../Projects"
@@ -62,6 +63,7 @@ export enum Main {
     MAXIMIZED = "MAXIMIZED",
     MINIMIZE = "MINIMIZE",
     FULLSCREEN = "FULLSCREEN",
+    NT_APP_MENU = "NT_APP_MENU",
     /////
     GET_CONFIG_DATA = "GET_CONFIG_DATA",
     IMPORT = "IMPORT",
@@ -180,6 +182,7 @@ export enum Main {
     NT_MEDIA_UPLOAD = "NT_MEDIA_UPLOAD",
     NT_MEDIA_DOWNLOAD = "NT_MEDIA_DOWNLOAD",
     NT_MEDIA_STATUS = "NT_MEDIA_STATUS",
+    NT_LIBRARY_ADD = "NT_LIBRARY_ADD",
     NT_PHONE_FILES = "NT_PHONE_FILES",
     WATCH_FOLDERS = "WATCH_FOLDERS",
     GOOGLE_DRIVE_FOLDER = "GOOGLE_DRIVE_FOLDER",
@@ -197,6 +200,10 @@ export enum Main {
     ONSTAGE_LOAD_SERVICE = "ONSTAGE_LOAD_SERVICE",
     ONSTAGE_GET_TEAMS = "ONSTAGE_GET_TEAMS",
     ONSTAGE_SWITCH_TEAM = "ONSTAGE_SWITCH_TEAM",
+    CHURCH_PLANNING_SEARCH = "CHURCH_PLANNING_SEARCH",
+    CHURCH_PLANNING_UPCOMING = "CHURCH_PLANNING_UPCOMING",
+    CHURCH_PLANNING_SONGS = "CHURCH_PLANNING_SONGS",
+    CHURCH_PLANNING_LIVE = "CHURCH_PLANNING_LIVE",
     // Content Library
     GET_CONTENT_PROVIDERS = "GET_CONTENT_PROVIDERS",
     GET_CONTENT_LIBRARY = "GET_CONTENT_LIBRARY",
@@ -236,6 +243,7 @@ export interface MainSendPayloads {
     [Main.GET_CONFIG_DATA]: { key: string }
     [Main.IMPORT]: { channel: string; format: { name: string; extensions: string[] } }
     [Main.IMPORT_FILES]: { id: string; paths: string[] }
+    [Main.NT_APP_MENU]: { x: number; y: number }
     [Main.NT_PICK_FILES]: { name: string; extensions: string[] }
     [Main.BIBLE]: { id: string; name: string }
     [Main.SHOW]: { id: string; name: string }
@@ -321,6 +329,7 @@ export interface MainSendPayloads {
     [Main.NT_MEDIA_HASH]: { path: string }
     [Main.NT_MEDIA_UPLOAD]: NtMediaTransfer
     [Main.NT_MEDIA_DOWNLOAD]: NtMediaTransfer
+    [Main.NT_LIBRARY_ADD]: NtLibraryTransfer
     [Main.NT_PHONE_FILES]: { folders: string[] }
     [Main.WATCH_FOLDERS]: { paths: string[] }
     // Provider-based routing
@@ -336,6 +345,9 @@ export interface MainSendPayloads {
     [Main.ONSTAGE_LOAD_SERVICE]: { serviceId: string; data?: any }
     [Main.ONSTAGE_GET_TEAMS]: undefined
     [Main.ONSTAGE_SWITCH_TEAM]: { teamId: string }
+    [Main.CHURCH_PLANNING_SEARCH]: { query: string }
+    [Main.CHURCH_PLANNING_SONGS]: { songs: ChurchPlanningSongChoice[] }
+    [Main.CHURCH_PLANNING_LIVE]: ChurchPlanningLive | null
     // Content Library
     [Main.GET_CONTENT_LIBRARY]: { providerId: ContentProviderId }
     [Main.GET_PROVIDER_CONTENT]: { providerId: ContentProviderId; key: string }
@@ -457,6 +469,7 @@ export interface MainReturnPayloads {
     [Main.NT_MEDIA_UPLOAD]: Promise<NtMediaResult>
     [Main.NT_MEDIA_DOWNLOAD]: Promise<NtMediaResult>
     [Main.NT_MEDIA_STATUS]: Promise<NtMediaStatus>
+    [Main.NT_LIBRARY_ADD]: Promise<NtLibraryResult>
     [Main.NT_PHONE_FILES]: Promise<NtPhoneFile[]>
     [Main.GOOGLE_DRIVE_FOLDER]: Promise<string>
     // Provider-based routing
@@ -469,6 +482,9 @@ export interface MainReturnPayloads {
     [Main.PCO_PUSHER_AUTH]: Promise<{ auth: string; channel_data?: string } | null>
     [Main.ONSTAGE_GET_TEAMS]: Promise<{ id: string; name: string; current: boolean }[]>
     [Main.ONSTAGE_SWITCH_TEAM]: Promise<{ success: boolean }>
+    [Main.CHURCH_PLANNING_SEARCH]: Promise<{ id: number; title: string; artist: string }[] | null>
+    [Main.CHURCH_PLANNING_UPCOMING]: Promise<ChurchPlanningUpcomingService[] | null>
+    [Main.CHURCH_PLANNING_SONGS]: Promise<ChurchPlanningImportedSong[] | null>
     // Content Library
     [Main.GET_CONTENT_PROVIDERS]: { providerId: ContentProviderId; displayName: string; hasContentLibrary: boolean }[]
     [Main.GET_CONTENT_LIBRARY]: Promise<ContentLibraryCategory[]>

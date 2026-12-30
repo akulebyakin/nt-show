@@ -14,6 +14,7 @@ import { waitUntilValueIsDefined } from "../utils/helpers"
 import { captureOptions } from "../utils/windowOptions"
 import { imageExtensions, videoExtensions } from "./media"
 import { appDataPath } from "./store"
+import { getFixedPictureName } from "../utils/pictureExtension"
 
 export async function doesMediaExist(data: { path: string; creationTime?: number; noCache?: boolean }) {
     if (!(await doesPathExistAsync(data.path))) {
@@ -121,9 +122,12 @@ function generationFinished(mediaId: string) {
     if (currentlyGenerating.has(mediaId)) currentlyGenerating.delete(mediaId)
 }
 
+// a picture can also have a wrong extension, like the ones pasted from a web page into a presentation
+const isMedia = (filePath: string) => [...imageExtensions, ...videoExtensions].includes(getExtension(filePath)) || !!getFixedPictureName(filePath)
+
 async function generateThumbnail(data: Thumbnail) {
     const mediaId = `${data.input}-${data.size}`
-    if (![...imageExtensions, ...videoExtensions].includes(getExtension(data.input))) return generationFinished(mediaId)
+    if (!isMedia(data.input)) return generationFinished(mediaId)
     if (await doesPathExistAsync(data.output)) {
         generationFinished(mediaId)
         return
@@ -196,7 +200,7 @@ async function generate(input: string, output: string, size: string, config: Con
     // if (!customImageCapture.includes(extension) && defaultSettings.imageExtensions.includes(extension)) return captureImage(input, output, parsedSize)
 
     // capture other media with canvas in main window
-    await captureWithCanvas({ input, output, size: parsedSize, extension: getExtension(input), config, id: mediaId })
+    await captureWithCanvas({ input, output, size: parsedSize, extension: getExtension(getFixedPictureName(input) || input), config, id: mediaId })
 }
 
 let mediaBeingCaptured = 0

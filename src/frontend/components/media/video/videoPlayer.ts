@@ -7,7 +7,7 @@ import { Main } from "../../../../types/IPC/Main"
 import { AudioAnalyser } from "../../../audio/audioAnalyser"
 import { fadeinAllPlayingAudio, fadeoutAllPlayingAudio } from "../../../audio/audioFading"
 import { requestMain } from "../../../IPC/main"
-import { activeProject, isOptimizedMode, media, outputs, playerVideos, playingVideos, playingVideoState, projects, special, styles, transitionData } from "../../../stores"
+import { activeProject, isOptimizedMode, media, outputs, playerVideos, playingVideos, playingVideoState, projects, special, styles, transitionData, videoMarkers } from "../../../stores"
 import { playFolder } from "../../../utils/shortcuts"
 import { customActionActivation } from "../../actions/actions"
 import { getVimeoData, getYouTubeData } from "../../drawer/player/playerHelper"
@@ -16,6 +16,9 @@ import { downloadOnlineMedia, encodeFilePath, getExtension, getMediaType, locate
 import { defaultLayers, getAllOutputs } from "../../helpers/output"
 import { checkNextAfterMedia } from "../../helpers/showActions"
 import { clearBackground } from "../../output/clear"
+import { checkMarkers, resetMarkers } from "../inspector/mediaCues"
+import { clearEnded, endBackground } from "../inspector/mediaEnd"
+import { canRepeat, getEndBehavior, getMarkersAround, getRemainingTime, hasRepeatLimit } from "../inspector/playback"
 import { getBackgroundEnd } from "./videoRepeatData"
 import { TimeInterpolator } from "./videoTime"
 
@@ -33,6 +36,7 @@ type VideoOptions = {
     hasActiveBg?: boolean
     isBackdrop?: boolean // played as a background: does not clear like a normal video when it ends
     settings?: MediaSettings // of the place it was started from
+    restart?: boolean // started by a person or a slide, so the "start again" setting of the file is used
 }
 // online videos
 type VirtualAudioElement = {
@@ -62,6 +66,12 @@ export type VideoAudioData = {
     volume?: number
     speed?: number | string
     settings?: MediaSettings
+
+    // NT Show: media inspector
+    played?: number // how many times it was played to its end
+    playedTime?: number // seconds
+    checkedAt?: number
+    isFadedOut?: boolean
 }
 
 export type PlayingVideoState = {
@@ -77,6 +87,9 @@ export type PlayingVideoState = {
     softLoopOpacity?: number
     type?: "background" | "item"
     isFadingOut?: boolean
+    marker?: string // NT Show: name of the last marker
+    nextMarker?: string
+    nextMarkerIn?: number // seconds
 }
 
 export class VideoPlayer {
@@ -129,7 +142,11 @@ export class VideoPlayer {
         if (existingPlaying) {
             if (options.settings && !isSameSettings(options.settings, existingPlaying.settings || pickSettings(get(media)[id]))) this.applySettings(id, options.settings)
 
+            const retrigger = options.restart ? this.getOptions(id, linkedOutputIds).retrigger : ""
+            if (retrigger === "always") this.restart(id, linkedOutputIds?.[0])
+
             if (options.paused) this.pause(id, linkedOutputIds?.[0])
+            else if (retrigger === "never" && this.isAtEnd(id, linkedOutputIds?.[0])) this.initSyncClock()
             else this.play(id, linkedOutputIds?.[0])
 
             this.isStarting.delete(id)
@@ -186,7 +203,8 @@ export class VideoPlayer {
         }
 
         const hasCustomBounds = fromTime > 0 || (toTime > 0 && toTime < audio.duration)
-        audio.loop = (options.loop ?? false) && !hasCustomBounds
+        audio.loop = (options.loop ?? false) && !hasCustomBounds && !hasRepeatLimit(mediaData)
+        resetMarkers(id, startTime)
         audio.muted = options.muted ?? false
 
         this.updateVolume(id)
@@ -194,14 +212,16 @@ export class VideoPlayer {
         const mediaTransition = get(transitionData)?.media
         const durationMs = mediaTransition?.duration ?? 800
         const hasDelay = options.hasActiveBg && options.type !== "item"
-        const delayMs = hasDelay && durationMs > 0 ? durationMs / 4 + 20 : 0
+        // only when it is played from its start, not when it is continued
+        const ownDelay = options.type === "item" || options.startAt || options.paused ? 0 : (Number(mediaData.delay) || 0) * 1000
+        const delayMs = (hasDelay && durationMs > 0 ? durationMs / 4 + 20 : 0) + ownDelay
 
         if (globalOpts.speed && audio instanceof HTMLAudioElement) {
             const speedVal = Number(globalOpts.speed)
             if (!isNaN(speedVal) && speedVal > 0) this.setTempo(id, speedVal)
         }
 
-        if (!options.paused) (audio as any).isPlayPending = true
+        if (!options.paused && !ownDelay) (audio as any).isPlayPending = true
 
         const startPlayback = async () => {
             if (this.isCancelledKey(id, linkedOutputIds?.[0])) return
@@ -210,6 +230,9 @@ export class VideoPlayer {
             if (this.isCancelledKey(id, linkedOutputIds?.[0])) return
 
             delete (audio as any).isPlayPending
+            this.waiting.delete(id)
+            const fadeIn = options.type === "item" ? 0 : Number(mediaData.fadeIn) || 0
+            if (fadeIn && !options.startAt) AudioAnalyser.fadeCue(id, 1, fadeIn, 0)
             if (!options.paused) this.play(id)
 
             if (!audio.muted && audio instanceof HTMLAudioElement && durationMs > 0 && options.hasActiveBg) {
@@ -219,7 +242,11 @@ export class VideoPlayer {
             this.initSyncClock()
         }
 
-        if (delayMs > 0) setTimeout(startPlayback, delayMs)
+        if (ownDelay) {
+            // the first picture stays on the screen until then
+            this.waiting.set(id, { timer: setTimeout(startPlayback, delayMs), start: startPlayback })
+            this.initSyncClock()
+        } else if (delayMs > 0) setTimeout(startPlayback, delayMs)
         else startPlayback()
 
         const type = options.muted && (options.loop || options.isBackdrop) ? "background" : !options.muted && !options.loop && !options.isBackdrop ? "foreground" : null
@@ -227,6 +254,43 @@ export class VideoPlayer {
 
         this.isStarting.delete(id)
         return true
+    }
+
+    /** NT Show: videos that wait for their own delay */
+    private static waiting = new Map<string, { timer: NodeJS.Timeout; start: () => void }>()
+    private static stopWaiting(path: string) {
+        clearTimeout(this.waiting.get(path)?.timer)
+        this.waiting.delete(path)
+    }
+
+    private static restart(path: string, outputId?: string) {
+        const video = this.getPlaying(path, outputId ? [outputId] : undefined)
+        if (!video) return
+
+        this.resetPlayed(video)
+        resetMarkers(path)
+        clearEnded(path)
+        const startTime = this.getStartTime(path, undefined, video.linkedOutputIds)
+        video.audio.currentTime = startTime
+        if ("timeTick" in video.audio) video.audio.timeTick.update(startTime)
+    }
+
+    private static resetPlayed(video: VideoAudioData) {
+        video.played = 0
+        video.playedTime = 0
+        // the button turns the repeat on again after the last time
+        if (video.isFadedOut) {
+            video.isFadedOut = false
+            AudioAnalyser.fadeCue(video.path, 1, 0.05)
+        }
+    }
+
+    /** it repeats, and the chosen number of times or seconds is not over */
+    private static willRepeat(video: VideoAudioData | null): boolean {
+        if (!video?.loop) return false
+        const options = this.getOptions(video.path, video.linkedOutputIds)
+        const isTimeOver = Number(options.playTime) > 0 && (video.playedTime || 0) >= Number(options.playTime)
+        return !isTimeOver && canRepeat(options, video.played || 0)
     }
 
     /** use other settings for a background that is already playing (the library settings if nothing is given) */
@@ -254,6 +318,7 @@ export class VideoPlayer {
         this.updateVolume(path)
         this.setTempo(path, Number(data.speed) || 1)
         this.setPitch(path, data.pitch || 0)
+        AudioAnalyser.updateChannels(path)
     }
 
     static updateProperties(path: string) {
@@ -270,7 +335,7 @@ export class VideoPlayer {
                 item.fromTime = data.fromTime || 0
                 item.toTime = data.toTime || ("isLive" in audio && audio.isLive ? 0 : audio.duration)
                 const hasCustomBounds = item.fromTime > 0 || (item.toTime > 0 && item.toTime < audio.duration)
-                audio.loop = !!item.loop && !hasCustomBounds
+                audio.loop = !!item.loop && !hasCustomBounds && !hasRepeatLimit(data)
             }
             return a
         })
@@ -345,7 +410,11 @@ export class VideoPlayer {
         const audio = new Audio(encodeFilePath(audioPath))
 
         audio.addEventListener("ended", async () => {
-            if (this.getOptions(originalId, outputIds)?.loop) {
+            const video = this.getPlaying(originalId, outputIds)
+            if (video ? this.willRepeat(video) : this.getOptions(originalId, outputIds)?.loop) {
+                // already started again by the clock
+                if (video?.audio === audio && !audio.ended) return
+                if (video) video.played = (video.played || 0) + 1
                 if (await checkNextAfterMedia(originalId, "media", outputIds)) return
 
                 const startTime = this.getStartTime(originalId, undefined, outputIds)
@@ -428,12 +497,17 @@ export class VideoPlayer {
         const offset = ((get(transitionData)?.media?.duration ?? 800) / 1000) * 0.5
         if (audio.currentTime < endingTime - offset && !force) return finish()
 
-        // check and execute next after media regardless of loop
-        if (await checkNextAfterMedia(path, "media", outputIds)) return finish()
+        const options = this.getOptions(path, outputIds)
+        const isTimeOver = !!playing.loop && Number(options.playTime) > 0 && (playing.playedTime || 0) >= Number(options.playTime)
+        const willRepeat = !isTimeOver && this.willRepeat(playing)
+
+        // check and execute next after media regardless of loop (but not before the chosen number of times)
+        if (!(willRepeat && hasRepeatLimit(options)) && (await checkNextAfterMedia(path, "media", outputIds))) return finish()
 
         // should loop
-        if (this.getOptions(path, outputIds)?.loop) {
+        if (willRepeat) {
             if (audio.currentTime >= endingTime || force) {
+                playing.played = (playing.played || 0) + 1
                 const startTime = this.getStartTime(path, undefined, outputIds)
                 audio.currentTime = startTime
                 if ("timeTick" in audio) (audio as any).timeTick.update(startTime)
@@ -443,6 +517,26 @@ export class VideoPlayer {
         }
 
         const backdropEnd = playing.isBackdrop ? getBackgroundEnd(get(special).backgroundVideoEnd) : null
+
+        // NT Show: the choice of the file, or of this place
+        const isInFolder = !!get(outputs)[outputIds?.[0] || ""]?.out?.background?.folderPath
+        const staysAtEnd = playing.isBackdrop ? backdropEnd !== "clear" : get(special).clearMediaOnFinish === false
+        const ownEnd = playing.type === "item" ? "" : getEndBehavior(options.endBehavior)
+        const endBehavior = ownEnd || (isTimeOver && playing.type !== "item" ? (staysAtEnd ? "hold" : "fade_clear") : "")
+        if (endBehavior && !isInFolder) {
+            // a fade to the slide starts a little earlier, so the picture does not freeze first
+            if (audio.currentTime < endingTime && !force && !isTimeOver && endBehavior !== "fade_clear") return finish()
+            if (endBehavior === "fade_clear") return void setTimeout(() => (endBackground(path, playing.linkedOutputIds, endBehavior), finish()), 200)
+
+            this.pause(path, outputIds?.[0])
+            if (!isTimeOver) {
+                audio.currentTime = endingTime
+                if ("timeTick" in audio) (audio as any).timeTick.update(endingTime)
+            }
+            endBackground(path, playing.linkedOutputIds, endBehavior)
+            this.initSyncClock()
+            return finish()
+        }
 
         // stay on the last frame
         if (backdropEnd && backdropEnd !== "clear") {
@@ -482,7 +576,7 @@ export class VideoPlayer {
             return finish()
         }
 
-        const localLoop = playing.loop
+        const localLoop = willRepeat
 
         // check and execute next after media regardless of loop
         if ((await checkNextAfterMedia(path, "media", outputIds)) || localLoop) return finish()
@@ -565,6 +659,13 @@ export class VideoPlayer {
     }
 
     static play(path: string, outputId?: string) {
+        // somebody does not want to wait
+        const waiting = this.waiting.get(path)
+        if (waiting) {
+            this.stopWaiting(path)
+            waiting.start()
+            return
+        }
         if (this.isFadingOutKey(path, outputId)) {
             this.removeFadingOut(path, outputId)
             this.updateVolume(path)
@@ -582,7 +683,12 @@ export class VideoPlayer {
             const isLive = "isLive" in audio && audio.isLive
             const customEndTime = this.getOptions(path, video.linkedOutputIds)?.toTime
             const endingTime = isLive && !customEndTime ? 0 : this.getEndTime(path, audio.duration, video.linkedOutputIds)
-            if (endingTime > 0 && audio.currentTime >= endingTime - 0.1) {
+            const playTime = Number(this.getOptions(path, video.linkedOutputIds)?.playTime) || 0
+            const isTimeOver = !!video.loop && playTime > 0 && (video.playedTime || 0) >= playTime
+            clearEnded(path)
+            if ((endingTime > 0 && audio.currentTime >= endingTime - 0.1) || isTimeOver) {
+                this.resetPlayed(video)
+                resetMarkers(path)
                 const startTime = this.getStartTime(path, undefined, video.linkedOutputIds)
                 audio.currentTime = startTime
                 if ("timeTick" in audio) (audio as any).timeTick.update(startTime)
@@ -606,6 +712,7 @@ export class VideoPlayer {
     }
 
     static pause(path: string, outputId?: string) {
+        clearTimeout(this.waiting.get(path)?.timer)
         const videos = this.getPlayingVideos(path, outputId)
         if (!videos.length) return
 
@@ -636,6 +743,7 @@ export class VideoPlayer {
     static async stop(path: string, outputId?: string, reachedEnd = false) {
         const key = this.getKey(path, outputId)
         this.isCancelled.add(key)
+        this.stopWaiting(path)
 
         const playing = get(playingVideos).find((v) => v.path === path && (!outputId || v.linkedOutputIds.includes(outputId)))
         if (!this.audioExists(path, outputId ? [outputId] : undefined)) return
@@ -789,7 +897,9 @@ export class VideoPlayer {
                 const fromTime = item.fromTime || 0
                 const toTime = item.toTime || item.audio.duration
                 const hasCustomBounds = fromTime > 0 || (toTime > 0 && toTime < item.audio.duration)
-                item.audio.loop = newLoop && !hasCustomBounds
+                item.audio.loop = newLoop && !hasCustomBounds && !hasRepeatLimit(this.getOptions(path))
+                item.played = 0
+                item.playedTime = 0
             }
             return a
         })
@@ -1018,6 +1128,8 @@ export class VideoPlayer {
 
                 const outputIds = video.linkedOutputIds || []
 
+                this.updateInspector(video)
+
                 // check if ended before it actually ends, so we can fade out while next starts
                 // this also accounts for clearing player videos
                 this.checkIfEnding(video.path, outputIds)
@@ -1032,7 +1144,7 @@ export class VideoPlayer {
                 outputIds.forEach((outputId) => {
                     const id = `${video.path}_${outputId}`
                     const softLoop = video.softLoop || 0
-                    const softLoopOpacity = this.handleSoftLoop(video, video.audio, softLoop, video.loop || false)
+                    const softLoopOpacity = this.handleSoftLoop(video, video.audio, softLoop, this.willRepeat(video))
                     const activeAudio = video.audio
                     const outputMuted = this.isOutputMuted(outputId)
                     const isMuted = video.isOnline ? activeAudio.muted || outputId !== audibleOnlineOutputId : activeAudio.muted || outputMuted
@@ -1044,12 +1156,14 @@ export class VideoPlayer {
                         duration: Number.isFinite(activeAudio.duration) && activeAudio.duration > 0 ? activeAudio.duration : 0,
                         isLive: "isLive" in activeAudio && !!activeAudio.isLive,
                         paused: isPaused,
-                        loop: video.loop || false,
+                        // the picture should not start again after the last time
+                        loop: this.willRepeat(video),
                         muted: isMuted,
                         softLoop,
                         softLoopOpacity,
                         type: video.type || "background",
-                        isFadingOut: this.isFadingOutKey(video.path, outputId)
+                        isFadingOut: this.isFadingOutKey(video.path, outputId),
+                        ...this.getMarkerState(video)
                     }
                 })
 
@@ -1065,6 +1179,46 @@ export class VideoPlayer {
                 this.syncClockTimer = null
             }
         }
+    }
+
+    // NT Show: MEDIA INSPECTOR
+
+    private static updateInspector(video: VideoAudioData) {
+        const audio = video.audio
+        const now = Date.now()
+        const passed = video.checkedAt ? (now - video.checkedAt) / 1000 : 0
+        video.checkedAt = now
+        if (audio.paused || video.type === "item") return
+
+        video.playedTime = (video.playedTime || 0) + passed
+
+        const options = this.getOptions(video.path, video.linkedOutputIds)
+        checkMarkers(video.path, audio.currentTime, options.fromTime || 0)
+
+        const end = this.getEndTime(video.path, audio.duration, video.linkedOutputIds)
+        const data = { time: audio.currentTime, end, speed: Number(options.speed) || 1, played: video.played || 0, playedTime: video.playedTime }
+        const remaining = getRemainingTime({ ...options, loop: video.loop }, data)
+
+        const fadeOut = Number(options.fadeOut) || 0
+        if (fadeOut && remaining <= fadeOut && !video.isFadedOut) {
+            video.isFadedOut = true
+            AudioAnalyser.fadeCue(video.path, 0, remaining)
+        } else if (video.isFadedOut && remaining > fadeOut) {
+            // moved back with the slider
+            video.isFadedOut = false
+            AudioAnalyser.fadeCue(video.path, 1, 0.1)
+        }
+
+        if (remaining <= 0 && video.loop && Number(options.playTime) > 0) this.checkIfEnding(video.path, video.linkedOutputIds, true)
+    }
+
+    private static getMarkerState(video: VideoAudioData): Partial<PlayingVideoState> {
+        const markers = get(videoMarkers)[video.path]
+        if (!markers?.length) return {}
+
+        const { current, next } = getMarkersAround(markers, video.audio.currentTime)
+        const speed = Number(this.getOptions(video.path, video.linkedOutputIds).speed) || 1
+        return { marker: current?.name || "", nextMarker: next?.name || "", nextMarkerIn: next ? (next.time - video.audio.currentTime) / speed : 0 }
     }
 
     // SOFT LOOP
@@ -1113,8 +1267,10 @@ export class VideoPlayer {
                 nextAudio.currentTime = fromTime
                 nextAudio.volume = 0
                 const hasCustomBounds = fromTime > 0 || (toTime > 0 && toTime < audio.duration)
-                nextAudio.loop = loop && !hasCustomBounds
+                const isLimited = hasRepeatLimit(this.getOptions(video.path, video.linkedOutputIds))
+                nextAudio.loop = loop && !hasCustomBounds && !isLimited
                 nextAudio.addEventListener("play", () => {})
+                if (isLimited) nextAudio.addEventListener("ended", () => video.audio === nextAudio && this.checkIfEnding(video.path, video.linkedOutputIds, true))
                 video.crossfadeAudio = nextAudio
             }
 
@@ -1144,6 +1300,8 @@ export class VideoPlayer {
             // Seamless swap when near loop boundary
             if (remaining <= 0.1 && !video.isSwapping) {
                 video.isSwapping = true
+
+                video.played = (video.played || 0) + 1
 
                 const oldAudio = audio
                 video.audio = nextAudio

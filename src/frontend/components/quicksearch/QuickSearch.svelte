@@ -2,7 +2,7 @@
 
 <script lang="ts">
     import { fade, fly } from "svelte/transition"
-    import { isOptimizedMode, quickSearchActive, theme, themes } from "../../stores"
+    import { dictionary, isOptimizedMode, quickSearchActive, theme, themes } from "../../stores"
     import { translateText } from "../../utils/language"
     import { isShortcutBlocked } from "../../utils/keybindings/bindings"
     import { getNormalizedKey } from "../../utils/shortcuts"
@@ -19,6 +19,7 @@
     let searchValue = ""
     let activeCategory: SearchCategory | null = null
     let actualSearchText = ""
+    $: categoryName = activeCategory ? translateText(quickSearchCategoryNames[activeCategory], $dictionary) : ""
 
     let searchId = 0
     let searchDebounce: ReturnType<typeof setTimeout> | null = null
@@ -179,14 +180,14 @@
 
                 {#if activeCategory}
                     <div class="category-tag">
-                        <span class="tag-text">{activeCategory}</span>
+                        <span class="tag-text">{categoryName}</span>
                         <button class="tag-remove" data-title={translateText("actions.remove")} on:click={() => removeCategoryTag()}>
                             <Icon id="close" size={0.8} white />
                         </button>
                     </div>
                 {/if}
 
-                <TextInput value={activeCategory ? actualSearchText : searchValue} placeholder={activeCategory ? `Search in ${activeCategory}...` : translateText("main.quick_search...")} autofocus autoselect on:input={search} style={activeCategory ? "padding-left: " + (90 + activeCategory.length * 8) + "px;" : "padding-left: 47px;"} />
+                <TextInput value={activeCategory ? actualSearchText : searchValue} placeholder={activeCategory ? `${categoryName}...` : translateText("main.quick_search...")} autofocus autoselect on:input={search} style={activeCategory ? "padding-left: " + (90 + categoryName.length * 8) + "px;" : "padding-left: 47px;"} />
             </div>
 
             {#if showValues && actualSearchText.length}
@@ -259,7 +260,7 @@
         gap: 10px;
 
         background-color: var(--primary);
-        border-radius: 12px;
+        border-radius: var(--radius);
         padding: 12px;
 
         box-shadow:
@@ -267,7 +268,7 @@
             0 0 0 1px rgba(255, 255, 255, 0.05) inset;
         border: 1px solid var(--primary-lighter);
 
-        --background: rgba(35, 35, 45, 0.8);
+        --background: color-mix(in srgb, var(--primary) 85%, transparent);
         background-color: var(--background);
         backdrop-filter: blur(16px);
     }
@@ -291,7 +292,7 @@
         padding-left: 47px;
         font-size: 1.4em;
 
-        border-radius: 8px;
+        border-radius: var(--radius);
         background: rgba(255, 255, 255, 0.05);
         transition: background 0.2s ease;
     }
@@ -373,7 +374,7 @@
 
         background: rgb(255 255 255 / 0.1);
         border: 1px solid var(--focus);
-        border-radius: 14px;
+        border-radius: var(--radius);
         padding: 4px 6px 4px 8px;
         box-shadow: 0 2px 4px rgba(0, 0, 0, 0.1);
     }

@@ -4,7 +4,7 @@ import { translateText } from "../../utils/language"
 
 const dictionary = [
     { fallback: "dynamic values", key: "popup.dynamic_values", tip: "Text that can change dynamically.<br>Right click any textbox to add." },
-    { fallback: "metadata", key: "tools.metadata", tip: "Information about the current show.<br>Often song attribution/source." },
+    { fallback: "metadata", key: "tools.metadata", tip: "Information about the current presentation.<br>Often song attribution/source." },
     { fallback: "category", key: "info.category", tip: "Used in the drawer to organize content." },
     { fallback: "show", key: "guide_title.show", tip: "tabs.shows_info" },
     { fallback: "action", key: "popup.action", tip: "A macro runs one or more actions with one click. Create one in the Macros section on the right." }

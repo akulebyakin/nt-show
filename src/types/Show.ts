@@ -32,6 +32,7 @@ export interface Show {
         activeLayout: ID
         // resolution?: Resolution
         template: null | ID
+        stageMode?: string // NT Show: what the stage screens show with this song (a stage layout)
         customAction?: string // special custom trigger
         customFonts?: CustomFont[]
     }
@@ -615,6 +616,14 @@ export interface SceneContent {
 
 // output
 
+/** a moment of a video or sound, the action starts when it is passed */
+export interface MediaMarker {
+    name: string
+    time: number
+    color?: string
+    action?: string
+}
+
 export interface OutBackground {
     id?: ID
     path?: string
@@ -636,6 +645,9 @@ export interface OutBackground {
     folderPath?: string // project media folder
 
     isStandalone?: boolean // standalone background type
+
+    ended?: "black" | "fade_black" // NT Show: it has ended, black is shown instead
+    cut?: boolean // NT Show: remove it without a transition
 
     settings?: MediaSettings // from the place it was started from, the library settings are used if not set
     placed?: PlacedMediaRef
@@ -700,5 +712,7 @@ export interface Tag {
 export type ID = string
 export type ItemType = "text" | "media" | "camera" | "timer" | "clock" | "button" | "events" | "weather" | "variable" | "web" | "qr_code" | "icon" | "slide_tracker" | "visualizer" | "captions" | "metronome" | "chat" | "current_output" | "chart" | "table" // "shape" | "video"
 export type ShowType = "DIVIDER" | "show" | "image" | "video" | "audio" | "player" | "section" | "overlay" | "effect" | "pdf" | "ppt" | "screen" | "ndi" | "omt" | "blackmagic" | "vdo" | "camera" | "folder" | "show_placeholder" // "private"
-export type TransitionType = "none" | "blur" | "fade" | "crossfade" | "fly" | "scale" | "slide" | "spin"
+export type TransitionType = "none" | "blur" | "fade" | "crossfade" | "fly" | "scale" | "slide" | "spin" | SlideEffectType
+// NT Show: like in PowerPoint, see slideEffects.ts
+export type SlideEffectType = "fade_black" | "push" | "wipe" | "split" | "reveal" | "random_bars" | "shape" | "cover" | "uncover" | "flash" | "dissolve" | "checkerboard" | "blinds" | "clock" | "comb" | "ripple" | "honeycomb" | "glitter" | "vortex" | "whirl" | "zoom" | "switch" | "flip" | "cube" | "box" | "gallery" | "doors" | "curtains" | "page_turn" | "fall_over" | "crush" | "airplane" | "pan" | "ferris" | "conveyor" | "rotate" | "fly_through"
 export type MediaType = "media" | "video" | "image" | "effect" | "screen" | "ndi" | "omt" | "blackmagic" | "vdo" | "camera" | "player" | "audio"

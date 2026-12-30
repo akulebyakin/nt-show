@@ -153,6 +153,7 @@ export const contextMenuItems: { [key: string]: ContextMenuItem } = {
     edit_style: { label: "menu.edit", icon: "edit", iconColor: "#97c7ff" },
     recolor: { label: "actions.recolor", icon: "color", iconColor: "#6effbe" },
     quick_actions: { label: "nt.quick_actions", icon: "trigger", iconColor: "#d497ff", items: ["LOAD_quick_actions"] }, // NT Show
+    item_stage_mode: { label: "nt.stage_mode_item", icon: "stage", iconColor: "#6effbe", items: ["LOAD_item_stage_mode"] }, // NT Show
     actions: { label: "actions.slide_actions", icon: "actions", iconColor: "#d497ff", items: ["LOAD_actions"] },
     bind_to: { label: "actions.bind_to", icon: "bind", iconColor: "#d497ff", items: ["LOAD_bind_slide"] },
     remove_layers: { label: "actions.remove_layers", icon: "remove_layers", iconColor: "#ff5454", items: ["LOAD_remove_layers"] },
@@ -194,6 +195,7 @@ export const contextMenuItems: { [key: string]: ContextMenuItem } = {
     play_no_audio: { label: "media.play_no_audio", icon: "play", iconColor: "#7d81ff" },
     play_no_filters: { label: "media.play_no_filters", icon: "play", iconColor: "#7d81ff" },
     favourite: { label: "media.favourite", icon: "star", iconColor: "#fff1ad" },
+    inspector: { label: "popup.media_inspector", icon: "options", iconColor: "#7d81ff" },
     repeat_video: { label: "nt.repeat_video", icon: "loop", iconColor: "#7d81ff" },
     effects_library_add: { label: "media.effects_library_add", icon: "effect", iconColor: "#fff1ad" },
     createSlideshow: { label: "context.create_slideshow", icon: "slide" },
@@ -292,24 +294,24 @@ export const contextMenuLayouts: { [key: string]: string[] } = {
     // , "changeCategory" ? edit with rename & categories...
     // , "convertToOverlay"
     // , "SEPARATOR", "export"
-    drawer_show_button: ["GROUP_open", "tag_set", "tag_filter", "SEPARATOR", "rename", "duplicate", "delete"], // "GROUP_rename"
+    drawer_show_button: ["GROUP_open", "tag_set", "tag_filter", "item_stage_mode", "SEPARATOR", "rename", "duplicate", "delete"], // "GROUP_rename"
     drawer_show_button_readonly: ["tag_filter"],
     drawer_new_show: ["newShow"],
     // media / audio
     // "play", "play_no_audio", "play_no_filters", "SEPARATOR", "edit",
-    media_preview: ["create_show", "SEPARATOR", "system_open", "SEPARATOR", "close"],
+    media_preview: ["inspector", "SEPARATOR", "create_show", "SEPARATOR", "system_open", "SEPARATOR", "close"],
     media_player_preview: ["close"],
-    audio_preview: ["system_open", "SEPARATOR", "close"],
+    audio_preview: ["inspector", "SEPARATOR", "system_open", "SEPARATOR", "close"],
     overlay_preview: ["close"],
     // , "delete_all"
-    show_media: ["GROUP_open", "play_no_filters", "SEPARATOR", "system_open"], // "play_no_audio"
+    show_media: ["GROUP_open", "inspector", "play_no_filters", "SEPARATOR", "system_open"], // "play_no_audio"
     show_overlay: ["GROUP_open"],
-    show_audio: ["preview", "SEPARATOR", "system_open"],
+    show_audio: ["preview", "inspector", "SEPARATOR", "system_open"],
     slide_recorder_item: ["remove"],
     // , "addToShow"
     // show_in_explorer!!
     media: ["manage_media_tags", "media_tag_filter", "sort_media_by", "media_view"],
-    media_card: ["GROUP_open", "createSlideshow", "play_no_audio", "play_no_filters", "repeat_video", "SEPARATOR", "favourite", "SEPARATOR", "media_tag_set", "media_tag_filter", "sort_media_by", "SEPARATOR", "system_open"],
+    media_card: ["GROUP_open", "inspector", "createSlideshow", "play_no_audio", "play_no_filters", "repeat_video", "SEPARATOR", "favourite", "SEPARATOR", "media_tag_set", "media_tag_filter", "sort_media_by", "SEPARATOR", "system_open"],
     // "addToFirstSlide",
     drawer_overlays: ["reset_defaults"],
     overlay_card: ["GROUP_open", "overlay_actions", "display_duration", "export", "SEPARATOR", "lock_to_output", "place_under_slide", "SEPARATOR", "rename", "recolor", "duplicate", "delete"], // "GROUP_rename_color"
@@ -326,9 +328,9 @@ export const contextMenuLayouts: { [key: string]: string[] } = {
     effect_card_default: ["GROUP_open", "duplicate", "delete"],
     player: ["manage_player_tags", "player_tag_filter"],
     player_button: ["GROUP_open", "player_tag_set", "player_tag_filter", "SEPARATOR", "rename", "delete"],
-    audio_button: ["GROUP_open", "effects_library_add", "favourite", "SEPARATOR", "system_open"],
+    audio_button: ["GROUP_open", "inspector", "effects_library_add", "favourite", "SEPARATOR", "system_open"],
     audio_effect_button: ["GROUP_rename_only", "remove", "SEPARATOR", "system_open"],
-    audio_button_playlist: ["GROUP_open", "remove", "SEPARATOR", "system_open"],
+    audio_button_playlist: ["GROUP_open", "inspector", "remove", "SEPARATOR", "system_open"],
     // "addToFirstSlide"
     screen_card: ["recording"],
     camera_card: ["GROUP_edit", "startup_activate", "SEPARATOR", "recording"],
@@ -352,21 +354,21 @@ export const contextMenuLayouts: { [key: string]: string[] } = {
     folder: ["GROUP_rename_only", "delete", "SEPARATOR", "newProject", "newFolder"],
     folder_readonly: ["sort_projects_by"],
     folder_noediting: ["newProject", "newFolder"],
-    project_media: ["play", "play_no_audio", "play_no_filters", "SEPARATOR", "remove", "SEPARATOR", "mark_played"],
-    project_audio: ["remove", "SEPARATOR", "mark_played"],
+    project_media: ["play", "play_no_audio", "play_no_filters", "SEPARATOR", "inspector", "item_stage_mode", "remove", "SEPARATOR", "mark_played"],
+    project_audio: ["inspector", "remove", "SEPARATOR", "mark_played"],
     project_player: ["remove"],
     // "delete" removed as too many users thought it just removed the show from the project
     // "duplicate" removed as it was people did not get that it only duplicated the reference in project, and not the entire show (keyboard / menu bar shortcuts can be used)
-    project_show: ["GROUP_rename_only", "remove", "SEPARATOR", "mark_played", "private"],
+    project_show: ["GROUP_rename_only", "remove", "SEPARATOR", "item_stage_mode", "mark_played", "private"],
     project_show_placeholder: ["remove"],
     project_show_placeholder_template: ["GROUP_rename_only", "remove"],
-    provider_item: ["GROUP_rename_only", "link_provider", "unlink_provider", "SEPARATOR", "remove", "SEPARATOR", "mark_played", "private"],
-    provider_item_unlinked: ["GROUP_rename_only", "link_provider", "SEPARATOR", "remove", "SEPARATOR", "mark_played", "private"],
+    provider_item: ["GROUP_rename_only", "link_provider", "unlink_provider", "SEPARATOR", "remove", "SEPARATOR", "item_stage_mode", "mark_played", "private"],
+    provider_item_unlinked: ["GROUP_rename_only", "link_provider", "SEPARATOR", "remove", "SEPARATOR", "item_stage_mode", "mark_played", "private"],
     project_section: ["GROUP_recolor", "remove"],
     project_overlay: ["remove", "SEPARATOR", "mark_played"],
     project_effect: ["remove"],
-    project_pdf: ["remove", "SEPARATOR", "mark_played"],
-    project_ppt: ["remove", "SEPARATOR", "mark_played"],
+    project_pdf: ["remove", "SEPARATOR", "item_stage_mode", "mark_played"],
+    project_ppt: ["remove", "SEPARATOR", "item_stage_mode", "mark_played"],
     project_screen: ["remove"],
     project_camera: ["remove"],
     project_ndi: ["remove"],

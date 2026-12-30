@@ -514,15 +514,28 @@ test("AI agent: sign in with an invite code (OAuth + PKCE) and manage a service 
     // a picture sent by the agent goes to R2 and into the playlist; list_media sees it even when nothing uses it
     const png = Buffer.from("iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNk+M9QDwADhgGAWjR9awAAAABJRU5ErkJggg==", "base64")
     const pngSha = createHash("sha256").update(png).digest("hex")
+    // NT Show on a computer hears about a new file at once
+    const listener = socket(owner, "MacBook")
+    await listener.next((m) => m.type === "hello")
     const loose = await ok("upload_media", { data_base64: png.toString("base64"), name: "Фон: Рождество.png" })
+    await listener.next((m) => m.type === "media")
+    listener.ws.close()
     assert.equal(loose.path, `ntcloud://${pngSha}/${encodeURIComponent("Фон_ Рождество.png")}`)
     assert.equal(loose.type, "image")
     assert.ok((await ok("list_media", { query: "рождество" })).some((f) => f.path === loose.path))
+    // the "NT Cloud" folder of the media library: every file, and where it is used
+    const library = async () => (await api("/api/media", { token: viewer })).data.files
+    const inLibrary = (await library()).find((f) => loose.path.includes(f.sha))
+    assert.equal(inLibrary.name, "Фон_ Рождество.png")
+    assert.equal(inLibrary.size, png.length)
+    assert.equal(inLibrary.usedIn, null)
+    assert.equal((await api("/api/media", {})).status, 401)
     const again = await ok("upload_media", { data_base64: png.toString("base64"), name: "Фон: Рождество.png", playlist: playlist.id })
     assert.equal(again.alreadyInCloud, true)
     assert.equal(again.playlist.id, playlist.id)
     const withMedia = await ok("get_playlist", { playlist: playlist.id })
     assert.equal(withMedia.items.at(-1).name, "Фон_ Рождество.png")
+    assert.equal((await library()).find((f) => f.sha === pngSha).usedIn, "project")
     assert.equal((await api(`/api/media/${pngSha}`, { token: owner, method: "HEAD" })).status, 200)
     assert.ok((await call("upload_media", { url: "http://example.com/a.png" })).error)
     assert.ok((await call("upload_media", { data_base64: png.toString("base64"), name: "notes.txt" })).error)

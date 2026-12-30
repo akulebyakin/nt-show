@@ -38,6 +38,17 @@ export interface ProjectShowRef extends ShowRef {
     providerItemId?: string // the content provider item this was imported from
     providerHash?: string // hash of the cloud provider item when last synced
     played?: boolean
+    providerSongId?: string // NT Show: the song of this item in Church Planning, also when another show is used
+    plan?: PlannedSection[] // NT Show: the arrangement of the service in Church Planning
+    stageMode?: string // NT Show: what the stage screens show with this item (songs keep it in their settings)
+}
+
+export interface PlannedSection {
+    position: number
+    label: string
+    group: string // global group id, or ""
+    repeats: number
+    slides?: number // how many slides one time has, when the song came from Church Planning
 }
 
 export interface ShowRef {

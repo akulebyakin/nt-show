@@ -9,6 +9,7 @@ import { requestMain, sendMain } from "../IPC/main"
 import { activePlaylist, dictionary, media, playingAudio, playingAudioPaths, special } from "../stores"
 import { addToMediaFolder } from "../utils/cloudSync"
 import { AudioAnalyser } from "./audioAnalyser"
+import { playNextInFolder, resetAudioCues, startAudioCues } from "./audioCues"
 import { clearAudio, clearing, currentlyCrossfadingIn, fadeInAudio, fadeOutAudio } from "./audioFading"
 import { AudioMultichannel } from "./audioMultichannel"
 import { AudioPlaylist } from "./audioPlaylist"
@@ -151,13 +152,17 @@ export class AudioPlayer {
         const newVolume = AudioPlayer.getVolume(path) * (options.volume ?? 1)
         audio.volume = Math.min(1, Math.max(0, newVolume))
 
+        // the song that is played from its start waits, not the one that is continued
+        const delay = options.startAt || options.startPaused ? 0 : AudioPlayer.getGlobalOptions(path).delay || 0
+        resetAudioCues(resolvedKey)
+
         options.startAt = AudioPlayer.getStartTime(path, options.startAt)
         if (options.startAt > 0) audio.currentTime = options.startAt
 
         playingAudio.update((a) => {
             a[resolvedKey] = {
                 name: removeExtension(metadata.name || getFileName(path)),
-                paused: !!options.startPaused,
+                paused: !!options.startPaused || delay > 0,
                 isMic: false,
                 audio,
                 playlistId: options.playlistId,
@@ -194,7 +199,9 @@ export class AudioPlayer {
             fadeInAudio(resolvedKey, options.crossfade, !!waitToPlay, newVolume)
         }
 
-        this.initAudio(resolvedKey, waitToPlay, !!options.startPaused)
+        if (delay) this.delayed.add(resolvedKey)
+
+        this.initAudio(resolvedKey, waitToPlay + delay, !!options.startPaused, delay)
 
         const name = removeExtension(metadata.name || getFileName(path))
         if (type !== "effect") this.nowPlaying(path, name)
@@ -307,13 +314,25 @@ export class AudioPlayer {
     // private static init(id: string, audio: HTMLAudioElement, metadata: AudioMetadata) {
     // }
 
-    private static initAudio(id: string, waitToPlay = 0, startPaused = false) {
+    /** waiting for the delay of the file, until somebody presses play or pause */
+    private static delayed = new Set<string>()
+
+    private static initAudio(id: string, waitToPlay = 0, startPaused = false, delay = 0) {
         const runInit = async () => {
             const playing = get(playingAudio)[id]
             if (!playing) return
             const audio = playing.audio
 
-            if (!startPaused) this.play(id)
+            const fadeIn = playing.isMic ? 0 : AudioPlayer.getGlobalOptions(id).fadeIn || 0
+            const shouldPlay = !startPaused && (!delay || this.delayed.has(id))
+
+            // the sound has to go through the mixer before it starts, or the first moment would be loud
+            if (fadeIn && shouldPlay) {
+                await AudioAnalyser.attach(id, playing.stream || audio)
+                AudioAnalyser.fadeCue(id, 1, fadeIn, 0)
+            }
+
+            if (shouldPlay) this.play(id)
             customActionActivation("audio_start")
 
             await AudioAnalyser.attach(id, playing.stream || audio)
@@ -370,6 +389,9 @@ export class AudioPlayer {
     static play(id: string) {
         if (!this.audioExists(id)) return
 
+        this.delayed.delete(id)
+        startAudioCues()
+
         const audio = this.getAudio(id)
 
         // reset volume in case it's played again while "Mute when video plays" is active (unless it's fading in)
@@ -383,6 +405,8 @@ export class AudioPlayer {
 
     static pause(id: string) {
         if (!this.audioExists(id)) return
+
+        this.delayed.delete(id)
 
         updatePlayingStore(id, "paused", true)
         this.getAudio(id)?.pause()
@@ -513,6 +537,7 @@ export class AudioPlayer {
 
         const stillPlaying = this.getAllPlaying()
         if (!stillPlaying.length) checkNextAfterMedia(path, "audio")
+        if (get(media)[path]?.playNext) playNextInFolder(path)
     }
 
     // NowPlaying.txt

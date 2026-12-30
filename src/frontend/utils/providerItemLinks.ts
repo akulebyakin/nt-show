@@ -1,6 +1,7 @@
 import { get } from "svelte/store"
 import type { ContentProviderId } from "../../electron/contentProviders/base/types"
 import { history } from "../components/helpers/history"
+import { chooseLayouts } from "./churchPlanning"
 import { loadShows } from "../components/helpers/setShow"
 import type { Project, ProjectShowRef } from "../../types/Projects"
 import type { Show } from "../../types/Show"
@@ -71,10 +72,13 @@ export function openLinkProviderDialog(item: { id: string; index?: number }) {
         active: item.id,
         trigger: (chosenShowId: string) => {
             setProviderItemLink(providerId, providerItemId, chosenShowId, "manual")
+            const songId = currentProject.shows?.[itemIndex]?.providerSongId
+            if (songId) linkSong(providerId, songId, chosenShowId, projectId)
 
             if (itemIndex >= 0) {
                 const newShows = [...(currentProject.shows || [])]
                 newShows[itemIndex] = { ...newShows[itemIndex], id: chosenShowId }
+                if (songId) delete newShows[itemIndex].layout
 
                 history({
                     id: "UPDATE",
@@ -83,11 +87,26 @@ export function openLinkProviderDialog(item: { id: string; index?: number }) {
                     location: { page: "show", id: "project_key" }
                 })
 
+                if (songId) chooseLayouts(Object.keys(get(projects)).filter((id) => get(projects)[id].shows?.some((a) => a?.providerSongId === songId)))
+
                 if (get(activeShow)?.index === itemIndex) activeShow.set({ ...get(activeShow)!, id: chosenShowId })
             }
         }
     })
     activePopup.set("select_show")
+}
+
+/** NT Show: an older song chosen for one service is used in all of them, and in the next ones */
+function linkSong(providerId: ContentProviderId, songId: string, showId: string, chosenProjectId: string) {
+    setProviderItemLink(providerId, songId, showId, "manual")
+    projects.update((a) => {
+        Object.entries(a).forEach(([id, project]) => {
+            // the chosen item is changed with "undo"
+            if (id === chosenProjectId || !project.shows?.some((item) => item?.providerSongId === songId)) return
+            a[id] = { ...project, modified: Date.now(), shows: project.shows.map((item) => (item?.providerSongId === songId ? { ...item, id: showId, layout: undefined } : item)) }
+        })
+        return a
+    })
 }
 
 export function unlinkProjectItems(items: { id: string; index?: number }[]) {
@@ -100,6 +119,9 @@ export function unlinkProjectItems(items: { id: string; index?: number }[]) {
             const index = item.index ?? currentProject.shows?.findIndex((s) => s.id === item.id) ?? -1
             const key = getProjectItemLinkKey(currentProject, currentProject.shows?.[index])
             if (key) delete a[key]
+            // the next update brings the song of Church Planning again
+            const songId = currentProject.shows?.[index]?.providerSongId
+            if (songId) delete a[`${getProviderFromOrigin(currentProject.origin)}:${songId}`]
         })
         return a
     })
@@ -129,10 +151,11 @@ function hashStr(str: string): string {
     return (h >>> 0).toString(36)
 }
 
-export function hashProviderShow(show: Partial<Show> | null | undefined): string {
+/** `includeLayouts`: only for a provider that gives the same slide ids every time */
+export function hashProviderShow(show: Partial<Show> | null | undefined, includeLayouts = false): string {
     if (!show) return ""
-    const { timestamps: _, layouts: __, slides, ...rest } = show as any
-    return hashStr(JSON.stringify({ ...rest, slides: Object.values(slides || {}) }))
+    const { timestamps: _, layouts, slides, ...rest } = show as any
+    return hashStr(JSON.stringify({ ...rest, slides: Object.values(slides || {}), ...(includeLayouts ? { layouts } : {}) }))
 }
 
 export function hashProviderProjectItem(item: Partial<ProjectShowRef> | null | undefined): string {

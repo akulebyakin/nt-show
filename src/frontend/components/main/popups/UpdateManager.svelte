@@ -163,7 +163,7 @@
         justify-content: center;
 
         background-color: var(--primary-darkest);
-        border-radius: 8px;
+        border-radius: var(--radius);
         overflow: hidden;
     }
     .progress .bar {
@@ -195,7 +195,7 @@
         line-height: 1.45;
 
         background-color: var(--primary-darker);
-        border-radius: 8px;
+        border-radius: var(--radius);
         overflow-y: auto;
         user-select: text;
     }

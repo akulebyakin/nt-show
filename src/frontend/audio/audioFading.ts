@@ -47,6 +47,12 @@ export function clearAudio(audioPath = "", options: AudioClearOptions = {}) {
     }
     clearIds.forEach(clear)
 
+    // NT Show: a file can have its own time
+    function getClearTime(id: string) {
+        if (options.playlistCrossfade || options.clearTime !== undefined) return clearTime
+        return AudioPlayer.getGlobalOptions(id).fadeOut || clearTime
+    }
+
     async function clear(path: string) {
         if (clearing.includes(path)) return
 
@@ -55,7 +61,7 @@ export function clearAudio(audioPath = "", options: AudioClearOptions = {}) {
             const audio = AudioPlayer.getAudio(path)
             if (!audio) return deleteAudio(path)
 
-            const faded = await fadeAudio(path, audio, clearTime)
+            const faded = await fadeAudio(path, audio, getClearTime(path))
             if (faded) removeAudio(path)
             else deleteAudio(path)
         } catch {

@@ -4,6 +4,7 @@
     import { isActiveShowInUseByOldCloudUser } from "../../utils/cloudSync"
     import { translateText } from "../../utils/language"
     import { getAccess } from "../../utils/profile"
+    import { simpleMode } from "../../utils/simpleMode"
     import Icon from "../helpers/Icon.svelte"
     import { getLayoutRef } from "../helpers/show"
     import FloatingInputs from "../input/FloatingInputs.svelte"
@@ -114,7 +115,7 @@
             {#if !$focusMode && $editMode !== "text_edit"}
                 <AddItemBar isLocked={isLocked || $editMode !== "default"}>
                     <div class="side">
-                        {#if !chordsHidden}
+                        {#if !chordsHidden && !$simpleMode}
                             <button class="chords" class:active={$editMode === "chords"} disabled={chordsDisabled} aria-pressed={$editMode === "chords"} on:click={() => editMode.set($editMode === "chords" ? "default" : "chords")}>
                                 {translateText("edit.chords", $dictionary)}{chordCount ? ` · ${chordCount}` : ""}
                             </button>
@@ -130,7 +131,7 @@
                     <div class="canvas"><SlideEditor /></div>
 
                     {#if !$slideNotesActive && !$special.slideTimelineActive && !$focusMode}
-                        {#if currentShow}
+                        {#if currentShow && !$simpleMode}
                             <LyricsPanel showId={currentShowId} {isLocked} />
                         {/if}
                         {#if $ai?.enabled && $editMode === "default" && !isLocked}
@@ -183,7 +184,7 @@
         color: var(--text);
         background-color: var(--control);
         border: 1px solid var(--border);
-        border-radius: 6px;
+        border-radius: var(--radius);
         cursor: pointer;
     }
     .chords:hover:not(:disabled) {

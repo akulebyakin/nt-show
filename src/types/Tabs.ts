@@ -10,6 +10,7 @@ export interface Category {
     id?: string
     mediaType?: "background" | "foreground"
     watch?: boolean // media folder: watch for new files and load the ones that are only in Google Drive
+    cloud?: boolean // the files of the church from NT Cloud (see ntCloud/library.ts)
     url?: string
     default?: boolean
     description?: string
@@ -34,6 +35,8 @@ export interface PlayerVideo extends Category {
 export interface BibleCategories extends Category {
     customName?: string
     api?: boolean
+    builtin?: boolean // comes with NT Show, works without internet
+    language?: string // "ru", "en", "sr"
     metadata?: { [key: string]: string } // metadata information
     copyright?: string // API copyright information (should move to metadata)
     attributionRequired?: boolean // API needs attribution

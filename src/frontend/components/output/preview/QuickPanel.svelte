@@ -2,12 +2,12 @@
 
 <script lang="ts">
     import { activeTimers, outputs, playingAudio, rtmpStatus, runningActions, special, stageMessage } from "../../../stores"
-    import { startResizing, stopResizing } from "../../../utils/cursor"
     import { translateText } from "../../../utils/language"
     import { getAccess } from "../../../utils/profile"
     import Icon from "../../helpers/Icon.svelte"
     import { getUnhealthyDestinations } from "../../helpers/rtmpDestinations"
     import { isBlackout } from "../../light/light"
+    import HeightHandle from "../../main/HeightHandle.svelte"
     import PanelSection from "../../main/PanelSection.svelte"
     import ShowTools from "../../show/ShowTools.svelte"
     import IcecastStatus from "./IcecastStatus.svelte"
@@ -57,31 +57,14 @@
     let dragHeight: number | null = null
     $: height = dragHeight ?? limitPanelHeight($special.ntQuickHeight)
 
-    function startDrag(e: PointerEvent) {
-        if (e.button !== 0) return
-        ;(e.currentTarget as HTMLElement).setPointerCapture(e.pointerId)
-        startResizing("ns-resize")
-        dragHeight = height
-    }
-    function drag(e: PointerEvent) {
-        const column = panel?.parentElement?.getBoundingClientRect()
-        if (dragHeight === null || !column?.height) return
-        dragHeight = limitPanelHeight((column.bottom - e.clientY) / column.height)
-    }
-    function stopDrag() {
-        if (dragHeight === null) return
-        stopResizing()
-        setHeight(dragHeight)
-        dragHeight = null
-    }
     function setHeight(value: number) {
         special.update((a) => ({ ...a, ntQuickHeight: value }))
+        dragHeight = null
     }
 </script>
 
 <div class="quick" bind:this={panel} style="height: {height * 100}%;">
-    <!-- svelte-ignore a11y-no-static-element-interactions -->
-    <div class="handle" on:pointerdown={startDrag} on:pointermove={drag} on:pointerup={stopDrag} on:lostpointercapture={stopDrag} on:dblclick={() => setHeight(DEFAULT_PANEL_HEIGHT)} />
+    <HeightHandle container={panel?.parentElement || undefined} edge="top" on:drag={(e) => (dragHeight = limitPanelHeight(e.detail))} on:drop={() => setHeight(height)} on:reset={() => setHeight(DEFAULT_PANEL_HEIGHT)} />
 
     <div class="tabs" role="tablist">
         {#each tabs as tab (tab.id)}
@@ -96,8 +79,8 @@
     <div class="content" class:hidden={active !== "stage_message"}><StageMessages /></div>
     <div class="content" class:hidden={active !== "lights"}><Lights /></div>
     <div class="content" class:hidden={active !== "macros"}><Macros /></div>
-    <div class="content" class:hidden={active !== "music"}>
-        <Music key={$musicKey} playing={$playingAudio[$musicKey]} />
+    <div class="content lists" class:hidden={active !== "music"}>
+        <Music key={$musicKey} playing={$playingAudio[$musicKey]} visible={active === "music"} />
         <SpotifyController />
     </div>
     <div class="content" class:hidden={active !== "timers"}><TimersMessages /></div>
@@ -125,31 +108,18 @@
         border-top: 1px solid var(--border);
     }
 
-    .handle {
-        position: absolute;
-        top: -4px;
-        left: 0;
-        right: 0;
-        height: 8px;
-        z-index: 4;
-        cursor: ns-resize;
-        touch-action: none;
-    }
-    .handle:hover {
-        background: linear-gradient(transparent 3px, var(--secondary) 3px 5px, transparent 5px);
-    }
-
+    /* one flush row, the open function is filled */
     .tabs {
         display: flex;
-        gap: 2px;
         flex-shrink: 0;
-        padding: 6px 10px;
+        background-color: var(--control);
+        border-bottom: 1px solid var(--border);
     }
     .tabs button {
         position: relative;
         flex: 1;
         min-width: 0;
-        height: 32px;
+        height: 30px;
 
         display: flex;
         align-items: center;
@@ -159,17 +129,20 @@
         color: inherit;
         background: none;
         border: none;
-        border-radius: 6px;
         cursor: pointer;
     }
+    .tabs button + button {
+        border-inline-start: 1px solid var(--border);
+    }
     .tabs button > :global(svg) {
-        opacity: 0.6;
+        opacity: 0.75;
     }
     .tabs button:hover {
         background-color: var(--hover);
     }
     .tabs button.active {
-        background-color: var(--focus);
+        color: #ffffff;
+        background-color: var(--accent-fill);
     }
     .tabs button:hover > :global(svg),
     .tabs button.active > :global(svg) {
@@ -185,6 +158,9 @@
         border-radius: 50%;
         background-color: var(--secondary);
     }
+    .active .dot {
+        background-color: #ffffff;
+    }
     .dot.live {
         background-color: var(--live);
     }
@@ -195,8 +171,14 @@
     .content {
         flex: 1;
         min-height: 0;
-        padding: 2px 14px 10px;
+        padding: 6px 14px 10px;
         overflow-y: auto;
+    }
+    /* the lists scroll by themselves, all together only when the panel is too low */
+    .content.lists {
+        display: flex;
+        flex-direction: column;
+        padding: 0;
     }
     .content.hidden {
         display: none;

@@ -318,9 +318,12 @@
     label.value-filled {
         top: 0.25rem;
         font-size: 0.75rem;
-        color: var(--secondary);
+        color: var(--text-muted);
         font-weight: 500;
         opacity: 1;
+    }
+    .textfield:has(input:focus) label {
+        color: var(--secondary);
     }
     .textfield.disabled label {
         color: var(--text);
@@ -352,7 +355,7 @@
 
         background: var(--primary-darkest);
         border: 1px solid var(--primary-lighter);
-        border-radius: 8px;
+        border-radius: var(--radius);
         /* padding: 8px 5px; */
         padding: 5px;
         box-shadow: 0 4px 12px rgba(0, 0, 0, 0.4);

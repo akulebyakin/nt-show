@@ -4,7 +4,8 @@ import { app, desktopCapturer, screen, shell, systemPreferences } from "electron
 import fs from "fs"
 import os from "os"
 import path from "path"
-import { getMainWindow, isProd, mainWindow, maximizeMain, setGlobalMenu } from ".."
+import { getMainWindow, isProd, mainWindow, maximizeMain, openAppMenu, setGlobalMenu } from ".."
+import type { Bible } from "../../types/Bible"
 import type { MainResponses } from "../../types/IPC/Main"
 import { Main } from "../../types/IPC/Main"
 import { ToMain } from "../../types/IPC/ToMain"
@@ -20,9 +21,12 @@ import { openNowPlaying, setPlayingState, unsetPlayingAudio } from "../audio/now
 import { CaptureHelper } from "../capture/CaptureHelper"
 import { getS3PublicConfig, setS3Config } from "../cloud/S3SyncManager"
 import { ntMediaDownload, ntMediaHash, ntMediaInfo, ntMediaStatus, ntMediaUpload } from "../cloud/ntCloudMedia"
+import { ntLibraryAdd } from "../cloud/ntCloudLibrary"
 import { canSync, getSyncTeams, hasTeamData, markAsNewSync, restoreCloudBackup, syncData } from "../cloud/syncManager"
 import { ChurchAppsChat } from "../contentProviders/churchApps/ChurchAppsChat"
 import { ContentProviderRegistry } from "../contentProviders/ContentProviderRegistry"
+import type { ChurchPlanningProvider } from "../contentProviders/churchPlanning/ChurchPlanningProvider"
+import { isBuiltinBible, loadBuiltinBible } from "../data/builtinBibles"
 import { deleteBackup, getBackups, restoreFiles } from "../data/backup"
 import { getLocalIPs } from "../data/bonjour"
 import { checkIfMediaDownloaded, downloadLessonsMedia, downloadMedia } from "../data/downloadMedia"
@@ -92,6 +96,7 @@ export const mainResponses: MainResponses = {
     [Main.MAXIMIZE]: () => maximizeMain(),
     [Main.MAXIMIZED]: () => !!getMainWindow()?.isMaximized(),
     [Main.MINIMIZE]: () => getMainWindow()?.minimize(),
+    [Main.NT_APP_MENU]: (a) => openAppMenu(a),
     [Main.FULLSCREEN]: () => getMainWindow()?.setFullScreen(!getMainWindow()?.isFullScreen()),
     [Main.SPELLCHECK]: (a) => correctSpelling(a),
     /// //////////////////////
@@ -225,6 +230,7 @@ export const mainResponses: MainResponses = {
     [Main.NT_MEDIA_UPLOAD]: (data) => ntMediaUpload(data),
     [Main.NT_MEDIA_DOWNLOAD]: (data) => ntMediaDownload(data),
     [Main.NT_MEDIA_STATUS]: () => ntMediaStatus(),
+    [Main.NT_LIBRARY_ADD]: (data) => ntLibraryAdd(data),
     [Main.NT_PHONE_FILES]: (data) => listPhoneFiles(data),
     [Main.WATCH_FOLDERS]: (data) => watchFolders(data),
     [Main.GOOGLE_DRIVE_FOLDER]: () => getGoogleDriveFolder(),
@@ -248,6 +254,10 @@ export const mainResponses: MainResponses = {
     [Main.ONSTAGE_GET_TEAMS]: () => ContentProviderRegistry.getOnStageTeams().catch(() => []),
     [Main.ONSTAGE_SWITCH_TEAM]: (data) => ContentProviderRegistry.switchOnStageTeam(data.teamId).catch(() => ({ success: false })),
     [Main.ONSTAGE_LOAD_SERVICE]: (data) => ContentProviderRegistry.loadOnStageService(data.serviceId, data.data),
+    [Main.CHURCH_PLANNING_SEARCH]: async (data) => (await ContentProviderRegistry.getProvider<ChurchPlanningProvider>("churchplanning")?.searchSongs(data.query)) ?? null,
+    [Main.CHURCH_PLANNING_UPCOMING]: async () => (await ContentProviderRegistry.getProvider<ChurchPlanningProvider>("churchplanning")?.getUpcomingServices()) ?? null,
+    [Main.CHURCH_PLANNING_SONGS]: async (data) => (await ContentProviderRegistry.getProvider<ChurchPlanningProvider>("churchplanning")?.getSongs(data.songs)) ?? null,
+    [Main.CHURCH_PLANNING_LIVE]: (data) => void ContentProviderRegistry.getProvider<ChurchPlanningProvider>("churchplanning")?.setLive(data),
     // Content Library
     [Main.GET_CONTENT_PROVIDERS]: () => {
         const providers = ContentProviderRegistry.getAvailableProviders()
@@ -350,6 +360,11 @@ function importFiles(data: { id: string; paths: string[] }) {
 
 // BIBLE
 export function loadScripture(msg: { id: string; name: string }) {
+    if (isBuiltinBible(msg.id)) {
+        const builtin = loadBuiltinBible(msg.id, msg.name)
+        return builtin ? { id: msg.id, content: [msg.id, builtin] as [string, Bible] } : { id: msg.id, error: "not_found" }
+    }
+
     const bibleFolder: string = getDataFolderPath("scriptures")
     let filePath: string = path.join(bibleFolder, msg.name + ".fsb")
 

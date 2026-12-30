@@ -101,12 +101,17 @@ afterPack: scripts/afterPack.js
 afterSign: scripts/macos/notarize.js
 
 dmg:
-    background: build/public/dmg.png
+    # without a title the window shows the FreeShow version from package.json
+    title: NT Show
+    # see scripts/dmg/README.md
+    background: scripts/dmg/background.tiff
+    iconSize: 112
+    iconTextSize: 13
     sign: false
     contents:
-        - x: 140
-          y: 150
-        - x: 400
-          y: 150
+        - x: 160
+          y: 176
+        - x: 440
+          y: 176
           type: link
           path: /Applications

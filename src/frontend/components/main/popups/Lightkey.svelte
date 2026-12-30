@@ -13,6 +13,7 @@
     import MaterialNumberInput from "../../inputs/MaterialNumberInput.svelte"
     import MaterialTextInput from "../../inputs/MaterialTextInput.svelte"
     import MaterialToggleSwitch from "../../inputs/MaterialToggleSwitch.svelte"
+    import LightMoments from "../../light/LightMoments.svelte"
     import { createSceneMacro, removeScene, runScene, updateLightSettings } from "../../light/light"
     import { DEFAULT_PORT, getLightSettings, parseAddress, readScenes } from "../../light/lightData"
 
@@ -148,6 +149,16 @@
         </InputRow>
     </section>
 
+    {#if settings.scenes.length}
+        <section>
+            <div class="title">
+                <p>{translateText("nt.light_moments")}</p>
+                <span class="help" data-title={translateText("nt.light_moments_tip")}><Icon id="help" size={0.9} white /></span>
+            </div>
+            <LightMoments />
+        </section>
+    {/if}
+
     <section>
         <MaterialToggleSwitch label="nt.light_one" checked={settings.oneAtATime} defaultValue={true} on:change={(e) => updateLightSettings({ oneAtATime: e.detail })} />
         <MaterialToggleSwitch label="nt.light_own_fade" checked={settings.fade !== null} defaultValue={false} on:change={(e) => updateLightSettings({ fade: e.detail ? 2 : null })} />
@@ -224,7 +235,7 @@
         padding: 9px 10px;
         background-color: var(--control);
         border: none;
-        border-radius: 6px;
+        border-radius: var(--radius);
     }
     .found:hover {
         background-color: var(--focus);
@@ -248,7 +259,7 @@
         min-height: 34px;
         padding: 0 6px;
         background-color: var(--control);
-        border-radius: 6px;
+        border-radius: var(--radius);
     }
     .scene .name {
         flex: 1;
@@ -290,7 +301,7 @@
         resize: vertical;
         background-color: var(--control);
         border: 1px solid var(--border);
-        border-radius: 6px;
+        border-radius: var(--radius);
     }
     textarea:focus {
         outline: none;

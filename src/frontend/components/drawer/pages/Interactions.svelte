@@ -245,7 +245,7 @@
     {:else if showHistory && !$activeInteractions.includes(openedId)}
         <div class="history" style="display: flex;flex-direction: column;gap: 8px;padding: 10px;overflow: auto;">
             {#each clone(openedInteraction?.history || []).reverse() as entry}
-                <div style="background-color: var(--primary-darkest);padding: 10px;border-radius: 6px;">
+                <div style="background-color: var(--primary-darkest);padding: 10px;border-radius: var(--radius);">
                     <div style="display: flex;justify-content: space-between;align-items: center;">
                         <p style="font-size: 0.8em;opacity: 0.7;margin-bottom: 8px;">{new Date(entry.time).toLocaleString()}</p>
 
@@ -522,7 +522,7 @@
         margin: 10px;
         padding: 12px 16px;
         background-color: var(--primary-darkest);
-        border-radius: 12px;
+        border-radius: var(--radius);
         font-size: 1.1em;
         font-weight: bold;
     }

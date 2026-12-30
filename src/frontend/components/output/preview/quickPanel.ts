@@ -6,7 +6,7 @@ import { pickMusicKey } from "../../../audio/musicControl"
 import { activePlaylist, playingAudio } from "../../../stores"
 
 /** part of the height of the column */
-export const DEFAULT_PANEL_HEIGHT = 0.25
+export const DEFAULT_PANEL_HEIGHT = 0.34
 export const MIN_PANEL_HEIGHT = 0.15
 export const MAX_PANEL_HEIGHT = 0.7
 

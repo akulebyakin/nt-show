@@ -88,7 +88,8 @@ describe("scenes", () => {
             port: 21600,
             fade: null,
             oneAtATime: true,
-            scenes: []
+            scenes: [],
+            moments: {}
         })
         expect(getLightSettings({ fade: "x", port: "abc" })).toMatchObject({
             fade: null,

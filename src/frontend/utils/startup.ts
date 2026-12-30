@@ -1,11 +1,15 @@
 import { startMidiCues } from "../components/actions/midiCues"
+import { startLightAuto } from "../components/light/lightAuto"
+import { startItemStageModes } from "../components/outputs/itemStageMode"
 import { get } from "svelte/store"
+import { startChurchPlanningLive } from "./churchPlanningLive"
 import { startNtCloud } from "./ntCloud/client"
 import { startWatchedFolders } from "./watchedFolders"
 import type { ContentProviderId } from "../../electron/contentProviders/base/types"
 import { OUTPUT, STARTUP } from "../../types/Channels"
 import { Main } from "../../types/IPC/Main"
 import { checkStartupActions } from "../components/actions/actions"
+import { addMainBibles } from "../components/drawer/bible/bibleLanguages"
 import { syncIcsCalendars } from "../components/drawer/calendar/calendars"
 import { getTimeFromInterval } from "../components/helpers/time"
 import { requestMain, requestMainMultiple, sendMain, sendMainMultiple } from "../IPC/main"
@@ -81,6 +85,10 @@ async function startupMain() {
     setBeforeOutputSend(renderSignatureHook)
     storeSubscriber()
     startMidiCues()
+    startChurchPlanningLive()
+    startItemStageModes()
+    startLightAuto()
+    addMainBibles()
     remoteListen()
 
     const hasProfiles = Object.keys(get(profiles)).filter((a) => a !== "admin").length > 0
@@ -175,7 +183,8 @@ export async function contentProviderSync(startup = false, remainingOnly = false
         { providerId: "planningcenter" as ContentProviderId, scope: "services", data: { syncFolderIds: get(contentProviderData).planningcenter?.syncFolderIds || [], songOrigin: get(contentProviderData).planningcenter?.songOrigin || "" }, autoSync: get(contentProviderData).planningcenter?.autoSync !== false },
         { providerId: "churchApps" as ContentProviderId, scope: "plans", data: { shows: get(shows), categories: get(contentProviderData).churchApps?.syncCategories || [] } },
         { providerId: "amazinglife" as ContentProviderId, scope: "openid profile email" },
-        { providerId: "onstage" as ContentProviderId, scope: "presenter", data: get(contentProviderData).onstage || {}, autoSync: get(contentProviderData).onstage?.autoSync !== false }
+        { providerId: "onstage" as ContentProviderId, scope: "presenter", data: get(contentProviderData).onstage || {}, autoSync: get(contentProviderData).onstage?.autoSync !== false },
+        { providerId: "churchplanning" as ContentProviderId, scope: "read", autoSync: get(contentProviderData).churchplanning?.autoSync !== false }
     ]
 
     providers.forEach(({ providerId, scope, data, autoSync }) => {

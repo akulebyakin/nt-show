@@ -257,7 +257,7 @@
         height: var(--size);
         align-items: center;
 
-        background-color: rgba(25, 25, 35, 0.85);
+        background-color: color-mix(in srgb, var(--primary-darkest) 88%, transparent);
         backdrop-filter: blur(3px);
         box-shadow: 1px 1px 6px rgb(0 0 0 / 0.4);
         z-index: 1;

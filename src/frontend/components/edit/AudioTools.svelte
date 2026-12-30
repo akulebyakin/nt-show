@@ -5,6 +5,7 @@
     import { removeStore, updateStore } from "../helpers/update"
     import FloatingInputs from "../input/FloatingInputs.svelte"
     import MaterialButton from "../inputs/MaterialButton.svelte"
+    import { openInspector } from "../media/inspector/inspectorData"
     import EditValues from "./tools/EditValues.svelte"
     import { setBoxInputValue } from "./values/boxes"
     import { audioSections } from "./values/media"
@@ -74,6 +75,7 @@
     </div>
 
     <FloatingInputs>
+        <MaterialButton icon="options" title="popup.media_inspector" on:click={() => openInspector([{ path: audioId, type: "audio", placed: null }])} />
         <MaterialButton icon="reset" title="actions.reset" on:click={reset} />
     </FloatingInputs>
 </div>

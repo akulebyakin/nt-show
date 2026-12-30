@@ -14,7 +14,7 @@
     import Editbox from "../edit/editbox/Editbox.svelte"
     import { shouldItemBeShown } from "../edit/scripts/itemHelpers"
     import { clone } from "../helpers/array"
-    import { getContrast, hexToRgb, splitRgb } from "../helpers/color"
+    import { getCalmColor, hexToRgb, splitRgb } from "../helpers/color"
     import Icon from "../helpers/Icon.svelte"
     import { getMedia, getMediaCached, getMediaStyle, mediaSize, mediaRefresh } from "../helpers/media"
     import { allOutputsHasStyleTemplate, getActiveOutputs, getFirstActiveOutput, getResolution, getSlideFilter, setTemplateStyle } from "../helpers/output"
@@ -376,6 +376,7 @@
                                     clickRevealed={!!output?.clickRevealed}
                                     {centerPreview}
                                     preview
+                                    mediaThumbnails={columns > 2 ? "all" : "video"}
                                     outputStyle={styleTemplateActive ? currentStyle : null}
                                     styleTemplateUsed={styleTemplateActive}
                                     chords={item.chords?.enabled}
@@ -425,10 +426,10 @@
                     <div data-title={name || ""} style="height: 2px;background-color: {color};" />
                 {:else if viewMode !== "lyrics" || noQuickEdit}
                     <!-- style="width: {resolution.width * zoom}px;" -->
-                    <div class="label" data-title={removeTagsAndContent(name || "")} style={$fullColors ? `background-color: ${color};color: ${getContrast(color || "")};` : `border-bottom: 2px solid ${color || "var(--primary-darkest)"};`}>
+                    <div class="label" data-title={removeTagsAndContent(name || "")} style={$fullColors ? `background-color: ${getCalmColor(color)};color: #ffffff;` : `border-bottom: 2px solid ${color || "var(--primary-darkest)"};`}>
                         {#if name === null && $fullColors && $activePage === "show"}
                             <!-- WIP this works fine without full colors, but is it neccesary? (UI vs UX) -->
-                            <div class="childLink" style="background-color: {color};" class:full={$fullColors} />
+                            <div class="childLink" style="background-color: {getCalmColor(color)};" class:full={$fullColors} />
                         {/if}
                         {#if output?.maxLines}
                             <div class="lineProgress">
@@ -449,7 +450,7 @@
 
                         <!-- <div class="label" title={name || ""} style="border-bottom: 2px solid {color};"> -->
                         <!-- font-size: 0.8em; -->
-                        <span style="color: {$fullColors ? getContrast(color || '') : 'var(--text)'};opacity: 0.75;">{index + 1}</span>
+                        <span style="color: {$fullColors ? '#ffffff' : 'var(--text)'};opacity: 0.75;">{index + 1}</span>
                         <span class="text" style={name === null || name === "." ? "opacity: 0;" : ""}>{@html name === null || name === "." ? "-" : sanitizeHtml(name) || "—"}</span>
 
                         {#if groupShortcut}
@@ -509,12 +510,12 @@
         /* height: fit-content; */
         /* border: 2px solid var(--primary-lighter); */
 
-        border-radius: 8px;
+        border-radius: var(--radius);
     }
 
     /* NT: rounded thumbnails with the group plate underneath (ProPresenter-like) */
     .slide :global(.selectElem#slide) {
-        border-radius: 8px;
+        border-radius: var(--radius);
         overflow: hidden;
     }
 
@@ -627,14 +628,13 @@
         gap: 5px;
     }
     .label .shortcut {
-        opacity: 0.6;
+        opacity: 0.75;
         font-weight: normal;
     }
 
     .label .text :global(.group_count) {
-        color: var(--text);
-        opacity: 0.6;
-        /* opacity: 0.8; */
+        color: inherit;
+        opacity: 0.8;
         font-size: 0.8em;
     }
 

@@ -8,7 +8,7 @@
     export let transition: boolean | number = false
 
     let loaded = false
-    let image: HTMLImageElement | null = null
+    export let image: HTMLImageElement | null = null
 
     onMount(() => {
         // double check loaded

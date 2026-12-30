@@ -7,6 +7,7 @@ import os from "os"
 import path from "path"
 import protobufjs from "protobufjs"
 import yauzl from "yauzl"
+import { getFixedPictureName } from "../../utils/pictureExtension"
 
 const JSON_OPTIONS: protobufjs.IConversionOptions = { longs: String, enums: String, bytes: String, json: true }
 
@@ -41,6 +42,8 @@ export interface ResolveContext {
     home: string
     // files unpacked from a playlist, by lowercase file name
     knownFiles?: Map<string, string>
+    // where pictures without a usable file extension are copied to
+    mediaFolder?: string
 }
 
 const exists = (p: string) => {
@@ -140,10 +143,28 @@ export function getURLCandidates(url: any, ctx: ResolveContext): string[] {
 }
 
 export function resolveURL(url: any, ctx: ResolveContext): string | null {
-    return getURLCandidates(url, ctx).find(exists) || null
+    // letters like "ž" can be saved as one or two characters, only a Mac finds the file either way
+    const candidates = getURLCandidates(url, ctx).flatMap((candidate) => [...new Set([candidate, candidate.normalize("NFC"), candidate.normalize("NFD")])])
+    return candidates.find(exists) || null
 }
 
 const isURL = (value: any) => value && typeof value === "object" && !Array.isArray(value) && (typeof value.absoluteString === "string" || (value.local && typeof value.local === "object"))
+
+// the original stays as it is, ProPresenter still uses it
+function copyWithExtension(filePath: string, ctx: ResolveContext): string {
+    const name = ctx.mediaFolder ? getFixedPictureName(filePath) : ""
+    if (!name) return filePath
+
+    const target = path.join(ctx.mediaFolder!, name)
+    try {
+        fs.mkdirSync(ctx.mediaFolder!, { recursive: true })
+        fs.copyFileSync(filePath, target)
+        return target
+    } catch (err) {
+        console.error("Could not copy picture:", err)
+        return filePath
+    }
+}
 
 // rewrite every URL in a decoded document to a file that exists here (when one is found)
 export function resolveMediaURLs(doc: any, ctx: ResolveContext, stats = { found: 0, missing: [] as string[] }) {
@@ -156,7 +177,7 @@ export function resolveMediaURLs(doc: any, ctx: ResolveContext, stats = { found:
             if (key === "url" && isURL(child)) {
                 const found = resolveURL(child, ctx)
                 if (found) {
-                    child.absoluteString = localPathToFileURL(found)
+                    child.absoluteString = localPathToFileURL(copyWithExtension(found, ctx))
                     stats.found++
                 } else {
                     stats.missing.push(child.absoluteString || child.local?.path || "")
@@ -172,16 +193,37 @@ export function resolveMediaURLs(doc: any, ctx: ResolveContext, stats = { found:
 
 // ----- .pro -----
 
+// every imported file has its own folder for its media
+const getOwnFolder = (filePath: string, mediaFolder: string) => (mediaFolder ? path.join(mediaFolder, path.basename(filePath, path.extname(filePath))) : "")
+
 export async function decodePresentation(buffer: Buffer, protoDir = getProtoDir()) {
     const r = await loadRoot(protoDir)
     const Presentation = r.lookupType("rv.data.Presentation")
     return Presentation.toObject(Presentation.decode(buffer), JSON_OPTIONS)
 }
 
-export async function readProPresentation(filePath: string, buffer?: Buffer, protoDir = getProtoDir()) {
+export async function readProPresentation(filePath: string, buffer?: Buffer, protoDir = getProtoDir(), mediaFolder = "") {
     const doc = await decodePresentation(buffer || fs.readFileSync(filePath), protoDir)
-    resolveMediaURLs(doc, getResolveContext(filePath))
+    resolveMediaURLs(doc, { ...getResolveContext(filePath), mediaFolder: getOwnFolder(filePath, mediaFolder) })
     return doc
+}
+
+/** a .proBundle is a zip with the presentation and its media, which is unpacked into the media folder */
+export async function readProBundle(filePath: string, mediaFolder: string, protoDir = getProtoDir()): Promise<{ name: string; content: any }[]> {
+    const folder = getOwnFolder(filePath, mediaFolder)
+    const entries = await readZipEntries(filePath, folder)
+
+    const ctx: ResolveContext = { ...getResolveContext(filePath), mediaFolder: folder }
+    ctx.knownFiles = new Map(entries.filter((e) => e.savedTo).map((e) => [normalizeName(path.basename(e.name)), e.savedTo!]))
+
+    const presentations: { name: string; content: any }[] = []
+    for (const entry of entries) {
+        if (entry.savedTo || !entry.name.toLowerCase().endsWith(".pro")) continue
+        const content = await decodePresentation(entry.content, protoDir)
+        resolveMediaURLs(content, ctx)
+        presentations.push({ name: path.basename(entry.name, path.extname(entry.name)), content })
+    }
+    return presentations
 }
 
 // ----- .proPlaylist -----
@@ -335,7 +377,7 @@ function indexNearbyPresentations(playlistPath: string, levelsUp = 3, maxDepth =
 }
 
 export async function readProPlaylist(filePath: string, protoDir = getProtoDir(), mediaFolder = ""): Promise<ProPlaylistImport | null> {
-    const folder = mediaFolder ? path.join(mediaFolder, path.basename(filePath, path.extname(filePath))) : ""
+    const folder = getOwnFolder(filePath, mediaFolder)
     // a .proPlaylist is a zip; ProPresenter's own Playlists/<name> files are the bare "data" document
     const head = Buffer.alloc(2)
     const fd = fs.openSync(filePath, "r")
@@ -350,7 +392,7 @@ export async function readProPlaylist(filePath: string, protoDir = getProtoDir()
     const PlaylistDocument = r.lookupType("rv.data.PlaylistDocument")
     const playlist: any = PlaylistDocument.toObject(PlaylistDocument.decode(data.content as Buffer), JSON_OPTIONS)
 
-    const ctx = getResolveContext(filePath)
+    const ctx: ResolveContext = { ...getResolveContext(filePath), mediaFolder: folder }
     ctx.knownFiles = new Map()
     const zipped = new Map<string, Buffer>()
     entries.forEach((e) => {
@@ -387,7 +429,7 @@ export async function readProPlaylist(filePath: string, protoDir = getProtoDir()
 
         try {
             const content = await decodePresentation(buffer, protoDir)
-            resolveMediaURLs(content, sourcePath === filePath ? ctx : { ...getResolveContext(sourcePath), knownFiles: ctx.knownFiles })
+            resolveMediaURLs(content, sourcePath === filePath ? ctx : { ...getResolveContext(sourcePath), knownFiles: ctx.knownFiles, mediaFolder: folder })
             presentations[item.uuid?.string || fileName] = { name: path.basename(ext, ".pro"), content }
         } catch (err) {
             console.error("Could not read playlist presentation:", fileName, err)

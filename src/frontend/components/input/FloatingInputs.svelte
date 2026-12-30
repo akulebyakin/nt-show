@@ -54,14 +54,14 @@
         position: absolute;
         bottom: var(--padding);
 
-        border-radius: var(--size);
+        border-radius: var(--radius);
         /* padding: 0 18px; */
         overflow: hidden;
         z-index: 199; /* over edit items */
 
         max-width: calc(100% - 22px);
 
-        --background: rgba(25, 25, 35, 0.85);
+        --background: color-mix(in srgb, var(--primary-darkest) 88%, transparent);
         background-color: var(--background);
         backdrop-filter: blur(3px);
     }
@@ -74,7 +74,7 @@
     .row:has(.overflow-interact) {
         bottom: 0 !important;
         height: calc(var(--size) + var(--padding));
-        border-radius: calc(var(--size) * 0.5);
+        border-radius: var(--radius);
         border: none;
         box-shadow: none;
         background: transparent;
@@ -142,7 +142,7 @@
     .row.gradient :global(button) {
         font-size: 1em;
 
-        border-radius: 50px;
+        border-radius: var(--radius);
 
         /* gradient border */
         background:

@@ -1,11 +1,12 @@
-import { isSameSettings } from "./placedMediaData"
+import { startPictureTimer } from "../media/inspector/mediaEnd"
+import { isSameSettings, withSettings } from "./placedMediaData"
 import { get } from "svelte/store"
 import { uid } from "uid"
 import { OUTPUT } from "../../../types/Channels"
 import { Main } from "../../../types/IPC/Main"
 import type { Output, Outputs, RtmpDestination } from "../../../types/Output"
 import type { Resolution, Styles } from "../../../types/Settings"
-import type { Item, Layout, LayoutRef, Media, OutSlide, Show, Slide, SlideData, Template, TemplateSettings, Transition } from "../../../types/Show"
+import type { Item, Layout, LayoutRef, Media, OutBackground, OutSlide, Show, Slide, SlideData, Template, TemplateSettings, Transition } from "../../../types/Show"
 import { AudioAnalyser } from "../../audio/audioAnalyser"
 import { requestMain, sendMain } from "../../IPC/main"
 import {
@@ -302,6 +303,7 @@ export function setOutput(type: string, data: any, toggle = false, outputId = ""
                     else if (get(overlayTimers)[id + overlayId]) clearOverlayTimer(id, overlayId)
                 })
             } else {
+                if (data) delete data.keepTime
                 if (data) delete data.bindings // currently used for bg muting
                 outData = data
 
@@ -362,6 +364,11 @@ function checkAudio(type: string, data: any, allOutputIds: string[], outs: strin
     if (type === "background") {
         if (data) {
             const newPath = data.path || data.id || ""
+
+            if (!data.keepTime) {
+                const own = withSettings(get(media)[newPath], data.settings)
+                startPictureTimer(newPath, allOutputIds, getMediaType(getExtension(newPath)) === "image" ? own.duration : 0, own.endBehavior)
+            }
             const playingBgs = get(playingVideos).filter((v) => v.type === "background")
             const hasActiveBg = playingBgs.length > 0 || allOutputIds.some((outputId) => !!get(outputs)[outputId]?.out?.background)
 
@@ -377,9 +384,10 @@ function checkAudio(type: string, data: any, allOutputIds: string[], outs: strin
             const oldBg = get(outputs)[allOutputIds[0]]?.out?.background
             if (!isPlayer && (oldBg?.path || oldBg?.id) === newPath && (oldBg?.repeat ?? null) !== (data.repeat ?? null)) VideoPlayer.setLoop(newPath, loop, allOutputIds[0])
 
-            VideoPlayer.start(newPath, { loop, isBackdrop: !isPlayer && !!data.loop, muted: data.muted, startAt: data.startAt || 0, settings: data.settings, isOnline: isPlayer && get(playerVideos)[newPath]?.type !== "website", hasActiveBg }, allOutputIds)
+            VideoPlayer.start(newPath, { loop, isBackdrop: !isPlayer && !!data.loop, muted: data.muted, startAt: data.startAt || 0, settings: data.settings, restart: !data.keepTime, isOnline: isPlayer && get(playerVideos)[newPath]?.type !== "website", hasActiveBg }, allOutputIds)
         } else {
             VideoPlayer.stopByOutputIds(allOutputIds)
+            startPictureTimer("", [], 0, "")
         }
     } else if (type === "slide") {
         const oldSlideOut = get(outputs)[outs?.[0]]?.out?.slide
@@ -1873,6 +1881,13 @@ export const GET_DEFAULT_STYLE = () => ({ name: translateText("example.default")
 export function getCurrentStyle(stylesUpdater: { [key: string]: Styles }, styleId: string | undefined): Styles {
     if (!styleId) return GET_DEFAULT_STYLE()
     return stylesUpdater[styleId] || GET_DEFAULT_STYLE()
+}
+
+/** NT Show: the transition of this background wins over the common one, "cut" removes it at once */
+export function getBackgroundTransition(background: OutBackground | null, common: Transition, _updater: any = null): Transition {
+    const own = background ? withSettings(get(media)[background.path || background.id || ""], background.settings).transition : undefined
+    const transition = own?.type ? own : common
+    return background?.cut ? { ...transition, out: { type: "none", duration: 0, easing: "" } } : transition
 }
 
 export function getOutputTransitions(slideData: SlideData | null, styleTransition: any, transitionDataUpdater: any, disableTransitions: boolean) {

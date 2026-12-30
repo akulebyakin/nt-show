@@ -168,7 +168,7 @@
     .list {
         background-color: var(--primary-darker);
         border: 1px solid var(--primary-lighter);
-        border-radius: 8px;
+        border-radius: var(--radius);
         overflow: hidden;
     }
 
@@ -205,7 +205,7 @@
         align-items: center;
 
         background-color: var(--primary-lighter);
-        border-radius: 5px;
+        border-radius: var(--radius);
 
         font-size: 0.85em;
         white-space: nowrap;

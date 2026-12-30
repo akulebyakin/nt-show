@@ -3,12 +3,13 @@
     import { guideActive, os } from "../../stores"
     import { wait } from "../../utils/common"
     import { translateText } from "../../utils/language"
+    import { simpleMode } from "../../utils/simpleMode"
     import Icon from "../helpers/Icon.svelte"
     import T from "../helpers/T.svelte"
     import Button from "../inputs/Button.svelte"
-    import { guideSteps } from "./guideSteps"
+    import { guideSteps, simpleGuideSteps } from "./guideSteps"
 
-    let steps = guideSteps
+    $: steps = $simpleMode ? simpleGuideSteps : guideSteps
     $: active = $guideActive
 
     let stepIndex = 0
@@ -44,7 +45,7 @@
         const isWindows = $os.platform === "win32"
 
         let top = ""
-        if (bounds.y + bounds.height <= (isWindows ? 25 : 0) + 40) top = `top: ${bounds.y + bounds.height}px;` + `transform: translateY(${isWindows ? -25 : 0}px);`
+        if (bounds.y + bounds.height <= (isWindows ? 25 : 0) + 56) top = `top: ${bounds.y + bounds.height}px;` + `transform: translateY(${isWindows ? -25 : 0}px);`
 
         currentStyle = `left: ${bounds.x}px;top: ${Math.max(top ? 0 : 70, bounds.y)}px;width: ${bounds.width}px;height: ${bounds.height}px;`
         if (flip) currentTextStyle = `max-width: ${bounds.right}px;${top}`

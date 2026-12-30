@@ -7,7 +7,7 @@
     import { dictionary, folders, language, projects, shows, special } from "../../../stores"
     import { newToast } from "../../../utils/common"
     import { translateText } from "../../../utils/language"
-    import { createInvite, DEFAULT_CLOUD_URL, getMembers, joinChurch, leaveChurch, ntCloudStatus, setMediaSync, startNtCloud, stopNtCloud, type CloudMember } from "../../../utils/ntCloud/client"
+    import { createInvite, DEFAULT_CLOUD_URL, getMembers, joinChurch, leaveChurch, ntCloudStatus, setMediaSync, setMediaTypeSync, startNtCloud, stopNtCloud, type CloudMember } from "../../../utils/ntCloud/client"
     import { ntCloudMedia, type MediaStatus } from "../../../utils/ntCloud/media"
     import T from "../../helpers/T.svelte"
     import { timeAgo } from "../../helpers/time"
@@ -69,6 +69,7 @@
 
     $: media = $ntCloudMedia
     $: mediaOn = config.media !== false
+    const mediaTypes = ["video", "image", "audio", "library"] as const
     $: mediaDone = !media.toSend && !media.toLoad && !media.error
     $: mediaText = getMediaText(media, mediaOn, isOnline, number, $dictionary)
     function getMediaText(media: MediaStatus, on: boolean, online: boolean, number: Intl.NumberFormat, dictionary: any) {
@@ -183,6 +184,13 @@
                 <MaterialToggleSwitch label="nt_cloud.enable" checked={config.enabled !== false} defaultValue={true} on:change={(e) => toggleEnabled(e.detail)} />
                 <MaterialToggleSwitch label="nt_cloud.service_mode" title="nt_cloud.service_mode_tip" checked={config.serviceMode !== false} defaultValue={true} on:change={(e) => update("serviceMode", e.detail)} />
                 <MaterialToggleSwitch label="nt_cloud.media" title="nt_cloud.media_tip" checked={mediaOn} defaultValue={true} on:change={(e) => setMediaSync(e.detail)} />
+                {#if mediaOn}
+                    <div class="types">
+                        {#each mediaTypes as type}
+                            <MaterialToggleSwitch label="nt_cloud.media_type_{type}" title={type === "library" ? "nt_cloud.media_type_library_tip" : "nt_cloud.media_type_tip"} checked={!config.mediaSkip?.includes(type)} defaultValue={true} on:change={(e) => setMediaTypeSync(type, e.detail)} />
+                        {/each}
+                    </div>
+                {/if}
                 <MaterialTextInput label="settings.device_name" value={config.deviceName || ""} on:change={(e) => update("deviceName", e.detail)} />
                 <InputRow>
                     <MaterialButton icon="logout" style="flex: 1;" on:click={leave}><T id="nt_cloud.leave" /></MaterialButton>
@@ -226,13 +234,19 @@
 {/if}
 
 <style>
+    .types {
+        display: flex;
+        flex-direction: column;
+        margin-inline-start: 20px;
+    }
+
     .error {
         margin-bottom: 14px;
         padding: 10px 14px;
         white-space: normal;
         color: #ff8a80;
         background-color: #331715;
-        border-radius: 8px;
+        border-radius: var(--radius);
     }
 
     .stats {
@@ -249,7 +263,7 @@
 
         background-color: var(--primary);
         border: 1px solid var(--border);
-        border-radius: 10px;
+        border-radius: var(--radius);
     }
     .stat span {
         font-size: 12px;
@@ -318,7 +332,7 @@
         white-space: normal;
         color: #ffe0a3;
         background-color: #2a2410;
-        border-radius: 10px;
+        border-radius: var(--radius);
     }
 
     .settings {

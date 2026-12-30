@@ -49,7 +49,7 @@
 
         background-color: black;
         border: none;
-        border-radius: 6px;
+        border-radius: var(--radius);
         overflow: hidden;
         color: inherit;
         font: inherit;

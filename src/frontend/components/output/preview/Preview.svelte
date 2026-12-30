@@ -1,8 +1,9 @@
 <script lang="ts">
-    import { actions, activePage, activePopup, activeShow, activeTimers, contextActive, groups, guideActive, isOptimizedMode, outLocked, outputs, overlayTimers, playingAudio, playingMetronome, resized, slideTimers, special } from "../../../stores"
+    import { actions, activePage, activePopup, activeShow, activeTimers, contextActive, groups, guideActive, isOptimizedMode, outLocked, outputDisplay, outputs, overlayTimers, playingAudio, playingMetronome, resized, slideTimers, special } from "../../../stores"
     import { DEFAULT_WIDTH, isDarkTheme } from "../../../utils/common"
     import { formatSearch } from "../../../utils/search"
     import { isShortcutBlocked } from "../../../utils/keybindings/bindings"
+    import { simpleMode, startPresentation } from "../../../utils/simpleMode"
     import { getNormalizedKey, previewCtrlShortcuts, previewShortcuts } from "../../../utils/shortcuts"
     import { runAction } from "../../actions/actions"
     import AudioMeter from "../../drawer/audio/AudioMeter.svelte"
@@ -27,6 +28,7 @@
     import TimerControls from "../tools/TimerControls.svelte"
     import ClearButtons from "./ClearButtons.svelte"
     import MultiOutputs from "./MultiOutputs.svelte"
+    import SongPart from "./SongPart.svelte"
     import StageMonitor from "./StageMonitor.svelte"
     import { musicKey } from "./quickPanel"
 
@@ -116,6 +118,13 @@
                     }
                 }
             }
+        }
+
+        // the key that starts the show in PowerPoint, presenter remotes send it too
+        if (!isBlocked && e.key === "F5" && $simpleMode && !$outputDisplay) {
+            e.preventDefault()
+            if (!e.repeat) startPresentation()
+            return
         }
 
         if (!isBlocked && previewShortcuts[e.key]) {
@@ -222,7 +231,7 @@
     }
 
     // NT Show: when "Music" is open in the panel below, don't show the controls twice (other audio and the metronome are still shown here)
-    $: musicSectionHasAll = !!$musicKey && $special.ntQuickTab === "music" && Object.keys($playingAudio).length === 1
+    $: musicSectionHasAll = !$simpleMode && !!$musicKey && $special.ntQuickTab === "music" && Object.keys($playingAudio).length === 1
 
     // slide timer
     let timer: any = {}
@@ -295,6 +304,7 @@
             {/if}
 
             {#if $activePage === "show"}
+                {#if !$simpleMode}<SongPart currentOutput={controlledOutput} />{/if}
                 <ClearButtons bind:autoChange activeClear={updatedActiveClear} on:update={(e) => (activeClear = e.detail)} />
 
                 <div class="section controls">
@@ -319,7 +329,7 @@
             {/if}
         </div>
 
-        {#if $activePage === "show"}
+        {#if $activePage === "show" && !$simpleMode}
             <StageMonitor />
         {/if}
     </div>
@@ -373,7 +383,7 @@
         background-color: var(--primary-darker);
         border: 1px solid var(--primary-lighter);
         margin: 5px;
-        border-radius: 10px;
+        border-radius: var(--radius);
 
         overflow: hidden;
 
@@ -409,7 +419,7 @@
     }
     .main.showPage .section {
         margin: 0;
-        border-radius: 6px;
+        border-radius: var(--radius);
         flex-shrink: 0;
     }
     .main.showPage .section.actions {
@@ -428,7 +438,7 @@
         width: calc(100% - 10px);
         transform: translateY(calc(-100% - 9px));
 
-        --background: rgba(25, 25, 35, 0.6);
+        --background: color-mix(in srgb, var(--primary-darkest) 60%, transparent);
         background-color: var(--background);
         backdrop-filter: blur(3px);
     }

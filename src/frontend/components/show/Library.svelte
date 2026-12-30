@@ -5,6 +5,7 @@
     import { activePopup, activeProfile, activeShow, categories, dictionary, drawerTabsData, sortedShowsList } from "../../stores"
     import { translateText } from "../../utils/language"
     import { getAccess } from "../../utils/profile"
+    import { simpleMode } from "../../utils/simpleMode"
     import { formatSearch, showSearch } from "../../utils/search"
     import VirtualList from "../drawer/VirtualList.svelte"
     import { keysToID, sortObject } from "../helpers/array"
@@ -21,7 +22,8 @@
     $: visibleShows = $sortedShowsList.filter((a) => a && !a.private && profile[a.category || ""] !== "none" && !$categories[a.category || ""]?.isArchive)
 
     // the category is remembered where the old song bin kept it
-    $: activeId = $drawerTabsData.shows?.activeSubTab || "all"
+    // the categories are hidden in the simple mode
+    $: activeId = $simpleMode ? "all" : $drawerTabsData.shows?.activeSubTab || "all"
     $: if (activeId !== "all" && !$categories[activeId]) setDrawerTabData("shows", "all")
 
     // empty categories are left out, unless it is the one that is open
@@ -54,9 +56,14 @@
     }
 
     // a short list takes only the room it needs
-    const ROW_HEIGHT = 30
-    $: listHeight = Math.max(ROW_HEIGHT, Math.min(list.length, 9) * ROW_HEIGHT)
+    const ROW_HEIGHT = 26
+    // the playlists below need the room on a small screen
+    $: maxRows = windowHeight < 1000 ? 5 : 9
+    let windowHeight = 1000
+    $: listHeight = Math.max(ROW_HEIGHT, Math.min(list.length, maxRows) * ROW_HEIGHT)
 </script>
+
+<svelte:window bind:innerHeight={windowHeight} />
 
 <PanelSection id="library" class="library" title="nt.library" collapsible>
     <svelte:fragment slot="actions">
@@ -72,15 +79,17 @@
         {/if}
     </svelte:fragment>
 
-    <div class="categories">
-        {#each items as item}
-            <button class="category" class:active={activeId === item.id} on:click={() => open(item.id)}>
-                <Icon id={item.icon} custom={item.custom} size={0.8} white />
-                <span class="name">{item.name}</span>
-                <span class="count">{item.count}</span>
-            </button>
-        {/each}
-    </div>
+    {#if !$simpleMode}
+        <div class="categories">
+            {#each items as item}
+                <button class="category" class:active={activeId === item.id} on:click={() => open(item.id)}>
+                    <Icon id={item.icon} custom={item.custom} size={0.8} white />
+                    <span class="name">{item.name}</span>
+                    <span class="count">{item.count}</span>
+                </button>
+            {/each}
+        </div>
+    {/if}
 
     <label class="search">
         <Icon id="search" size={0.85} white />
@@ -123,10 +132,11 @@
         width: 24px;
         height: 22px;
 
+        color: var(--text);
         background: none;
         border: none;
-        border-radius: 5px;
-        opacity: 0.7;
+        border-radius: var(--radius);
+        opacity: 0.75;
         cursor: pointer;
     }
     .action:hover {
@@ -155,15 +165,16 @@
         color: var(--text);
         background-color: var(--control);
         border: 1px solid transparent;
-        border-radius: 12px;
+        border-radius: var(--radius);
         cursor: pointer;
     }
     .category:hover {
         background-color: var(--control-hover);
     }
     .category.active {
-        background-color: var(--selected);
-        border-color: var(--secondary);
+        font-weight: 600;
+        background-color: var(--accent-fill);
+        color: var(--accent-fill-text);
     }
     .name {
         overflow: hidden;
@@ -188,7 +199,7 @@
 
         background-color: var(--primary-darkest);
         border: 1px solid var(--primary-lighter);
-        border-radius: 7px;
+        border-radius: var(--radius);
         opacity: 0.85;
     }
     .search:focus-within {
@@ -229,9 +240,24 @@
         display: none;
     }
     .songs :global(button) {
-        min-height: 30px;
+        min-height: 26px;
         font-size: 13px;
-        border-radius: 6px;
+        border-radius: var(--radius);
+    }
+
+    /* same rows as in the playlists */
+    .songs :global(button.tab.isActive) {
+        background-color: var(--row-selected) !important;
+        box-shadow: inset 0 0 0 1px var(--row-outline) !important;
+    }
+    .songs :global(button.tab.showOutline) {
+        outline: none;
+        box-shadow: inset 3px 0 0 var(--outline-color) !important;
+    }
+
+    .category.active .count {
+        color: inherit;
+        opacity: 0.8;
     }
 
     .empty {

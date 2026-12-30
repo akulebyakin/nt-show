@@ -120,7 +120,7 @@
 
         background-color: var(--primary-darker);
         border: 1px solid var(--border);
-        border-radius: 8px;
+        border-radius: var(--radius);
     }
     .buttons {
         display: flex;
@@ -159,7 +159,7 @@
 
         background-color: rgb(20 20 22 / 0.8);
         border: 1px solid var(--border);
-        border-radius: 6px;
+        border-radius: var(--radius);
         cursor: pointer;
         opacity: 0;
     }

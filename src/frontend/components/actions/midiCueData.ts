@@ -1,17 +1,26 @@
 // NT Show: MIDI cues of a multitrack player, the part without any app state (see midiCues.ts)
 
+/** songs: pictures, videos and presentations have no number. items: everything but headings. */
+export type MidiCount = "songs" | "items" | "all"
+
 export type MidiCuesSettings = {
     enabled: boolean
     input: string // empty = any device
     channel: number // 0 = any channel
     itemNote: number
     slideNote: number
-    countSections: boolean
+    count: MidiCount
 }
 
 // The common layout for presentation software when the first command is on note 0:
 // 17 = playlist, 18 = playlist item, 19 = slide. The velocity is the number, counted from 1.
-export const defaultMidiCues: MidiCuesSettings = { enabled: false, input: "", channel: 0, itemNote: 18, slideNote: 19, countSections: false }
+export const defaultMidiCues: MidiCuesSettings = { enabled: false, input: "", channel: 0, itemNote: 18, slideNote: 19, count: "songs" }
+
+/** Before "count" there was only a switch for headings. Whoever has set up the player with it keeps the same numbers. */
+export function readMidiCues(saved: any): MidiCuesSettings {
+    const { countSections, ...settings } = saved || {}
+    return { ...defaultMidiCues, ...(saved && !saved.count ? { count: countSections ? "all" : "items" } : {}), ...settings }
+}
 
 export type MidiCueMessage = { channel: number; note: number; value: number }
 export type MidiCueType = "item" | "slide" | "other"
@@ -35,8 +44,8 @@ export function assignNote(settings: MidiCuesSettings, type: "item" | "slide", n
 type PlaylistItem = { id: string; type?: string }
 
 /** The playlist items as the player counts them, with their real index in the playlist */
-export function getNumberedItems<T extends PlaylistItem>(items: T[], countSections: boolean): { item: T; index: number }[] {
-    return items.map((item, index) => ({ item, index })).filter(({ item }) => countSections || item.type !== "section")
+export function getNumberedItems<T extends PlaylistItem>(items: T[], count: MidiCount, isSong: (item: T) => boolean): { item: T; index: number }[] {
+    return items.map((item, index) => ({ item, index })).filter(({ item }) => (count === "songs" ? isSong(item) : count === "all" || item.type !== "section"))
 }
 
 export type SelectedItem = {
@@ -65,4 +74,39 @@ export function findCueItem(items: PlaylistItem[], selected: SelectedItem | null
 
     if (liveIndex > -1) return liveIndex
     return items[activeIndex] ? activeIndex : -1
+}
+
+// REPEATS
+
+type Part = { start: number; end: number; id: string } // id: its first slide, the same for every repeat
+export type PlayedSlide = {
+    key: string // song and arrangement
+    received: number
+    part: number // the one that belongs to the received number
+    shift: number // how many repeats further we are
+    index: number
+    time: number
+}
+
+// some players send a cue on two buses
+const DUPLICATE_TIME = 500
+
+/**
+ * The slide that a number means. The numbers follow the plan, but the band can play a part again, and then the player
+ * sends the same numbers: this goes to the next planned repeat if it follows directly, or back to the start of the part.
+ * `last`: the slide of the last cue, null if the operator has chosen another one since then.
+ */
+export function getPlayedSlide(parts: Part[], number: number, key: string, last: PlayedSlide | null, time: number): PlayedSlide {
+    const received = number - 1
+    const part = parts.findIndex((a) => received >= a.start && received <= a.end)
+    if (part < 0) return { key, received, part, shift: 0, index: received, time }
+
+    const isSamePart = last?.key === key && last.part === part
+    if (isSamePart && last.received === received && time - last.time < DUPLICATE_TIME) return last
+
+    let shift = isSamePart ? last.shift : 0
+    const isAgain = isSamePart && received === parts[part].start
+    if (isAgain && parts[part + shift + 1]?.id === parts[part].id) shift++
+
+    return { key, received, part, shift, index: received - parts[part].start + parts[part + shift].start, time }
 }

@@ -2,6 +2,7 @@
     import type { Output } from "../../../types/Output"
     import type { LayoutRef } from "../../../types/Show"
     import { activeEdit, activePage, activePopup, activeShow, outLocked, playerVideos, popupData, showsCache } from "../../stores"
+    import { simpleMode } from "../../utils/simpleMode"
     import Icon from "../helpers/Icon.svelte"
     import { refreshOut, setOutput } from "../helpers/output"
     import { OutputHelper } from "../helpers/OutputHelper"
@@ -105,10 +106,10 @@
 
 <span class="group">
     <MaterialButton title="preview._previous_slide [Arrow Left]" disabled={outSlide?.id === "temp" || (outSlide ? (outSlide.index || 0) < 1 && (linesIndex || 0) < 1 : !layoutLength)} on:click={() => OutputHelper.advanceOutputs("previous")}>
-        <Icon id="previous" size={1.2} />
+        <Icon id="previous" size={1.2} white />
     </MaterialButton>
     <MaterialButton title="preview._next_slide [Arrow Right]" disabled={outSlide?.id === "temp" || (outSlide ? (outSlide.index || 0) + 1 >= length && (linesIndex || 0) + 1 >= (maxLines || 0) : !layoutLength)} on:click={() => OutputHelper.advanceOutputs("next")}>
-        <Icon id="next" size={1.2} />
+        <Icon id="next" size={1.2} white />
     </MaterialButton>
 
     {#if shouldRefresh}
@@ -121,22 +122,27 @@
         </MaterialButton>
     {/if}
 
-    <MaterialButton title={($outLocked ? "nt.unlock_main" : "nt.lock_main") + " [Ctrl+L]"} on:click={toggleMainLock} red={$outLocked}>
-        <Icon id={$outLocked ? "locked" : "unlocked"} size={1.1} white={$outLocked} />
-    </MaterialButton>
+    {#if !$simpleMode || $outLocked}
+        <MaterialButton title={($outLocked ? "nt.unlock_main" : "nt.lock_main") + " [Ctrl+L]"} on:click={toggleMainLock} red={$outLocked}>
+            <Icon id={$outLocked ? "locked" : "unlocked"} size={1.1} white={$outLocked} />
+        </MaterialButton>
+    {/if}
     <MaterialButton
         title="popup.transition"
         on:click={() => {
-            popupData.set({})
+            // the whole presentation or everywhere, also when a slide is still selected
+            popupData.set({ wholeShow: true })
             activePopup.set("transition")
         }}
     >
-        <Icon size={1.2} id="transition" white={!!customTransition} />
+        <Icon size={1.2} id="transition" style={customTransition ? "fill: var(--secondary);" : ""} />
     </MaterialButton>
 </span>
 
 <style>
     .group {
+        --icon-color: var(--text-muted);
+
         display: flex;
         flex-wrap: wrap;
         align-items: center;

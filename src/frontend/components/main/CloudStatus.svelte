@@ -52,7 +52,7 @@
         color: var(--text);
         background-color: var(--primary-lighter);
         border: none;
-        border-radius: 14px;
+        border-radius: var(--radius);
         cursor: pointer;
 
         --dot: #8a8a92;

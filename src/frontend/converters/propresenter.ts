@@ -12,9 +12,10 @@ import { history } from "../components/helpers/history"
 import { newToast } from "../utils/common"
 import { createCategory, setTempShows } from "./importHelpers"
 import { takeImportTarget } from "./importTarget"
-import { buildTextStyle, getLocalFontLookup, type LocalFontLookup, type TextStyleResult } from "./propresenterStyle"
+import { convertElement, getSlideFit, isBlankItem, type SlideFit } from "./propresenterElements"
+import { buildStyledLines, buildTextStyle, getLocalFontLookup, type LocalFontLookup, type TextStyleResult } from "./propresenterStyle"
+import { getProPresenterTransition } from "./slideTransition"
 import { xml2json } from "./xml"
-import { rtfToText } from "../../electron/data/propresenter/rtfText"
 
 type ImportFile = { content: any; name: string; extension: string }
 type ConvertedShow = { slides: Record<string, Slide>; layouts: any[]; media?: Record<string, any> }
@@ -886,6 +887,7 @@ export function convertProToSlides(song: any): ConvertedShow {
         return mediaIds.get(path)!
     }
 
+    const presentationTransition = getProPresenterTransition(song.transition)
     const tempSlides = getSlides(song.cues || [])
     const tempGroups = getGroups(song.cueGroups || [])
     const tempArrangements = getArrangements(song.arrangements || [])
@@ -910,7 +912,8 @@ export function convertProToSlides(song: any): ConvertedShow {
     // a group that no arrangement uses can still carry media (ProPresenter shows it in the
     // "no arrangement" view): keep it in an extra layout with every group, so the media is not lost
     const usedGroups = new Set(tempArrangements.flatMap(({ groups }: any) => groups || []))
-    const hasData = (ls: SlideData | null) => !!ls && !!(ls.background || ls.audio?.length || (ls.children && Object.keys(ls.children).length))
+    const hasMedia = (ls: SlideData | null) => !!(ls?.background || ls?.audio?.length)
+    const hasData = (ls: SlideData | null) => hasMedia(ls) || Object.values(ls?.children || {}).some(hasMedia)
     const unusedWithData = Object.keys(tempGroups).filter((groupId) => !usedGroups.has(groupId) && hasData(createGroupSlides(groupId)))
     if (unusedWithData.length) {
         layouts.push({ id: uid(), name: translateText("example.all_groups") || "All groups", notes: "", allGroups: true, slides: createLayoutSlides(Object.keys(tempGroups)) })
@@ -958,6 +961,11 @@ export function convertProToSlides(song: any): ConvertedShow {
 
         if (tempSlide.disabled) layoutSlide.disabled = true
 
+        // a slide without its own transition uses the one of the presentation
+        const transition = tempSlide.transition || presentationTransition
+        if (transition) layoutSlide.transition = transition
+        if (tempSlide.mediaTransition) layoutSlide.mediaTransition = tempSlide.mediaTransition
+
         if (tempSlide.media) {
             const path = tempSlide.media
             const mediaId = getMediaId(path)
@@ -977,12 +985,9 @@ export function convertProToSlides(song: any): ConvertedShow {
         const slide: Slide = {
             group: null,
             color: null,
-            settings: {
-                background: tempSlide.backgroundColor,
-                resolution: tempSlide.size
-            },
+            settings: tempSlide.backgroundColor ? { color: tempSlide.backgroundColor } : {},
             notes: "",
-            items: tempSlide.items.flatMap(convertItems)
+            items: convertAllItems(tempSlide.items, tempSlide.fit)
         }
 
         if (isParent) {
@@ -1041,34 +1046,24 @@ function buildTimeline(cues: any[], layouts: any[], slides: Record<string, Slide
     return { actions } as Timeline
 }
 
-function convertItem(item: any): Item {
-    const style = getTextStyle({ rtf: item.rtf, pro7Text: item.textData })
-    const lines: Line[] = (item.text as string).split("\n").map((lineText) => ({ align: "", text: [{ value: lineText, style: "" }] }))
-
-    const newItem: Item = { style: getItemStyle(item), lines: styledLines(lines, style) }
-    if (style.itemAlign) newItem.align = style.itemAlign
-    if (style.textFit) newItem.textFit = style.textFit
-    return newItem
+function convertAllItems(elements: ReturnType<typeof getItem>[], fit: SlideFit): Item[] {
+    // ProPresenter lists the front element first, here the last item is in front
+    const items = [...elements].reverse().flatMap((element) => convertItems(element, fit))
+    // placeholders of PowerPoint that were never filled in
+    const filled = items.filter((item) => !isBlankItem(item))
+    return filled.length ? filled : items
 }
 
-// an element can be text, an image (media fill), or an image with text on top
-function convertItems(item: any): Item[] {
-    const items: Item[] = []
-    if (item.media) items.push({ type: "media", src: item.media, fit: "contain", style: getItemStyle(item) } as Item)
-    if (item.text || !item.media) items.push(convertItem(item))
-    return items
-}
+function convertItems(item: ReturnType<typeof getItem>, fit: SlideFit): Item[] {
+    return convertElement(item, fit, DEFAULT_ITEM_STYLE, () => {
+        const { lines, style } = buildStyledLines({ rtf: item.rtf, pro7Text: item.element.text, lookup: fontLookup, scale: fit.scale })
+        if (item.rtf && style.fontName && style.fontFound === false) missingFonts.add(style.fontName)
 
-function getItemStyle(item: any): string {
-    const bounds = item.bounds
-    if (!bounds) return DEFAULT_ITEM_STYLE
-
-    // Pro7 leaves out values that are 0 (e.g. a box at the left edge has no "x")
-    const pos = bounds.origin || {}
-    const size = bounds.size || {}
-    if (!size.width || !size.height) return DEFAULT_ITEM_STYLE
-
-    return `left:${pos.x || 0}px;top:${pos.y || 0}px;width:${size.width}px;height:${size.height}px;`
+        const text: Partial<Item> & { lines: Line[] } = { lines }
+        if (style.itemAlign) text.align = style.itemAlign
+        if (style.textFit) text.textFit = style.textFit
+        return text
+    })
 }
 
 function getArrangements(arrangements: any): any[] {
@@ -1103,8 +1098,8 @@ function getSlides(cues: any): Record<string, any> {
     if (!Array.isArray(cues)) return slides
 
     cues.forEach((slide: any) => {
-        const baseSlide = slide.actions?.find((a: any) => a.slide?.presentation)?.slide?.presentation?.baseSlide || {}
-        if (!baseSlide) return
+        const presentation = slide.actions?.find((a: any) => a.slide?.presentation)?.slide?.presentation || {}
+        const baseSlide = presentation.baseSlide || {}
 
         const mediaActions = (slide.actions || []).filter((a: any) => a.media?.element?.url && a.isEnabled !== false)
         const visual = mediaActions.find((a: any) => !isProAudioAction(a))
@@ -1119,8 +1114,10 @@ function getSlides(cues: any): Record<string, any> {
             media: visual ? proURLToPath(visual.media.element.url) : "",
             mediaLoop: visual ? getVideoLoop(visual.media) : undefined,
             audio,
-            backgroundColor: getColorValue(baseSlide.backgroundColor),
-            size: baseSlide.size,
+            backgroundColor: baseSlide.drawsBackgroundColor ? getColorValue(baseSlide.backgroundColor || {}) : "",
+            transition: getProPresenterTransition(presentation.transition),
+            mediaTransition: visual ? getProPresenterTransition(visual.media.transition) : null,
+            fit: getSlideFit(baseSlide.size),
             items: baseSlide.elements?.map(getItem) || []
         }
     })
@@ -1191,19 +1188,15 @@ export function proURLToPath(url: any): string {
 }
 
 function getItem(item: any) {
-    // an image placed on the slide is an element filled with media
+    // an image or video placed on the slide is an element filled with media
     const fill = item.element.fill
-    const fillMedia = fill?.media?.url && fill.enable !== false ? proURLToPath(fill.media.url) : ""
-
-    // a real RTF reader (keeps "?" after \\uN with \\uc0, empty lines and spaces, skips the header tables)
-    const rtf = item.element.text?.rtfData ? decodeBase64Chars(item.element.text.rtfData) : ""
+    const media = fill?.media?.url && fill.enable !== false ? proURLToPath(fill.media.url) : ""
 
     return {
-        bounds: item.element.bounds,
-        text: rtf ? rtfToText(rtf) : "",
-        rtf,
-        textData: item.element.text,
-        media: fillMedia
+        element: item.element,
+        media,
+        isVideo: !!media && getProMediaKind(fill.media) === "video",
+        rtf: item.element.text?.rtfData ? decodeBase64Chars(item.element.text.rtfData) : ""
     }
 }
 

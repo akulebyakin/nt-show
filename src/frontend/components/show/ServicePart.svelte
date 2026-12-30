@@ -3,7 +3,7 @@
     import type { ProjectShowRef } from "../../../types/Projects"
     import { actions } from "../../stores"
     import { getActionIcon } from "../actions/actions"
-    import { fadeColor } from "../helpers/color"
+    import { getCalmColor } from "../helpers/color"
     import Icon from "../helpers/Icon.svelte"
     import T from "../helpers/T.svelte"
     import { joinTimeBig } from "../helpers/time"
@@ -22,24 +22,20 @@
 </script>
 
 <MaterialButton {isActive} class="part {$$props.class || ''}" on:click tab>
-    <span class="bar" style="background-color: {color || 'var(--text-muted)'};"></span>
-
-    <span class="icon" style="background-color: {color ? fadeColor(color, 0.28) : 'var(--control)'};">
-        <Icon id={getServicePartIcon(show.name)} size={1.1} custom white />
+    <span class="icon" style={color ? `background-color: ${getCalmColor(color)};` : ""}>
+        <Icon id={getServicePartIcon(show.name)} size={0.8} custom white />
     </span>
 
-    <span class="text">
-        <span class="name" class:wrap={!details}>
-            {#if show.name?.length}
-                {show.name}
-            {:else}
-                <span style="opacity: 0.5;"><T id="main.unnamed" /></span>
-            {/if}
-        </span>
-        {#if details}
-            <span class="details" data-title={details}>{details}</span>
+    <span class="name" class:full={!details}>
+        {#if show.name?.length}
+            {show.name}
+        {:else}
+            <span style="opacity: 0.5;"><T id="main.unnamed" /></span>
         {/if}
     </span>
+    {#if details}
+        <span class="details" data-title={details}>{details}</span>
+    {/if}
 
     {#if show.data?.time}
         <span class="time">
@@ -61,76 +57,64 @@
     /* same sizes as the project items in ShowButton */
     :global(#projectArea .listSection button.part) {
         width: 100%;
-        min-height: 40px;
-        padding: 4px 8px !important;
+        min-height: 25px;
+        padding: 0 14px !important;
         justify-content: flex-start;
-        gap: 10px;
+        gap: 8px;
         font-weight: normal;
         border: none !important;
-        border-radius: 7px !important;
+        border-radius: var(--radius) !important;
         box-shadow: none !important;
     }
     :global(#projectArea .listSection button.part.isActive) {
-        background-color: var(--selected) !important;
+        background-color: var(--row-selected) !important;
+        box-shadow: inset 0 0 0 1px var(--row-outline) !important;
     }
     :global(#projectArea .listSection button.part:not(.isActive):hover) {
-        background-color: var(--control) !important;
+        background-color: var(--hover) !important;
     }
 
-    .bar {
-        flex-shrink: 0;
-        width: 4px;
-        height: 22px;
-        border-radius: 2px;
-    }
+    /* wider than the icons of the songs, but the names stay in one column */
     .icon {
         flex-shrink: 0;
-        width: 32px;
-        height: 32px;
+        width: 20px;
+        height: 18px;
+        margin: 0 -4px 0 -2px;
         display: flex;
         align-items: center;
         justify-content: center;
-        border-radius: 6px;
+        border-radius: var(--radius);
     }
 
-    .text {
-        flex: 1;
-        min-width: 0;
-        display: flex;
-        flex-direction: column;
-        align-items: flex-start;
-    }
     .name,
     .details {
-        max-width: 100%;
         overflow: hidden;
         text-overflow: ellipsis;
         white-space: nowrap;
     }
     .name {
+        flex: 1 0 auto;
+        max-width: 75%;
+        text-align: start;
         font-size: 13px;
         line-height: 1.3;
     }
-    /* without notes there is room for a second line */
-    .name.wrap {
-        display: -webkit-box;
-        -webkit-box-orient: vertical;
-        -webkit-line-clamp: 2;
-        line-clamp: 2;
-        white-space: normal;
-        text-align: start;
+    .name.full {
+        flex: 1;
+        max-width: none;
     }
     .details {
-        font-size: 11px;
+        flex: 0 1 auto;
+        min-width: 0;
+        font-size: 12px;
         color: var(--text-muted);
     }
 
     .time {
         flex-shrink: 0;
         display: flex;
-        flex-direction: column;
-        align-items: flex-end;
-        font-size: 11px;
+        gap: 5px;
+        font-size: 12px;
         font-variant-numeric: tabular-nums;
         color: var(--text-muted);
     }

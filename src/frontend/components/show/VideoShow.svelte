@@ -1,4 +1,8 @@
 <script lang="ts">
+    import { VideoPlayer } from "../media/video/videoPlayer"
+    import { jumpedToMarker } from "../media/inspector/mediaCues"
+    import { getPlacementCss, getRotation } from "../media/inspector/playback"
+    import BlurFill from "../media/BlurFill.svelte"
     import { withSettings } from "../helpers/placedMediaData"
     import { onDestroy } from "svelte"
     import type { Unsubscriber } from "svelte/store"
@@ -357,13 +361,7 @@
         pausedByEdit = false
     }
 
-    $: mediaStyleString = `width: 100%;height: 100%;filter: ${mediaStyle.filter || ""};object-fit: ${mediaStyle.fit === "blur" ? "contain" : mediaStyle.fit || "contain"};object-position: ${mediaStyle.fit === "cover" ? mediaStyle.fitOptions?.fitPosition || "center" : "center"};transform: scale(${mediaStyle.flipped ? "-1" : "1"}, ${mediaStyle.flippedY ? "-1" : "1"});`
-    $: mediaStyleBlurString = `position: absolute;filter: ${mediaStyle.filter || ""} blur(${mediaStyle.fitOptions?.blurAmount ?? 6}px) opacity(${mediaStyle.fitOptions?.blurOpacity || 0.3});object-fit: cover;width: 100%;height: 100%;transform: scale(${mediaStyle.flipped ? "-1" : "1"}, ${mediaStyle.flippedY ? "-1" : "1"});`
-
-    let blurVideo: HTMLVideoElement | undefined
-    $: if (blurVideo && (videoTime < blurVideo.currentTime - 0.3 || videoTime > blurVideo.currentTime + 0.3)) blurVideo.currentTime = videoTime
-    $: if (!videoData.paused && blurVideo?.paused) blurVideo.play()
-    $: blurPausedState = videoData.paused
+    $: mediaStyleString = `${getPlacementCss(mediaStyle, true)}filter: ${mediaStyle.filter || ""};`
 
     onDestroy(() => {
         const cleanupVideo = (el: HTMLVideoElement | null | undefined) => {
@@ -377,11 +375,8 @@
             }
         }
         cleanupVideo(video)
-        cleanupVideo(blurVideo)
         cleanupVideo(softLoopVideo)
     })
-
-    // WIP if paused on mount, blur video does not get paused
 
     // Soft loop
 
@@ -397,7 +392,7 @@
 </script>
 
 {#key mediaPath || showId}
-    <div id={mediaPath || showId} class="media context #media{type === 'player' ? '_player' : ''}_preview" style="flex: 1;overflow: hidden;position: relative;">
+    <div id={mediaPath || showId} class="media context #media{type === 'player' ? '_player' : ''}_preview" style="flex: 1;overflow: hidden;position: relative;{getRotation(mediaStyle) % 180 ? 'container-type: size;' : ''}">
         {#if isStandalone && hasOutputWithoutBackground}
             <FloatingBadge icon="type_foreground" title="preview.standalone" />
         {/if}
@@ -410,7 +405,7 @@
                 <!-- TODO: use Video.svelte element instead -->
                 <!-- TODO: on:error={videoError} - ERR_FILE_NOT_FOUND -->
                 {#if mediaStyle.fit === "blur"}
-                    <video style={mediaStyleBlurString} src={encodeFilePath(mediaPath)} bind:this={blurVideo} bind:paused={blurPausedState} loop={videoData.loop} muted />
+                    <BlurFill source={video} {mediaStyle} />
                 {/if}
                 {@const mainVol = $audioChannelsData.main?.volume ?? 1}
                 <video style={mediaStyleString} src={encodeFilePath(mediaPath)} on:loadedmetadata={onLoad} on:playing={onPlay} bind:this={video} bind:currentTime={videoTime} bind:paused={videoData.paused} bind:duration={videoData.duration} bind:muted={videoData.muted} volume={Math.min(1, Math.max(0, mainVol))} loop={videoData.loop}>
@@ -483,9 +478,11 @@
                             style="font-weight: normal;"
                             class="context #video_marker"
                             on:click={() => {
-                                if (!edit) {
-                                    playVideo(marker.time || 0)
-                                }
+                                if (edit) return
+                                if (playingInOutput && type !== "player") {
+                                    VideoPlayer.seekTo(mediaPath, outputId, marker.time || 0)
+                                    jumpedToMarker(mediaPath, marker)
+                                } else playVideo(marker.time || 0)
                             }}
                         >
                             <p style="display: flex;align-items: center;">

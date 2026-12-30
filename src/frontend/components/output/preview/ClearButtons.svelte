@@ -4,6 +4,7 @@
     import { activeTimers, dictionary, isFadingOut, isTimelinePlaying, media, outLocked, outputCache, outputs, overlayTimers, playingAudio, playingMetronome, special, timelineRecordingAction } from "../../../stores"
     import { getActionKeys } from "../../../utils/keybindings/listener"
     import { translateText } from "../../../utils/language"
+    import { simpleMode } from "../../../utils/simpleMode"
     import { presentationControllersKeysDisabled } from "../../../utils/shortcuts"
     import Icon from "../../helpers/Icon.svelte"
     import { getMediaLayerType } from "../../helpers/media"
@@ -93,12 +94,15 @@
     $: backgroundHidden = outputContent?.type === "pdf" || outputContent?.type === "ppt"
     $: slideHidden = getMediaLayerType(outBackground.path || "", backgroundData) === "foreground" && slideCleared
 
-    $: layers = [
-        { id: "slide", label: "nt.clear_slide", shortcut: "F2", cleared: slideCleared, hidden: slideHidden },
-        { id: "background", label: "nt.clear_media", shortcut: "F1", cleared: backgroundCleared, hidden: backgroundHidden },
-        { id: "audio", label: "nt.clear_audio", shortcut: "F4", cleared: audioCleared, hidden: false },
-        { id: "overlays", label: "nt.clear_overlay", shortcut: "F3", cleared: overlayCleared && effectsCleared, hidden: false }
-    ]
+    // one button for everything in the simple mode
+    $: layers = $simpleMode
+        ? []
+        : [
+              { id: "slide", label: "nt.clear_slide", shortcut: "F2", cleared: slideCleared, hidden: slideHidden },
+              { id: "background", label: "nt.clear_media", shortcut: "F1", cleared: backgroundCleared, hidden: backgroundHidden },
+              { id: "audio", label: "nt.clear_audio", shortcut: "F4", cleared: audioCleared, hidden: false },
+              { id: "overlays", label: "nt.clear_overlay", shortcut: "F3", cleared: overlayCleared && effectsCleared, hidden: false }
+          ]
 
     // audio fade out
     let audioIcon = "audio"
@@ -133,10 +137,12 @@
         </button>
     {/if}
 
-    <p class="label">
-        <T id="nt.clear_title" />
-        {#if clearAllKeys}<span class="shortcut">{clearAllKeys} — <T id="nt.clear_everything" /></span>{/if}
-    </p>
+    {#if !$simpleMode}
+        <p class="label">
+            <T id="nt.clear_title" />
+            {#if clearAllKeys}<span class="shortcut">{clearAllKeys} — <T id="nt.clear_everything" /></span>{/if}
+        </p>
+    {/if}
 
     <div class="buttons">
         {#each layers as { id, label, shortcut, cleared, hidden } (id)}
@@ -163,7 +169,7 @@
             {:else}
                 <button class="clearLayer clearAll all" disabled={$outLocked || allCleared} data-title={`${translateText("clear.all", $dictionary)} <span style="opacity: 0.7;">[esc]</span>`} on:click={() => clearAll(true)}>
                     {#if $isTimelinePlaying}<Icon id="timeline" size={0.9} white />{/if}
-                    <span>{translateText("nt.clear_all", $dictionary)}</span>
+                    <span>{translateText($simpleMode ? "nt.simple_clear" : "nt.clear_all", $dictionary)}</span>
                 </button>
             {/if}
         </div>
@@ -246,7 +252,7 @@
         background-color: var(--control);
         color: var(--text);
         border: 1px solid var(--border);
-        border-radius: 6px;
+        border-radius: var(--radius);
     }
     .clearLayer:not(:disabled):hover,
     .scene:not(:disabled):hover {
@@ -259,11 +265,12 @@
     .clearLayer.filled,
     .scene {
         font-weight: 600;
-        border-color: #6a6a76;
-        background-color: #3a3a44;
+        border-color: color-mix(in srgb, var(--text) 32%, var(--primary));
+        background-color: var(--control-hover);
     }
     .clearLayer.filled {
-        box-shadow: inset 0 -2px 0 var(--secondary);
+        /* something is on the screen in this layer */
+        box-shadow: inset 0 -2px 0 var(--live);
     }
     .timer .clearLayer {
         height: 28px;
@@ -273,12 +280,12 @@
         font-weight: 600;
     }
     .clearLayer.all:not(:disabled) {
-        background-color: #4a1a1c;
-        border-color: #6b2428;
-        color: #ff8a82;
+        background-color: color-mix(in srgb, var(--live) 24%, var(--primary));
+        border-color: color-mix(in srgb, var(--live) 42%, var(--primary));
+        color: color-mix(in srgb, var(--live) 35%, var(--text));
     }
     .clearLayer.all:not(:disabled):hover {
-        background-color: #5c2024;
+        background-color: color-mix(in srgb, var(--live) 34%, var(--primary));
     }
 
     /* thin line under the button, a larger area is clickable */
@@ -296,7 +303,7 @@
         top: 4px;
         height: 3px;
         border-radius: 2px;
-        background-color: #4a4a54;
+        background-color: var(--border);
     }
     .tab:not(:disabled):hover::after {
         background-color: var(--text-muted);

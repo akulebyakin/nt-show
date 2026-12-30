@@ -126,12 +126,12 @@
 
         box-shadow: 1px 1px 3px 2px rgb(0 0 0 / 0.2);
         border: 1px solid var(--primary-lighter);
-        border-radius: 6px;
+        border-radius: var(--radius);
 
         z-index: 5000;
         overflow: hidden;
 
-        --background: rgba(35, 35, 45, 0.8);
+        --background: color-mix(in srgb, var(--primary) 85%, transparent);
         background-color: var(--background);
         backdrop-filter: blur(8px);
     }

@@ -26,6 +26,14 @@ export const READY_MODES: { [id: string]: { name: string; items: StageLayout["it
             textCurrent: { type: "slide_text", style: "width:1840px;height:1000px;left:40px;top:40px;font-weight:bold;", align: "" }
         }
     },
+    nt_song_parts: {
+        name: "nt.mode_song_parts",
+        items: {
+            textCurrent: { type: "slide_text", style: "width:1840px;height:640px;left:40px;top:30px;font-weight:bold;", align: "" },
+            textNext: { type: "slide_text", slideOffset: 1, lineCount: 3, textFit: "shrinkToFit", style: "width:1840px;height:210px;left:40px;top:690px;font-size:64px;color:#a0a0a8;", align: "" },
+            songPart: { type: "slide_tracker", tracker: { type: "part", accent: "#69a3f1" }, style: "width:1840px;height:130px;left:40px;top:930px;", align: "" }
+        }
+    },
     nt_mirror: {
         name: "nt.mode_mirror",
         items: {

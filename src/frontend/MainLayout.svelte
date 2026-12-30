@@ -9,6 +9,7 @@
     import CloudLastChange from "./components/main/CloudLastChange.svelte"
     import PanelSection from "./components/main/PanelSection.svelte"
     import ProfileChangerMenu from "./components/main/ProfileChangerMenu.svelte"
+    import SimpleHelp from "./components/main/SimpleHelp.svelte"
     import Top from "./components/main/Top.svelte"
     import OutputsPage from "./components/outputs/OutputsPage.svelte"
     import Preview from "./components/output/preview/Preview.svelte"
@@ -21,12 +22,15 @@
     import StageLayouts from "./components/stage/StageLayouts.svelte"
     import Resizeable from "./components/system/Resizeable.svelte"
     import Timeline from "./components/timeline/Timeline.svelte"
-    import { activeEdit, activePage, activeProfile, activeProject, activeShow, activeStage, ai, currentWindow, editMode, focusMode, loaded, os, projectView, resized, showChangeProfileMenu, showsCache, special } from "./stores"
+    import { activeEdit, activePage, activeProfile, activeProject, activeShow, activeStage, ai, currentWindow, editMode, focusMode, loaded, os, resized, showChangeProfileMenu, showsCache, special } from "./stores"
     import { DEFAULT_WIDTH, PANEL_WIDTHS } from "./utils/common"
+    import { guardHiddenPages, simpleMode } from "./utils/simpleMode"
     import { viewMode } from "./utils/viewModes"
 
     // denser text in the main window only, outputs keep the browser default (see global.css)
     onMount(() => document.documentElement.classList.add("mainWindow"))
+
+    onMount(guardHiddenPages)
 
     $: page = $activePage
     $: isWindows = !$currentWindow && $os.platform === "win32"
@@ -49,6 +53,9 @@
 <div class="column">
     {#if !$focusMode}
         <Top {isWindows} />
+    {:else if $os.platform === "darwin" || $os.platform === "linux"}
+        <!-- the window buttons are here, and the window can be moved by it -->
+        <div class="windowBar" />
     {/if}
     <div class="row">
         {#if page === "outputs"}
@@ -99,7 +106,7 @@
                     {/if}
                 </div>
 
-                {#if page === "show" && $special.projectTimelineActive && $activeProject && !$projectView}
+                {#if page === "show" && $special.projectTimelineActive && $activeProject && !$simpleMode}
                     <Resizeable id="project_timeline" side="bottom" maxWidth={DEFAULT_WIDTH} minWidth={40}>
                         {#key $activeProject}
                             <Timeline type="project" isClosed={$resized.project_timeline <= 40} />
@@ -107,7 +114,7 @@
                     </Resizeable>
                 {/if}
 
-                {#if $loaded && (page === "show" || page === "edit")}
+                {#if $loaded && (page === "show" || (page === "edit" && !$simpleMode))}
                     <LazyLoad component={() => import("./components/drawer/Drawer.svelte")} show={$loaded && (page === "show" || page === "edit")} />
                 {/if}
             </div>
@@ -118,7 +125,7 @@
                     {#if page === "show"}
                         {#if isShowOpen}
                             <!-- in a narrow column they are in the quick panel -->
-                            {#if width > DEFAULT_WIDTH * 1.8}
+                            {#if width > DEFAULT_WIDTH * 1.8 && !$simpleMode}
                                 <ShowTools />
                             {/if}
                         {:else if isMediaOpen}
@@ -150,12 +157,14 @@
                         <LazyLoad component={() => import("./components/draw/DrawSettings.svelte")} show={page === "draw"} />
                     {:else if page === "stage" && $activeStage.id}
                         <LazyLoad component={() => import("./components/stage/StageTools.svelte")} show={page === "stage" && !!$activeStage.id} />
-                    {:else if page === "settings"}
+                    {:else if page === "settings" && !$simpleMode}
                         <LazyLoad component={() => import("./components/settings/SettingsTools.svelte")} show={page === "settings"} />
                     {/if}
                 </div>
 
-                {#if page === "show"}
+                {#if page === "show" && $simpleMode}
+                    <SimpleHelp />
+                {:else if page === "show"}
                     <QuickPanel hasShowTools={isShowOpen && width <= DEFAULT_WIDTH * 1.8} />
                 {/if}
             </Resizeable>
@@ -183,6 +192,13 @@
     .column {
         flex-direction: column;
         height: 100%;
+    }
+
+    .windowBar {
+        min-height: 56px;
+        background-color: var(--primary);
+        border-bottom: 1px solid var(--primary-lighter);
+        -webkit-app-region: drag;
     }
 
     .row {
@@ -257,7 +273,7 @@
         position: relative;
         height: 480px;
         border: 1px solid var(--border);
-        border-radius: 6px;
+        border-radius: var(--radius);
         overflow: hidden;
     }
 

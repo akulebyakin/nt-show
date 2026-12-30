@@ -97,7 +97,7 @@
         color: var(--text);
         background: none;
         border: 1px solid transparent;
-        border-radius: 6px;
+        border-radius: var(--radius);
         text-overflow: ellipsis;
     }
     input:hover:not(:disabled) {

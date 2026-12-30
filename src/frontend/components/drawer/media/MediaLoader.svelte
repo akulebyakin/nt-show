@@ -1,9 +1,10 @@
 <script lang="ts">
+    import { DEFAULT_BLUR_OPACITY } from "../../media/blurFill"
     import { onDestroy, onMount } from "svelte"
     import type { MediaStyle } from "../../../../types/Main"
     import type { Resolution } from "../../../../types/Settings"
     import type { MediaType, ShowType } from "../../../../types/Show"
-    import { outputs, styles } from "../../../stores"
+    import { media, outputs, styles } from "../../../stores"
     import { videoExtensions } from "../../../values/extensions"
     import { cropImageToBase64, encodeFilePath, getExtension, isLocalFile } from "../../helpers/media"
     import { getResolution } from "../../helpers/output"
@@ -118,6 +119,9 @@
         }, time)
     }
 
+    // NT Show: the frame chosen in the inspector
+    $: customThumbnail = type === "video" ? $media[path]?.thumbnail || "" : ""
+
     $: useOriginal = hover || loadFullImage || retryCount > MAX_RETRIES || !thumbnailPath
 
     // get duration
@@ -138,7 +142,7 @@
     }
 
     $: mediaStyleString = `pointer-events: none;position: absolute;width: 100%;height: 100%;filter: ${mediaStyle.filter || ""};object-fit: ${mediaStyle.fit === "blur" ? "contain" : mediaStyle.fit || "contain"};object-position: ${mediaStyle.fit === "cover" ? mediaStyle.fitOptions?.fitPosition || "center" : "center"};transform: scale(${mediaStyle.flipped ? "-1" : "1"}, ${mediaStyle.flippedY ? "-1" : "1"});mix-blend-mode: ${mediaStyle.blend || "normal"};`
-    $: mediaStyleBlurString = `filter: ${mediaStyle.filter || ""} blur(4px) opacity(0.3);object-fit: cover;pointer-events: none;position: absolute;width: 100%;height: 100%;transform: scale(${mediaStyle.flipped ? "-1" : "1"}, ${mediaStyle.flippedY ? "-1" : "1"});`
+    $: mediaStyleBlurString = `filter: ${mediaStyle.filter || ""} blur(4px) opacity(${mediaStyle.fitOptions?.blurOpacity || DEFAULT_BLUR_OPACITY});object-fit: cover;pointer-events: none;position: absolute;width: 100%;height: 100%;transform: scale(${mediaStyle.flipped ? "-1" : "1"}, ${mediaStyle.flippedY ? "-1" : "1"});`
 
     let readyToLoad = false
     onMount(() => {
@@ -175,9 +179,9 @@
             {:else if type !== "video" || (thumbnailPath && retryCount <= MAX_RETRIES)}
                 {#key retryCount}
                     {#if mediaStyle.fit === "blur"}
-                        <img src={type !== "video" && useOriginal ? (croppingActive ? croppedImage : encodeFilePath(path)) : encodeFilePath(thumbnailPath)} alt={name} style={mediaStyleBlurString} loading="lazy" class:loading={!loaded} class="hideError" />
+                        <img src={type !== "video" && useOriginal ? (croppingActive ? croppedImage : encodeFilePath(path)) : customThumbnail || encodeFilePath(thumbnailPath)} alt={name} style={mediaStyleBlurString} loading="lazy" class:loading={!loaded} class="hideError" />
                     {/if}
-                    <img src={type !== "video" && useOriginal ? (croppingActive ? croppedImage : encodeFilePath(path)) : encodeFilePath(thumbnailPath)} alt={name} style={mediaStyleString} loading="lazy" class:loading={!loaded} class:hideError={ghost} on:error={reload} on:load={() => (loaded = true)} />
+                    <img src={type !== "video" && useOriginal ? (croppingActive ? croppedImage : encodeFilePath(path)) : customThumbnail || encodeFilePath(thumbnailPath)} alt={name} style={mediaStyleString} loading="lazy" class:loading={!loaded} class:hideError={ghost} on:error={reload} on:load={() => (loaded = true)} />
                 {/key}
             {/if}
             {#if type === "video" && useOriginal && !ghost}

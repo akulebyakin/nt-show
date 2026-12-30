@@ -80,6 +80,8 @@
 
 <style>
     .bottom {
+        --icon-color: var(--text-muted);
+
         display: flex;
         flex-direction: column;
         gap: 2px;

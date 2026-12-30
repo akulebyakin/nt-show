@@ -8,7 +8,7 @@
     import Icon from "../helpers/Icon.svelte"
     import MaterialDropdown from "../inputs/MaterialDropdown.svelte"
     import { findDisplay, findOverlap, type ConnectedDisplay } from "./screenModeData"
-    import { createModeMacro, getModes, getOutputLayers, NO_DISPLAY, setOutputDisplay, setOutputLayer, setScreenMode } from "./screenModes"
+    import { createModeMacro, getModes, getOutputLayers, hasBlurFill, NO_DISPLAY, setBlurFill, setOutputDisplay, setOutputLayer, setScreenMode } from "./screenModes"
 
     export let output: Output & { id: string }
     export let displays: ConnectedDisplay[] = []
@@ -33,6 +33,7 @@
 
     const layerIds = ["background", "slide", "overlays"]
     $: layers = getOutputLayers(output.style, $styles)
+    $: blurFill = hasBlurFill(output.style, $styles)
 
     $: modeOptions = getModes($stageShows).map((a) => ({ value: a.id, label: a.name }))
 
@@ -63,6 +64,12 @@
                     <Icon id={isOn ? "check" : "remove"} size={0.7} white />{translateText(`nt.layer_${id}`)}
                 </button>
             {/each}
+        </div>
+        <div class="row" role="group" aria-label={translateText("nt.empty_edges")}>
+            <span>{translateText("nt.empty_edges")}</span>
+            <button class="layer" class:isOn={blurFill} aria-pressed={blurFill} data-title={translateText("nt.blur_fill_hint")} on:click={() => setBlurFill(output.id, !blurFill)}>
+                <Icon id={blurFill ? "check" : "remove"} size={0.7} white />{translateText("nt.blur_fill")}
+            </button>
         </div>
     {/if}
 </div>
@@ -98,7 +105,7 @@
         color: var(--text);
         background-color: var(--control);
         border: 1px solid var(--border);
-        border-radius: 6px;
+        border-radius: var(--radius);
         cursor: pointer;
     }
     button:hover {

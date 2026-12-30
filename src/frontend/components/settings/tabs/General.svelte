@@ -2,6 +2,7 @@
     import { dictionary, fullColors, groups, labelsDisabled, language, special, timeFormat } from "../../../stores"
     import { getLanguageList, setLanguage, translateText } from "../../../utils/language"
     import { isGroupHidden } from "../../../utils/profile"
+    import { setSimpleMode, simpleMode } from "../../../utils/simpleMode"
     import { sortByName } from "../../helpers/array"
     import Title from "../../input/Title.svelte"
     import MaterialDropdown from "../../inputs/MaterialDropdown.svelte"
@@ -40,10 +41,12 @@
     }
 </script>
 
+<MaterialToggleSwitch label="nt.simple_mode" title="nt.simple_mode_hint" checked={$simpleMode} defaultValue={false} on:change={(e) => setSimpleMode(e.detail)} />
 <MaterialDropdown label="settings.language" value={$language} options={getLanguageList()} on:change={(e) => setLanguage(e.detail)} flags />
 <MaterialToggleSwitch label="settings.use24hClock" checked={$timeFormat === "24"} on:change={(e) => timeFormat.set(e.detail ? "24" : "12")} />
 <MaterialToggleSwitch label="settings.disable_labels" checked={$labelsDisabled} defaultValue={false} on:change={(e) => labelsDisabled.set(e.detail)} />
 <MaterialToggleSwitch label="settings.full_colors" checked={$fullColors} defaultValue={false} on:change={(e) => fullColors.set(e.detail)} />
+<MaterialToggleSwitch label="settings.cursor_thief" title="settings.cursor_thief_hint" checked={$special.cursorThief} defaultValue={false} on:change={(e) => updateSpecial(e.detail, "cursorThief")} />
 
 <!-- SLIDES -->
 

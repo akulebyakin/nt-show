@@ -10,7 +10,7 @@
     import { escapeRegExp, wait } from "../../../utils/common"
     import { translateText } from "../../../utils/language"
     import { getNormalizedKey } from "../../../utils/shortcuts"
-    import { clone } from "../../helpers/array"
+    import { clone, keysToID } from "../../helpers/array"
     import { brightenDarkColor, fadeColor } from "../../helpers/color"
     import { setDrawerTabData } from "../../helpers/historyHelpers"
     import Icon from "../../helpers/Icon.svelte"
@@ -23,6 +23,8 @@
     import TextInput from "../../inputs/TextInput.svelte"
     import Loader from "../../main/Loader.svelte"
     import Center from "../../system/Center.svelte"
+    import { getBibleLanguage, getLanguageName, MAIN_LANGUAGES, openBibleLanguage, OTHER_LANGUAGE, rememberBible, sortLanguages } from "./bibleLanguages"
+    import { convertToBible, getMatchingChapter, type ChapterText } from "./bibleReference"
     import { createScriptureShow, formatBibleText, getShortBibleName, getVerseIdParts, getVersePartLetter, joinRange, loadJsonBible, moveSelection, outputIsScripture, playScripture, sanitizeVerseText, scriptureRangeSelect, sortScriptureSelection, splitText, swapPreviewBible } from "./scripture"
 
     export let active: string | null
@@ -47,72 +49,37 @@
     // timeout is to load drawer tab "instantly", before loading scripture
     $: setTimeout(() => loadScripture(previewBibleId), 10)
 
-    // Load all scriptures in collection for multi-version display
-    $: if (isCollection) {
-        activeScriptures.forEach((id) => {
-            if (id && !data[id]) {
-                loadScriptureForCollection(id)
-            }
-        })
-    }
+    // text of the other Bibles in the collection, by the verse numbers of the shown one
+    let collectionTexts: { [scriptureId: string]: ChapterText } = {}
+    let collectionTextsId = ""
 
-    async function loadScriptureForCollection(id: string) {
-        if (!id || data[id]) return
-        try {
-            const jsonBible = await loadJsonBible(id)
-            if (!jsonBible) return
+    $: if (isCollection && verses?.length && activeReference.book && activeReference.chapters.length) loadCollectionTexts(verses, previewBibleId, activeScriptureId, $scriptures)
+    async function loadCollectionTexts(verses: Verse[], fromId: string, collectionId: string, _updater: any) {
+        const book = activeReference.book!
+        const chapter = Number(activeReference.chapters[activeReference.chapters.length - 1])
 
-            data[id] = { bibleData: jsonBible }
-            data = data // trigger reactivity
-        } catch (err) {
-            console.error("Error loading collection scripture:", id, err)
-        }
-    }
+        const id = JSON.stringify([fromId, collectionId, activeScriptures, book, chapter, verses.length, $scriptures[collectionId]?.collection?.offsets])
+        if (collectionTextsId === id) return
+        collectionTextsId = id
+        collectionTexts = {}
 
-    // Track what book/chapter each scripture's data is loaded for
-    let collectionLoadedFor: { [scriptureId: string]: { book: number | string | null; chapter: number | string | null } } = {}
+        await Promise.all(
+            activeScriptures
+                .filter((scriptureId) => scriptureId !== fromId)
+                .map(async (scriptureId) => {
+                    try {
+                        const numbers = verses.map((a) => a.number)
+                        const offset = getOffset(scriptureId)
+                        // an offset set by hand is stronger
+                        const text = offset ? await getMatchingChapter(scriptureId, scriptureId, book, chapter, [...numbers.map((a) => a + offset)]) : await getMatchingChapter(fromId, scriptureId, book, chapter, numbers)
+                        if (collectionTextsId !== id) return
 
-    // Reset tracking when the active scripture/collection changes
-    $: if (activeScriptureId) collectionLoadedFor = {}
-
-    // Load book/chapter data for all collection scriptures when navigating
-    async function loadCollectionBookChapter(targetBook: number | string, targetChapter: number | string) {
-        if (!isCollection) return
-
-        for (const scriptureId of activeScriptures) {
-            if (scriptureId === previewBibleId) continue
-            const scriptureData = data[scriptureId]
-            if (!scriptureData?.bibleData) continue
-
-            const currentLoaded = collectionLoadedFor[scriptureId]
-            const bookNeedsReload = !scriptureData.bookData || currentLoaded?.book !== targetBook
-            const chapterNeedsReload = !scriptureData.chapterData || currentLoaded?.chapter !== targetChapter || bookNeedsReload
-
-            try {
-                // Load book if needed (book changed or not loaded)
-                if (bookNeedsReload) {
-                    scriptureData.bookData = await scriptureData.bibleData.getBook(targetBook)
-                    // Clear chapter data when book changes since it's for the old book
-                    delete scriptureData.chapterData
-                }
-                // Load chapter if needed (chapter changed or not loaded)
-                if (chapterNeedsReload && scriptureData.bookData) {
-                    scriptureData.chapterData = await scriptureData.bookData.getChapter(Number(targetChapter))
-                }
-
-                // Update tracking for this scripture
-                collectionLoadedFor[scriptureId] = { book: targetBook, chapter: targetChapter }
-
-                data = data // trigger reactivity
-            } catch (err) {
-                console.error("Error loading collection book/chapter:", scriptureId, err)
-            }
-        }
-    }
-
-    // Trigger loading book/chapter for all collection scriptures when reference changes
-    $: if (isCollection && activeReference.book && activeReference.chapters.length) {
-        loadCollectionBookChapter(activeReference.book, activeReference.chapters[0])
+                        collectionTexts[scriptureId] = offset ? Object.fromEntries(numbers.map((a) => [a, text[a + offset] || ""])) : text
+                    } catch (err) {
+                        console.error("Error loading collection chapter:", scriptureId, err)
+                    }
+                })
+        )
     }
 
     const GOLDEN_ANGLE = 137.508
@@ -126,6 +93,12 @@
         return `hsla(${hue}, 70%, 50%, 0.12)`
     }
 
+    function getCollectionText(scriptureId: string, verseNumber: number) {
+        if (scriptureId !== previewBibleId) return sanitizeVerseText(collectionTexts[scriptureId]?.[verseNumber] || "")
+        const verse = data[scriptureId]?.chapterData?.getVerse(verseNumber)
+        return sanitizeVerseText(verse?.getHTML() || verse?.data?.text || "")
+    }
+
     // Get verses for all scriptures in a collection
     function getCollectionVerses(verseId: string | number, _updater: any): { id: string; name: string; text: string; isSplit: boolean; repeated: boolean }[] {
         if (!isCollection) return []
@@ -135,20 +108,11 @@
 
         return activeScriptures
             .map((scriptureId) => {
-                const scriptureData = data[scriptureId]
                 const scriptureMeta = $scriptures[scriptureId]
                 const name = scriptureMeta?.customName || scriptureMeta?.name || scriptureId
 
-                const offset = getOffset(scriptureId)
-                const currentId = id + offset
-
-                if (!scriptureData?.chapterData || (offset && (currentId < 1 || currentId > scriptureData.chapterData.data.verses.length))) {
-                    return { id: scriptureId, name, text: "", isSplit: false, repeated: false }
-                }
-
                 try {
-                    const verse = scriptureData.chapterData.getVerse(currentId)
-                    const fullText = sanitizeVerseText(verse.getHTML() || verse?.data?.text || "")
+                    const fullText = getCollectionText(scriptureId, id)
 
                     if (isSplit && fullText) {
                         const splitParts = splitText(fullText, splitChars, splitTolerance)
@@ -177,6 +141,9 @@
         chapters: $activeScripture.reference?.chapters || [],
         verses: $activeScripture.reference?.verses || []
     }
+
+    // the Bible that activeReference has its numbers from
+    let referenceBibleId = $activeScripture.id || ""
 
     type BibleReturn = Awaited<ReturnType<typeof JSONBible>> | Awaited<ReturnType<typeof ApiBible>>
     type TBook = Awaited<ReturnType<BibleReturn["getBook"]>>
@@ -208,12 +175,9 @@
         const splitCounts: { [verseNumber: number]: number } = {}
 
         activeScriptures.forEach((scriptureId) => {
-            const chapterData = data[scriptureId]?.chapterData
-            if (!chapterData) return
-
-            verses.forEach((verse) => {
+            verses!.forEach((verse) => {
                 try {
-                    const fullText = sanitizeVerseText(chapterData.getVerse(verse.number).getHTML() || "")
+                    const fullText = getCollectionText(scriptureId, verse.number)
                     if (!fullText) return
 
                     const splitParts = splitText(fullText, splitChars, splitTolerance)
@@ -233,7 +197,7 @@
     $: splitEnabled = $scriptureSettings.splitLongVerses
 
     let collectionSplitCounts: { [verseNumber: number]: number } = {}
-    $: collectionSplitCounts = isCollection && splitEnabled && data && verses ? checkCollectionSplitSupport() : {}
+    $: collectionSplitCounts = isCollection && splitEnabled && data && collectionTexts && verses ? checkCollectionSplitSupport() : {}
 
     let splittedVerses: (Verse & { id: string })[] = []
     $: splittedVerses = updateSplitted(verses, $scriptureSettings, collectionSplitCounts)
@@ -247,8 +211,9 @@
         apiError = false
 
         if (!id) return
+        rememberBible(id)
         if (data[id]) {
-            openBook()
+            await openSamePlace(id)
             return
         }
 
@@ -263,6 +228,20 @@
             return
         }
 
+        await openSamePlace(id)
+    }
+
+    // chapters and verses can have other numbers in the new Bible
+    async function openSamePlace(id: string) {
+        const fromId = referenceBibleId
+        if (fromId && fromId !== id && activeReference.book && $scriptures[fromId]) {
+            const place = await convertToBible({ book: activeReference.book, chapters: activeReference.chapters, verses: activeReference.verses }, fromId, id)
+            // another Bible or place has been opened in the meantime
+            if (previewBibleId !== id || referenceBibleId !== fromId) return
+            activeReference = place
+        }
+
+        referenceBibleId = id
         openBook()
     }
 
@@ -329,6 +308,7 @@
 
         const currentData = data[previewBibleId]?.bibleData
         if (!currentData) return false
+        if (bookNumber !== undefined) referenceBibleId = previewBibleId
 
         // remove current data so loading shows again
         delete data[previewBibleId].bookData
@@ -416,7 +396,7 @@
 
         if (activeReference.verses[0]?.length && activeReference.book !== null) {
             activeScripture.set({
-                id: previewBibleId,
+                id: referenceBibleId || previewBibleId,
                 reference: {
                     book: activeReference.book,
                     chapters: activeReference.chapters,
@@ -432,7 +412,7 @@
     // update active reference
     $: if (activeReference.verses[0]?.length && activeReference.book !== null) {
         activeScripture.set({
-            id: previewBibleId,
+            id: referenceBibleId || previewBibleId,
             reference: {
                 book: activeReference.book,
                 chapters: activeReference.chapters,
@@ -1019,6 +999,12 @@
         return reference
     }
 
+    // LANGUAGE
+
+    $: bibleList = keysToID($scriptures).filter((a) => !a.collection)
+    $: languages = sortLanguages([...MAIN_LANGUAGES, ...bibleList.map((a) => getBibleLanguage(a.id, a))]).filter((a) => a !== OTHER_LANGUAGE)
+    $: activeLanguage = isCollection ? "" : getBibleLanguage(previewBibleId, $scriptures[previewBibleId])
+
     // OFFSETS
 
     $: useOffset = Object.keys($scriptures[activeScriptureId]?.collection?.offsets || {}).length > 0
@@ -1108,7 +1094,14 @@
                                 {@const name = $scriptureMode === "grid" ? booksData[i]?.abbreviation : $customScriptureBooks[previewBibleId]?.[i] || book.name}
                                 {@const isActive = activeReference.book?.toString() === id}
 
-                                <span {id} class={isApi || isCollection || !Object.values(defaultBibleBookNames).includes(book.name) ? "" : "context #bible_book_local"} class:isActive style="{color ? `border-${$scriptureMode === 'grid' ? 'bottom' : 'left'}: 2px solid ${color};` : ''}{$scriptureMode === 'grid' ? `border-radius: 2px;background-color: ${fadeColor(color, isActive ? 0.35 : 0.15)};color: ${brightenDarkColor(color)};` : ''}" on:click={() => openBook(id)} role="none">
+                                <span
+                                    {id}
+                                    class={isApi || isCollection || previewBibleData?.builtin || !Object.values(defaultBibleBookNames).includes(book.name) ? "" : "context #bible_book_local"}
+                                    class:isActive
+                                    style="{color ? `border-${$scriptureMode === 'grid' ? 'bottom' : 'left'}: 2px solid ${color};` : ''}{$scriptureMode === 'grid' ? `border-radius: 2px;background-color: ${fadeColor(color, isActive ? 0.35 : 0.15)};color: ${brightenDarkColor(color)};` : ''}"
+                                    on:click={() => openBook(id)}
+                                    role="none"
+                                >
                                     {name}
                                 </span>
                             {/each}
@@ -1159,7 +1152,7 @@
                                 {@const verseLabel = buildVerseLabel(id, subverse, endNumber, showSuffixInPicker)}
                                 {@const isActive = activeReference.verses[activeReference.verses.length - 1]?.find((vid) => vid.toString() === content.id || vid.toString() === id.toString())}
                                 {@const text = formatBibleText(content.text, true) || (isCollection ? '<span style="opacity: 0.6; font-size: 0.85em; margin: 0; padding: 0;">~</span>' : "")}
-                                {@const collectionVerses = $scriptureSettings.showAllVersions && isCollection && $scriptureMode !== "grid" ? getCollectionVerses(content.id, $scriptures) : []}
+                                {@const collectionVerses = $scriptureSettings.showAllVersions && isCollection && $scriptureMode !== "grid" ? getCollectionVerses(content.id, [$scriptures, collectionTexts]) : []}
 
                                 <!-- custom drag -->
                                 <span
@@ -1220,7 +1213,16 @@
 </div>
 
 {#if $scriptureMode !== "grid"}
-    <FloatingInputs side="left">
+    <!-- leave room for the buttons on the right -->
+    <FloatingInputs side="left" style="max-width: calc(100% - {isActiveInOutput ? 285 : 160}px);">
+        <div class="languages">
+            {#each languages as code}
+                <MaterialButton title="{translateText('scripture.bible_language')}: {getLanguageName(code)}" isActive={code === activeLanguage} style="padding: 0 10px;min-width: 38px;{code === activeLanguage ? '' : 'font-weight: normal;'}" on:click={() => openBibleLanguage(code)}>
+                    {code.toUpperCase()}
+                </MaterialButton>
+            {/each}
+        </div>
+
         <span class="version" style={isCollection && $scriptureSettings.showAllVersions === false ? "padding-left: 0;" : ""}>
             {#if previewBibleData?.name}
                 <!-- swap translation preview in collections -->
@@ -1233,11 +1235,11 @@
                     </MaterialButton>
                 {:else}
                     {#if isApi}<Icon id="web" style="margin-right: 5px;" white />{/if}
-                    <span style="opacity: 0.8;">{previewBibleData.name}:</span>
+                    <span class="version-name" title={previewBibleData.name}>{previewBibleData.name}:</span>
                 {/if}
 
                 {#key data}
-                    {reference}
+                    <span class="version-reference">{reference}</span>
 
                     {#if isCollection}
                         <MaterialCheckbox
@@ -1304,6 +1306,12 @@
 {/if}
 
 <style>
+    .languages {
+        display: flex;
+        flex-shrink: 0;
+        border-inline-end: 1px solid var(--primary-lighter);
+    }
+
     .main {
         display: flex;
         height: 100%;
@@ -1405,7 +1413,7 @@
     }
     .main copy {
         opacity: 0.5;
-        padding: 32px 120px;
+        padding: 32px 20px 64px;
         font-size: 0.8em;
         font-style: italic;
         width: 100%;
@@ -1505,6 +1513,17 @@
         display: flex;
         gap: 5px;
         align-items: center;
+        min-width: 0;
+    }
+    .version-name {
+        opacity: 0.8;
+        overflow: hidden;
+        text-overflow: ellipsis;
+        white-space: nowrap;
+    }
+    .version-reference {
+        flex-shrink: 0;
+        white-space: nowrap;
     }
 
     /* Collection multi-version display */
@@ -1567,7 +1586,7 @@
         border: 1px solid var(--primary-lighter);
         background-color: var(--primary-darkest);
         font-size: 0.7em;
-        border-radius: 20px;
+        border-radius: var(--radius);
         opacity: 0.9;
     }
 </style>

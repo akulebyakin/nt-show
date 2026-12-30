@@ -1,4 +1,6 @@
 <script lang="ts">
+    import { getPlacementCss, getRotation } from "../../media/inspector/playback"
+    import BlurFill from "../../media/BlurFill.svelte"
     import { getOpenedProjectRef, getOwnSettings } from "../../helpers/placedMedia"
     import { resolveSettings, withSettings } from "../../helpers/placedMediaData"
     import type { MediaStyle } from "../../../../types/Main"
@@ -62,8 +64,9 @@
         return Array.isArray(layers) && !layers.includes("background")
     })
 
-    $: mediaStyleString = `width: 100%;height: 100%;object-fit: ${mediaStyle.fit === "blur" ? "contain" : mediaStyle.fit || "contain"};object-position: ${mediaStyle.fit === "cover" ? mediaStyle.fitOptions?.fitPosition || "center" : "center"};filter: ${mediaStyle.filter || ""};transform: scale(${mediaStyle.flipped ? "-1" : "1"}, ${mediaStyle.flippedY ? "-1" : "1"});mix-blend-mode: ${mediaStyle.blend || "normal"};`
-    $: mediaStyleBlurString = `position: absolute;filter: ${mediaStyle.filter || ""} blur(${mediaStyle.fitOptions?.blurAmount ?? 6}px) opacity(${mediaStyle.fitOptions?.blurOpacity || 0.3});object-fit: cover;width: 100%;height: 100%;transform: scale(${mediaStyle.flipped ? "-1" : "1"}, ${mediaStyle.flippedY ? "-1" : "1"});`
+    $: mediaStyleString = `${getPlacementCss(mediaStyle)}filter: ${mediaStyle.filter || ""};mix-blend-mode: ${mediaStyle.blend || "normal"};`
+
+    let image: HTMLImageElement | null = null
 </script>
 
 {#if show}
@@ -80,7 +83,7 @@
         {:else if show.type === "video" || show.type === "player"}
             <VideoShow {mediaPath} {show} {mediaStyle} {settings} {placed} />
         {:else}
-            <div id={mediaPath} class="media context #media_preview" style="flex: 1;overflow: hidden;position: relative;">
+            <div id={mediaPath} class="media context #media_preview" style="flex: 1;overflow: hidden;position: relative;{getRotation(mediaStyle) % 180 ? 'container-type: size;' : ''}">
                 {#if isStandalone && hasOutputWithoutBackground}
                     <FloatingBadge icon="type_foreground" title="preview.standalone" />
                 {/if}
@@ -98,9 +101,9 @@
                     }}
                 >
                     {#if mediaStyle.fit === "blur"}
-                        <Image style={mediaStyleBlurString} src={mediaPath} alt="" />
+                        <BlurFill source={image} {mediaStyle} />
                     {/if}
-                    <Image style={mediaStyleString} src={mediaPath} alt={show.name || ""} />
+                    <Image bind:image style={mediaStyleString} src={mediaPath} alt={show.name || ""} />
                 </HoverButton>
             </div>
         {/if}

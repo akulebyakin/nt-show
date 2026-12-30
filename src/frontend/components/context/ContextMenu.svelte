@@ -4,6 +4,8 @@
     import { activePage, activePopup, contextActive, contextData, currentWindow, dictionary, isOptimizedMode, localeDirection, os, serverData, slideDeleteHighlight, spellcheck, theme, themes } from "../../stores"
     import { translateText } from "../../utils/language"
     import { closeContextMenu } from "../../utils/shortcuts"
+    import { simpleMode } from "../../utils/simpleMode"
+    import { simplifyMenu } from "../../utils/simpleModeParts"
     import { getEditItems } from "../edit/scripts/itemHelpers"
     import { hexToRgb } from "../helpers/color"
     import ContextChild from "./ContextChild.svelte"
@@ -59,6 +61,7 @@
         }
 
         activeMenu = [...(getContextMenu(id) || contextMenuLayouts.default)]
+        if ($simpleMode) activeMenu = simplifyMenu(activeMenu)
         // show "Copy ID" button if API is enabled
         if ($serverData?.companion?.enabled && id) {
             const baseId = id.slice(1).split("_readonly")[0].split("_default")[0]
@@ -264,11 +267,11 @@
         padding: 8px 0;
         z-index: 5001;
 
-        border-radius: 6px;
+        border-radius: var(--radius);
 
         border: 1px solid var(--primary-lighter);
 
-        --background: rgba(35, 35, 45, 0.97);
+        --background: color-mix(in srgb, var(--primary) 97%, transparent);
         background-color: var(--background);
         backdrop-filter: blur(8px);
     }

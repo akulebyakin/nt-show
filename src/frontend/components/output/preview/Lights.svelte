@@ -6,6 +6,7 @@
     import { getAccess } from "../../../utils/profile"
     import Icon from "../../helpers/Icon.svelte"
     import { activeScenes, brightness, isBlackout, runScene, setBlackout, setBrightness } from "../../light/light"
+    import { manualLight } from "../../light/lightAuto"
     import { getLightSettings } from "../../light/lightData"
     import PanelSection from "../../main/PanelSection.svelte"
 
@@ -28,6 +29,11 @@
         runScene(id, !$activeScenes.includes(id))
     }
 
+    function clickManual(e: MouseEvent) {
+        blur(e)
+        manualLight.set(!$manualLight)
+    }
+
     function clickBlackout(e: MouseEvent) {
         blur(e)
         setBlackout(!$isBlackout)
@@ -41,6 +47,11 @@
         </button>
 
         {#if settings.host}
+            <button class="scene manual" class:active={$manualLight} aria-pressed={$manualLight} data-title={translateText($manualLight ? "nt.light_manual_on_tip" : "nt.light_manual_off_tip")} on:click={clickManual}>
+                <Icon id="hand" size={0.9} white />
+                <span class="name">{translateText("nt.light_manual")}</span>
+            </button>
+
             {#if settings.scenes.length}
                 <div class="list">
                     {#each settings.scenes as scene (scene.id)}
@@ -105,7 +116,7 @@
         text-align: start;
         background-color: var(--control);
         border: 1px solid transparent;
-        border-radius: 6px;
+        border-radius: var(--radius);
     }
     .scene:hover {
         background-color: var(--focus);
@@ -159,7 +170,7 @@
         font-size: 13px;
         background-color: var(--control);
         border: none;
-        border-radius: 6px;
+        border-radius: var(--radius);
     }
     .blackout:hover {
         background-color: var(--focus);
@@ -175,7 +186,7 @@
         color: var(--text-muted);
         background: none;
         border: 1px dashed var(--border);
-        border-radius: 6px;
+        border-radius: var(--radius);
     }
     .empty:not(:disabled):hover {
         background-color: var(--hover);

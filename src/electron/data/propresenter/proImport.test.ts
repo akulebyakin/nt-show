@@ -5,7 +5,7 @@ import protobufjs from "protobufjs"
 import { afterAll, beforeAll, describe, expect, it, vi } from "vitest"
 import yazl from "yazl"
 import { encodeShowToPro } from "./proEncode"
-import { getResolveContext, readProPlaylist, readProPresentation, resolveURL } from "./proImport"
+import { getResolveContext, readProBundle, readProPlaylist, readProPresentation, resolveURL } from "./proImport"
 
 const PROTO_DIR = path.join(__dirname, "..", "..", "..", "..", "public", "proto")
 function compressToZip(entries: { name: string; content: Buffer }[], out: string) {
@@ -60,6 +60,46 @@ describe("ProPresenter import paths", () => {
         const doc: any = await readProPresentation(proPath, undefined, PROTO_DIR)
         const url = doc.cues[0].actions.find((a: any) => a.media).media.element.url.absoluteString
         expect(decodeURIComponent(url)).toBe("file://" + path.join(workspace, "Media", "Assets", "Фон 1.mp4"))
+    })
+
+    it("copies a picture without a real extension next to the import", async () => {
+        const source = path.join(workspace, "Media", "Assets", "Song_image5.fna&_nc_gid=8v0f&oe=6B36")
+        fs.writeFileSync(source, Buffer.from([0xff, 0xd8, 0xff, 0xe0, 0, 0, 0, 0, 0, 0, 0, 0]))
+        const file = path.join(workspace, "Libraries", "Songs", "Web picture.pro")
+        fs.writeFileSync(file, await encodeShowToPro(song("Web picture", source), PROTO_DIR))
+        const mediaFolder = path.join(tmp, "imports")
+
+        const doc = await readProPresentation(file, undefined, PROTO_DIR, mediaFolder)
+        const copy = path.join(mediaFolder, "Web picture", "Song_image5.jpg")
+        expect(JSON.stringify(doc)).toContain("Web%20picture/Song_image5.jpg")
+        expect(fs.existsSync(copy)).toBe(true)
+        expect(fs.existsSync(source)).toBe(true)
+    })
+
+    it("finds a file whose accents are saved in the other way", () => {
+        const file = path.join(workspace, "Media", "Assets", "Božić.png".normalize("NFC"))
+        fs.writeFileSync(file, "png")
+        const found = resolveURL({ absoluteString: "", local: { root: "ROOT_SHOW", path: "Media/Assets/" + "Božić.png".normalize("NFD") } }, getResolveContext(path.join(workspace, "Libraries", "Songs", "a.pro"), home))
+        expect(found && fs.existsSync(found)).toBe(true)
+    })
+
+    it("unpacks the media of a bundle", async () => {
+        const bundle = path.join(tmp, "Christmas.proBundle")
+        const content = await encodeShowToPro(song("Song", "/Users/someone/Pictures/Star.jpg"), "song", path.join(PROTO_DIR, "presentation.proto"))
+        await compressToZip(
+            [
+                { name: "Song.pro", content },
+                { name: "Users/someone/Pictures/Star.jpg", content: Buffer.from("jpg") }
+            ],
+            bundle
+        )
+        const media = path.join(tmp, "bundles")
+        const [presentation] = await readProBundle(bundle, media, PROTO_DIR)
+        expect(presentation.name).toBe("Song")
+        const url = decodeURIComponent(presentation.content.cues[0].actions.find((a: any) => a.media).media.element.url.absoluteString)
+        expect(url).toContain("Star.jpg")
+        expect(url).toContain("bundles")
+        expect(fs.readFileSync(url.replace("file://", ""), "utf8")).toBe("jpg")
     })
 
     it("reads a playlist: songs from the zip and from the library, headers and arrangement", async () => {

@@ -4,6 +4,8 @@
     import { actions, activeEdit, activePage, activeStage, outputs, special, timers } from "../../../stores"
     import { throttle } from "../../../utils/common"
     import { translateText } from "../../../utils/language"
+    import { simpleMode } from "../../../utils/simpleMode"
+    import { isHiddenEditSection } from "../../../utils/simpleModeParts"
     import { mediaExtensions } from "../../../values/extensions"
     import { getSortedTimers } from "../../drawer/timers/timers"
     import { clone, keysToID, sortByName } from "../../helpers/array"
@@ -408,90 +410,93 @@
         {@const hasChanged = section.noReset ? false : hasChangedValues(id, { styles, item })}
         {@const expanded = id === "default" || section.alwaysOpen || openedSections.includes(id)}
 
-        <div class="section" style={expanded ? "margin-bottom: 3px;" : ""}>
-            {#if id !== "default"}
-                <div class="title">
-                    <MaterialButton style="width: 100%;{hasChanged ? 'padding: 4px 12px;' : 'padding: 8px 12px;'}" disabled={hasChanged || section.alwaysOpen} on:click={() => toggleSection(id)}>
-                        <span style="display: flex;gap: 8px;align-items: center;">
-                            {#if id === "CSS"}
-                                <Icon id="code" white />
-                                <p>CSS</p>
-                            {:else}
-                                <Icon {id} style="color: {sectionColors[id]};" white />
-                                <p>{translateText(section.name || "edit." + id)}</p>
+        <!-- advanced options are shown in the simple mode if they are already used -->
+        {#if !$simpleMode || hasChanged || !isHiddenEditSection(id)}
+            <div class="section" style={expanded ? "margin-bottom: 3px;" : ""}>
+                {#if id !== "default"}
+                    <div class="title">
+                        <MaterialButton style="width: 100%;{hasChanged ? 'padding: 4px 12px;' : 'padding: 8px 12px;'}" disabled={hasChanged || section.alwaysOpen} on:click={() => toggleSection(id)}>
+                            <span style="display: flex;gap: 8px;align-items: center;">
+                                {#if id === "CSS"}
+                                    <Icon id="code" white />
+                                    <p>CSS</p>
+                                {:else}
+                                    <Icon {id} style="color: {sectionColors[id]};" white />
+                                    <p>{translateText(section.name || "edit." + id)}</p>
+                                {/if}
+                            </span>
+
+                            {#if hasChanged}
+                                <MaterialButton title="actions.reset" style="pointer-events: all;padding: 4px;" on:click={() => resetSection(id)}>
+                                    <Icon id="reset" size={0.8} white />
+                                </MaterialButton>
+                            {:else if !section.alwaysOpen}
+                                <!-- paste / edit -->
+                                <Icon id={section.expandAutoValue && !expanded ? "add" : "arrow_back_modern"} class="arrow {expanded ? 'open' : ''}" size={section.expandAutoValue && !expanded ? 0.9 : 0.6} style="opacity: 0.5;" white />
                             {/if}
-                        </span>
+                        </MaterialButton>
+                    </div>
+                {/if}
 
-                        {#if hasChanged}
-                            <MaterialButton title="actions.reset" style="pointer-events: all;padding: 4px;" on:click={() => resetSection(id)}>
-                                <Icon id="reset" size={0.8} white />
-                            </MaterialButton>
-                        {:else if !section.alwaysOpen}
-                            <!-- paste / edit -->
-                            <Icon id={section.expandAutoValue && !expanded ? "add" : "arrow_back_modern"} class="arrow {expanded ? 'open' : ''}" size={section.expandAutoValue && !expanded ? 0.9 : 0.6} style="opacity: 0.5;" white />
-                        {/if}
-                    </MaterialButton>
-                </div>
-            {/if}
+                {#if expanded}
+                    {#each section.inputs as inputRow}
+                        <InputRow>
+                            {#each inputRow as input}
+                                {#if !input.hidden}
+                                    {@const value = getValue(input, { styles, item, customValues })}
+                                    {@const values = getValues(input)}
+                                    {@const hasTimelineAction = $special.slideTimelineActive && $activePage === "edit" && ($activeEdit.type || "show") === "show" && SlideTimeline.hasActionAtTime(input.key || "", type, $activeEdit?.items?.length ? $activeEdit.items : [0], timelineUpdater)}
 
-            {#if expanded}
-                {#each section.inputs as inputRow}
-                    <InputRow>
-                        {#each inputRow as input}
-                            {#if !input.hidden}
-                                {@const value = getValue(input, { styles, item, customValues })}
-                                {@const values = getValues(input)}
-                                {@const hasTimelineAction = $special.slideTimelineActive && $activePage === "edit" && ($activeEdit.type || "show") === "show" && SlideTimeline.hasActionAtTime(input.key || "", type, $activeEdit?.items?.length ? $activeEdit.items : [0], timelineUpdater)}
+                                    {#if input.type === "fontDropdown"}
+                                        <MaterialFontDropdown label={values.label} {value} style={values.style} fontStyleValue={input.styleValue} {customLocalFonts} on:change={(e) => changed(e, input)} on:fontStyle={(e) => changed(e, { ...input, key: "font" })} enableFontStyles />
+                                    {:else if input.type === "toggle"}
+                                        <MaterialButton style="min-width: 50px;flex: 1;" title={values.label} on:click={() => toggle(input)}>
+                                            <Icon id={values.icon} size={1.2} white />
+                                            <div class="highlight" class:active={value.includes(input.value)}></div>
+                                        </MaterialButton>
+                                    {:else if input.type === "radio"}
+                                        <MaterialButton style="min-width: 50px;flex: 1;" title={values.label} on:click={() => radio(input)}>
+                                            <Icon id={values.icon} size={1.2} white />
+                                            <div class="highlight radio" class:active={value === input.value}></div>
+                                        </MaterialButton>
+                                    {:else if input.type === "textarea"}
+                                        <MaterialTextarea label={values.label} {value} on:change={(e) => changed(e, input, id)} />
+                                    {:else if input.type === "media"}
+                                        <MaterialFilePicker label={(value ? values.label : "") || "edit.choose_media"} {value} filter={{ name: "Media files", extensions: mediaExtensions }} on:change={(e) => changed(e, input, id)} allowEmpty />
+                                    {:else if input.type === "popup"}
+                                        <MaterialPopupButton {...values} {value} on:change={(e) => changed(e, input, id)} allowEmpty={values.allowEmpty !== false} />
+                                    {:else if input.type === "tip"}
+                                        <p class="tip">
+                                            {#if values.label}{translateText(values.label)}{/if}
+                                            {@html input.values?.subtext || ""}
+                                            {#if input.values?.subtext.includes("<a href=")}<Icon id="launch" white />{/if}
+                                        </p>
+                                    {:else if input.key === "padding" || input.key === "border-radius"}
+                                        {@const unlinked = unlinkedSides[input.key] ?? hasDistinctSides(styles[input.key])}
+                                        {#if unlinked}
+                                            {@const sides = parseFourSides(styles[input.key], input.multiplier || 1)}
+                                            <div class="fourSidesGrid">
+                                                {#each FOUR_SIDE_LABELS[input.key] as side}
+                                                    <Input input={{ type: "number", ...values, max: 1000, sliderValues: { ...values.sliderValues, max: input.key === "padding" ? 300 : 100 }, label: `${translateText(values.label)} (${side.keys.map((k) => translateText(k)).join(" ")})`, value: sides[side.index] }} on:change={(e) => changedFourSide(e, input, side.index)} />
+                                                {/each}
+                                            </div>
+                                        {:else}
+                                            <Input input={{ type: input.type, ...values, value }} {hasTimelineAction} on:change={(e) => changed(e, input, id)} on:keyframe={(e) => changed(e, input, id, true)} />
+                                        {/if}
 
-                                {#if input.type === "fontDropdown"}
-                                    <MaterialFontDropdown label={values.label} {value} style={values.style} fontStyleValue={input.styleValue} {customLocalFonts} on:change={(e) => changed(e, input)} on:fontStyle={(e) => changed(e, { ...input, key: "font" })} enableFontStyles />
-                                {:else if input.type === "toggle"}
-                                    <MaterialButton style="min-width: 50px;flex: 1;" title={values.label} on:click={() => toggle(input)}>
-                                        <Icon id={values.icon} size={1.2} white />
-                                        <div class="highlight" class:active={value.includes(input.value)}></div>
-                                    </MaterialButton>
-                                {:else if input.type === "radio"}
-                                    <MaterialButton style="min-width: 50px;flex: 1;" title={values.label} on:click={() => radio(input)}>
-                                        <Icon id={values.icon} size={1.2} white />
-                                        <div class="highlight radio" class:active={value === input.value}></div>
-                                    </MaterialButton>
-                                {:else if input.type === "textarea"}
-                                    <MaterialTextarea label={values.label} {value} on:change={(e) => changed(e, input, id)} />
-                                {:else if input.type === "media"}
-                                    <MaterialFilePicker label={(value ? values.label : "") || "edit.choose_media"} {value} filter={{ name: "Media files", extensions: mediaExtensions }} on:change={(e) => changed(e, input, id)} allowEmpty />
-                                {:else if input.type === "popup"}
-                                    <MaterialPopupButton {...values} {value} on:change={(e) => changed(e, input, id)} allowEmpty={values.allowEmpty !== false} />
-                                {:else if input.type === "tip"}
-                                    <p class="tip">
-                                        {#if values.label}{translateText(values.label)}{/if}
-                                        {@html input.values?.subtext || ""}
-                                        {#if input.values?.subtext.includes("<a href=")}<Icon id="launch" white />{/if}
-                                    </p>
-                                {:else if input.key === "padding" || input.key === "border-radius"}
-                                    {@const unlinked = unlinkedSides[input.key] ?? hasDistinctSides(styles[input.key])}
-                                    {#if unlinked}
-                                        {@const sides = parseFourSides(styles[input.key], input.multiplier || 1)}
-                                        <div class="fourSidesGrid">
-                                            {#each FOUR_SIDE_LABELS[input.key] as side}
-                                                <Input input={{ type: "number", ...values, max: 1000, sliderValues: { ...values.sliderValues, max: input.key === "padding" ? 300 : 100 }, label: `${translateText(values.label)} (${side.keys.map((k) => translateText(k)).join(" ")})`, value: sides[side.index] }} on:change={(e) => changedFourSide(e, input, side.index)} />
-                                            {/each}
-                                        </div>
+                                        <MaterialButton style="padding: 10px;flex: 0;" title={unlinked ? "actions.link" : "actions.unlink"} on:click={() => toggleFourSidesLink(input, id, unlinked)}>
+                                            <Icon id={unlinked ? "unlink" : "bind"} size={0.9} white={unlinked} />
+                                        </MaterialButton>
                                     {:else}
                                         <Input input={{ type: input.type, ...values, value }} {hasTimelineAction} on:change={(e) => changed(e, input, id)} on:keyframe={(e) => changed(e, input, id, true)} />
                                     {/if}
-
-                                    <MaterialButton style="padding: 10px;flex: 0;" title={unlinked ? "actions.link" : "actions.unlink"} on:click={() => toggleFourSidesLink(input, id, unlinked)}>
-                                        <Icon id={unlinked ? "unlink" : "bind"} size={0.9} white={unlinked} />
-                                    </MaterialButton>
-                                {:else}
-                                    <Input input={{ type: input.type, ...values, value }} {hasTimelineAction} on:change={(e) => changed(e, input, id)} on:keyframe={(e) => changed(e, input, id, true)} />
                                 {/if}
-                            {/if}
-                        {/each}
-                    </InputRow>
-                {/each}
-            {/if}
-        </div>
+                            {/each}
+                        </InputRow>
+                    {/each}
+                {/if}
+            </div>
+        {/if}
     {/each}
 </div>
 
@@ -518,8 +523,8 @@
         background-color: var(--primary-darker);
         border-bottom: 1px solid var(--primary-lighter);
 
-        border-top-left-radius: 10px;
-        border-top-right-radius: 10px;
+        border-top-left-radius: var(--radius);
+        border-top-right-radius: var(--radius);
         overflow: hidden;
     }
     .title p {
@@ -547,9 +552,9 @@
     .section {
         border: 1px solid var(--primary-lighter);
 
-        border-radius: 6px;
-        border-top-left-radius: 10px;
-        border-top-right-radius: 10px;
+        border-radius: var(--radius);
+        border-top-left-radius: var(--radius);
+        border-top-right-radius: var(--radius);
 
         /* overflow: hidden; */
     }

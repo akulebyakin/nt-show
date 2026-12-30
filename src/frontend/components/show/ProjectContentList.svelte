@@ -3,8 +3,9 @@
     import { fade } from "svelte/transition"
     import type { ProjectShowRef, Tree } from "../../../types/Projects"
     import type { ShowType } from "../../../types/Show"
+    import { matchesSearch } from "../../audio/musicControl"
     import { addProjectItem, addToProject, updateRecentlyAddedFiles } from "../../converters/project"
-    import { actions, activeFocus, activePopup, activeProject, activeShow, contentProviderData, contextActive, drawer, drawerTabsData, editingProjectTemplate, focusMode, playerVideos, popupData, projects, projectTemplates, projectView, providerItemLinks, recentFiles, selected, special } from "../../stores"
+    import { actions, activeFocus, activePopup, activeProject, activeShow, contentProviderData, contextActive, drawerTabsData, editingProjectTemplate, focusMode, overlays, playerVideos, popupData, projects, projectTemplates, providerItemLinks, recentFiles, selected, shows, special } from "../../stores"
     import { triggerFunction } from "../../utils/common"
     import { getAccess } from "../../utils/profile"
     import { isProjectItemLinked } from "../../utils/providerItemLinks"
@@ -12,13 +13,14 @@
     import { getTimeUntilClock } from "../drawer/timers/timers"
     import { openDrawer } from "../edit/scripts/edit"
     import { clone } from "../helpers/array"
-    import { fadeColor } from "../helpers/color"
+    import { getCalmColor } from "../helpers/color"
     import { history } from "../helpers/history"
     import { loadShows } from "../helpers/setShow"
     import Icon from "../helpers/Icon.svelte"
     import { getExtension, getFileName, getMediaType, removeExtension } from "../helpers/media"
     import T from "../helpers/T.svelte"
     import { joinTimeBig } from "../helpers/time"
+    import FilterInput from "../inputs/FilterInput.svelte"
     import MaterialButton from "../inputs/MaterialButton.svelte"
     import ShowButton from "../inputs/ShowButton.svelte"
     import Autoscroll from "../system/Autoscroll.svelte"
@@ -30,7 +32,6 @@
     import { isServicePart } from "./servicePart"
 
     export let tree: Tree[]
-    export let recentlyUsedList: any[] = []
     export let isTemplate: boolean = false
     // the add button is in the title above the list
     export let addMenuOpen = false
@@ -38,6 +39,7 @@
 
     let profile = getAccess("projects")
     let readOnly = profile.global === "read"
+    const canCreateShow = getAccess("shows").global !== "read"
 
     // autoscroll
     let scrollElem: HTMLElement | undefined
@@ -51,7 +53,7 @@
             const activeProjectItem = flattened.findLast((a) => a?.classList.contains("isActive"))
             if (!activeProjectItem) return
 
-            offset = Math.max(0, ((activeProjectItem.closest("#show") as HTMLElement)?.offsetTop || 0) + scrollElem.offsetTop - ($drawer.height < 400 ? 120 : 20))
+            offset = Math.max(0, ((activeProjectItem.closest("#show") as HTMLElement)?.offsetTop || 0) + scrollElem.offsetTop - 60)
         }, time)
     }
 
@@ -169,10 +171,6 @@
         })
     }
 
-    // function createShow() {
-    //     activePopup.set("show")
-    //     openDrawer("shows")
-    // }
     function openSearch(page: string) {
         openDrawer(page)
         triggerFunction("drawer_search")
@@ -200,6 +198,24 @@
             return a
         })
     })
+
+    // FILTER
+
+    let filter = ""
+    let filteredProject = projectId
+    $: if (projectId !== filteredProject) {
+        filteredProject = projectId
+        filter = ""
+    }
+    $: query = filter.trim()
+    $: visibleSections = splittedProjectsList.map((section) => filterSection(section, query)).filter((a) => a.items.length)
+    function filterSection(section: { color: string; items: ProjectShowRef[]; isPart?: boolean }, search: string) {
+        if (!search) return section
+        const items = section.items.filter((a) => a.type !== "DIVIDER" && matchesSearch(((a.type || "show") === "show" ? $shows[a.id]?.name : $overlays[a.id]?.name) || a.name || removeExtension(getFileName(a.id)), search))
+        // the heading stays above what is found in it
+        const heading = section.items[0]
+        return { ...section, items: items.length && heading.type === "section" && items[0] !== heading ? [heading, ...items] : items }
+    }
 
     // update today
     let today = new Date()
@@ -259,7 +275,7 @@
         contextActive.set(false)
     }
 
-    $: canAdd = !!projectId && !$projectView && !$focusMode && !recentlyUsedList.length && !projectReadOnly
+    $: canAdd = !!projectId && !$focusMode && !projectReadOnly
 
     function mousedown(e: any) {
         if (!e.target.closest(".addMenu") && !e.target.closest(".addButton")) addMenuOpen = false
@@ -284,10 +300,10 @@
         <!-- WIP dragging content to this sometimes does not drop it -->
         <DropArea id="project" selectChildren hoverTimeout={150} let:fileOver file>
             {#if projectItemsList.length}
-                {#each splittedProjectsList as splittedItemsList, listIndex}
-                    {@const isCollapsed = currentProject?.sectionsCollapsed && splittedItemsList.items?.[0]?.type === "section" && !splittedItemsList.items?.some((a) => (activeIndex === undefined ? a.id === activeId : a.index === activeIndex))}
+                {#each visibleSections as splittedItemsList}
+                    {@const isCollapsed = !query && currentProject?.sectionsCollapsed && splittedItemsList.items?.[0]?.type === "section" && !splittedItemsList.items?.some((a) => (activeIndex === undefined ? a.id === activeId : a.index === activeIndex))}
 
-                    <div class="listSection" class:joined={splittedItemsList.isPart && splittedProjectsList[listIndex + 1]?.isPart}>
+                    <div class="listSection">
                         {#each splittedItemsList.items as show, i}
                             {@const index = show.index ?? 0}
                             {@const triggerAction = show.data?.settings?.triggerAction || $special.sectionTriggerAction}
@@ -300,7 +316,7 @@
                             {#if isCollapsed && i > 0}
                                 <!-- hide collapsed items (except for the section itself) -->
                             {:else if show.type === "DIVIDER"}
-                                <div style="border-top: 1px solid var(--primary-lighter);margin: 5px 8px;"></div>
+                                <div class="divider"></div>
                             {:else}
                                 <SelectElem id="show" dropAbove={isFirst} triggerOnHover data={projectSelectData[index]} shiftRange={projectSelectData} {fileOver} borders={show.type === "show_placeholder" ? "all" : "edges"} trigger="column" draggable={!isLocked} selectable={!isLocked}>
                                     {#if show.type === "section" && splittedItemsList.isPart}
@@ -320,7 +336,7 @@
                                         <MaterialButton
                                             {isActive}
                                             class="section {projectReadOnly || isLocked ? '' : `context #project_section ${show.color ? 'color-border' : ''}`}"
-                                            style="--section-line: {show.color ? fadeColor(show.color, 0.6) : 'var(--primary-lighter)'};{(triggerAction && $actions[triggerAction]) || isActive || (isCollapsed && splittedItemsList.items.length > 1) ? 'padding-inline-end: 30px !important;' : ''}"
+                                            style="--section-line: {show.color ? getCalmColor(show.color) : 'var(--primary-lighter)'};{(triggerAction && $actions[triggerAction]) || isActive || (isCollapsed && splittedItemsList.items.length > 1) ? 'padding-inline-end: 30px !important;' : ''}"
                                             on:click={(e) => {
                                                 if (e.detail.ctrl) return
                                                 if ($focusMode) activeFocus.set({ id: show.id, index, type: show.type })
@@ -367,7 +383,7 @@
                                             {/if}
                                         </MaterialButton>
                                     {:else}
-                                        <ShowButton id={show.id} {show} {index} class={projectReadOnly ? "" : `context #${isProviderProject ? `provider_item${providerLink ? "" : "_unlinked"}` : `project_${getContextMenuId(show.type)}`}`} color={splittedItemsList.color} icon isProject />
+                                        <ShowButton id={show.id} {show} {index} class={projectReadOnly ? "" : `context #${isProviderProject ? `provider_item${providerLink ? "" : "_unlinked"}` : `project_${getContextMenuId(show.type)}`}`} icon isProject />
                                     {/if}
                                 </SelectElem>
                             {/if}
@@ -377,7 +393,7 @@
 
                 <!-- suggestions -->
                 {#if recommended.length}
-                    <div class="section" style="margin-top: 80px;border-top: 1px solid var(--primary-lighter);background-color: var(--primary-darkest);padding: 2px 18px;display: flex;justify-content: space-between;align-items: center;">
+                    <div class="section" style="margin-top: 24px;border-top: 1px solid var(--primary-lighter);background-color: var(--primary-darkest);padding: 2px 18px;display: flex;justify-content: space-between;align-items: center;">
                         <T id="media.recommended" />
 
                         <MaterialButton
@@ -399,17 +415,14 @@
 
                     <div class="recommended">
                         <div class="listSection">
-                            {#each recommended as path, i}
+                            {#each recommended as path}
                                 {@const name = getFileName(path)}
                                 {@const type = getMediaType(getExtension(name))}
-                                {@const isFirst = i === 0}
-                                {@const isLast = i === recommended.length - 1}
-                                {@const borderRadiusStyle = `${isFirst ? "border-top-right-radius: 10px;" : ""}${isLast ? "border-bottom-right-radius: 10px;" : ""}`}
                                 {@const icon = type === "audio" ? "music" : type}
 
                                 <MaterialButton
                                     class="show context #recent_file__project"
-                                    style="justify-content: space-between;padding: 0.35em 0.8em;font-weight: normal;{borderRadiusStyle}"
+                                    style="justify-content: space-between;padding: 0.35em 0.8em;font-weight: normal;"
                                     on:click={() => {
                                         // convert to image? - probably better not to, this can be done via import
                                         // if (type === "pdf") sendMain(Main.PDF_TO_IMAGE, { filePath: path })
@@ -452,6 +465,10 @@
         </DropArea>
     </Autoscroll>
 
+    {#if projectItemsList.length && !$focusMode}
+        <FilterInput bind:value={filter} />
+    {/if}
+
     {#if canAddToProject}
         <div class="addToProject" role="none" on:mousedown={addSelectedToProject} transition:fade={{ duration: 50 }}>
             <Icon id="add" size={2} white />
@@ -464,19 +481,14 @@
     {#if addMenuOpen}
         <!-- new show, new media, new PDF/PPT?, new scripture, new section -->
         <div class="addMenu" transition:fade={{ duration: 80 }} role="none" on:click={() => (addMenuOpen = false)}>
-            <!-- createShow -->
-            <MaterialButton variant="outlined" icon="slide" title="tooltip.show" on:click={() => openSearch("shows")}>
-                <div class="label">
-                    <p><T id="formats.show" /></p>
-                    <!-- <p class="description" data-title={translateText("tabs.shows_info")}><T id="tabs.shows_info" /></p> -->
-                </div>
-
-                <div class="actionType">
-                    <Icon id="search" size={0.7} white />
-                </div>
-            </MaterialButton>
-
-            {#if isTemplate}
+            <!-- a new show goes into the open playlist, never into a template: that one has placeholders -->
+            {#if !isTemplate}
+                <MaterialButton variant="outlined" icon="slide" title="nt.new_presentation_tip" disabled={!canCreateShow} on:click={() => activePopup.set("show")}>
+                    <div class="label">
+                        <p><T id="nt.new_presentation" /></p>
+                    </div>
+                </MaterialButton>
+            {:else}
                 <MaterialButton variant="outlined" icon="slide" title="new.placeholder" on:click={addShowPlaceholder} white>
                     <div class="label">
                         <p><T id="new.placeholder" /></p>
@@ -552,15 +564,14 @@
     .listSection {
         display: flex;
         flex-direction: column;
-        gap: 2px;
-        margin-bottom: 8px;
     }
-    .listSection.joined {
-        margin-bottom: 2px;
+    .divider {
+        margin: 3px 0;
+        border-top: 1px solid var(--primary-lighter);
     }
 
     .list#projectArea :global(.droparea) {
-        padding: 0 10px 16px;
+        padding: 0 0 12px;
     }
 
     .listSection :global(button) {
@@ -568,18 +579,20 @@
     }
 
     /* section title: a small caption with a thin line in its color */
+    .listSection:not(:first-child) :global(button.section) {
+        margin-top: 6px;
+    }
     .listSection :global(button.section) {
         justify-content: flex-start !important;
         gap: 8px;
         min-height: 24px;
-        padding: 0 8px;
+        padding: 0 14px;
 
         font-size: 11px !important;
-        font-weight: 600;
+        font-weight: 700;
         letter-spacing: 0.04em;
         background-color: transparent !important;
         border: none !important;
-        border-radius: 6px !important;
         box-shadow: none !important;
     }
     .listSection :global(button.section p) {
@@ -593,10 +606,11 @@
         background-color: var(--section-line);
     }
     .listSection :global(button.section:not(.isActive):hover) {
-        background-color: var(--control) !important;
+        background-color: var(--hover) !important;
     }
     .listSection :global(button.section.isActive) {
-        background-color: var(--selected) !important;
+        background-color: var(--row-selected) !important;
+        box-shadow: inset 0 0 0 1px var(--row-outline) !important;
     }
 
     .list :global(.section) {
@@ -660,20 +674,21 @@
 
     .addMenu {
         position: absolute;
-        top: 32px;
-        right: 10px;
+        /* below the number of items */
+        top: 30px;
+        right: 8px;
         z-index: 201;
 
         display: flex;
         flex-direction: column;
         gap: 2px;
 
-        max-height: calc(100% - 42px);
+        max-height: calc(100% - 36px);
         overflow-y: auto;
         overflow-x: hidden;
 
         background-color: var(--primary-darkest);
-        border-radius: 10px;
+        border-radius: var(--radius);
         border: 1px solid var(--border);
         padding: 6px;
         box-shadow: 0 8px 24px rgb(0 0 0 / 0.4);
@@ -686,7 +701,7 @@
         padding: 6px 36px 6px 12px;
 
         border: none;
-        border-radius: 6px;
+        border-radius: var(--radius);
     }
     .addMenu :global(button:hover) {
         background-color: var(--control) !important;

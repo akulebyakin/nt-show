@@ -2,9 +2,10 @@
     import { fade } from "svelte/transition"
     import { uid } from "uid"
     import { Main } from "../../../types/IPC/Main"
-    import type { Project, Tree } from "../../../types/Projects"
+    import type { ProjectShowRef, Tree } from "../../../types/Projects"
+    import { AudioPlayer } from "../../audio/audioPlayer"
     import { sendMain } from "../../IPC/main"
-    import { activePopup, activeProject, activeRename, contentProviderData, dictionary, drawer, editingProjectTemplate, focusMode, folders, openedFolders, pcoPlansWithUpdates, popupData, projects, projectTemplates, projectView, providerConnections, showRecentlyUsedProjects, sorted, special } from "../../stores"
+    import { activePopup, activeProject, activeRename, contentProviderData, dictionary, editingProjectTemplate, focusMode, folders, openedFolders, pcoPlansWithUpdates, popupData, projects, projectTemplates, projectView, providerConnections, shows, sorted, special } from "../../stores"
     import { translateText } from "../../utils/language"
     import { getAccess } from "../../utils/profile"
     import { exportProject } from "../export/project"
@@ -14,15 +15,17 @@
     import { history } from "../helpers/history"
     import { getDefaultProjectName, getProjectName, projectReplacers } from "../helpers/historyHelpers"
     import Icon from "../helpers/Icon.svelte"
+    import { getVideoDuration } from "../helpers/media"
     import { checkInput } from "../helpers/showActions"
     import T from "../helpers/T.svelte"
     import HiddenInput from "../inputs/HiddenInput.svelte"
     import MaterialButton from "../inputs/MaterialButton.svelte"
     import MaterialTextInput from "../inputs/MaterialTextInput.svelte"
     import MaterialToggleSwitch from "../inputs/MaterialToggleSwitch.svelte"
+    import HeightHandle from "../main/HeightHandle.svelte"
     import Autoscroll from "../system/Autoscroll.svelte"
     import DropArea from "../system/DropArea.svelte"
-    import { getRecentlyUsedProjects, isProjectLinked, openProject } from "./project"
+    import { countItems, DEFAULT_LISTS_HEIGHT, formatLength, limitListsHeight } from "./playlistSummary"
     import ProjectContentList from "./ProjectContentList.svelte"
     import ProjectList from "./ProjectList.svelte"
 
@@ -89,7 +92,8 @@
         })
     }
 
-    $: projectActive = !$projectView && $activeProject !== null
+    // the open playlist is below the list of playlists, only the focus mode has room for just one of them
+    $: projectActive = $activeProject !== null && (!$projectView || !$focusMode)
     $: currentProject = $activeProject ? $projects[$activeProject] : null
     $: currentProjectPcoFolderId = $activeProject ? ($contentProviderData?.planningcenter?.availablePlans as { planId: string; serviceTypeId: string }[] | undefined)?.find((p) => p.planId === $activeProject)?.serviceTypeId : undefined
     $: currentProjectIsOnStage = !!$providerConnections.onstage && (currentProject?.origin === "onstage" || $activeProject?.startsWith("onstage_"))
@@ -117,31 +121,21 @@
         setTimeout(() => {
             if (!listScrollElem) return
             const projectElements = [...(listScrollElem.querySelector(".fullTree")?.querySelectorAll("button") || [])]
-            const activeProject = projectElements.findLast((a) => a?.classList.contains("isActive"))
+            const activeProject = projectElements.reverse().find((a) => a?.classList.contains("isActive"))
             if (!activeProject) return
 
-            listOffset = Math.max(0, ((activeProject.closest(".projectItem") as HTMLElement)?.offsetTop || 0) + listScrollElem.offsetTop - ($drawer.height < 400 ? 120 : 20))
+            listOffset = Math.max(0, ((activeProject.closest(".projectItem") as HTMLElement)?.offsetTop || 0) + listScrollElem.offsetTop - 60)
         }, time)
     } else {
         listOffset = -1
     }
 
-    function back() {
+    function closeTemplate() {
         projectView.set(true)
-        showRecentlyUsedProjects.set(false)
         editingProjectTemplate.set("")
     }
-
-    // last used
-    let recentlyUsedList: any[] = []
-    // listen for $projects updates in case it has been updated from sync
-    $: if ($showRecentlyUsedProjects && $projects) lastUsed()
-    else recentlyUsedList = []
-
-    function lastUsed() {
-        recentlyUsedList = getRecentlyUsedProjects()
-        if (!recentlyUsedList.length) showRecentlyUsedProjects.set(false)
-    }
+    // a playlist is opened in the list while a template is open
+    $: if ($activeProject) editingProjectTemplate.set("")
 
     // most recently interacted with folder (to put new project inside)
     // if no project is opened this will also select an opened folder if any
@@ -209,29 +203,6 @@
         }
     }
 
-    // RECENTLY USED
-
-    function openRecentlyUsed(e: any, id: string) {
-        if (e.detail.target.closest(".edit") || e.detail.target.querySelector(".edit")) return
-
-        openProject(id, !e.detail.alt)
-    }
-
-    function getRootFolder(project: Project) {
-        let folder = $folders[project.parent]
-        if (!folder) return "/"
-
-        let iterations = 0
-        while ($folders[folder.parent]?.parent !== "/" && iterations < 20) {
-            if (!$folders[folder.parent]) break
-            folder = $folders[folder.parent]
-            if (!folder) break
-            iterations++
-        }
-
-        return folder?.parent
-    }
-
     function openExport() {
         popupData.set({ projectId: $activeProject || "" })
         activePopup.set("export")
@@ -241,21 +212,51 @@
         activePopup.set("import")
     }
 
+    // content of the opened project or template
+    $: showsContent = projectActive || !!$editingProjectTemplate
     let addMenuOpen = false
-    // content of the opened project or template, otherwise the list of projects
-    $: showsContent = !recentlyUsedList.length && (projectActive || !!$editingProjectTemplate)
-    $: if (showsContent !== undefined) addMenuOpen = false
+    let contentMenuOpen = false
     let canAddContent = false
-    $: canAdd = showsContent ? canAddContent : !recentlyUsedList.length && !showProjectsOptions
+    $: if ($activeProject || $editingProjectTemplate) contentMenuOpen = false
 
     let showProjectsOptions = false
     let showProjectDropdown = false
 
     function mousedown(e: any) {
-        if (!e.target.closest(".projectDropdown") && !e.target.closest(".header .right")) showProjectDropdown = false
-        // if (!e.target.closest(".projectsOptions") && !e.target.closest(".header .right")) showProjectsOptions = false
+        if (!e.target.closest(".projectDropdown") && !e.target.closest(".moreButton")) showProjectDropdown = false
         if (!e.target.closest(".addMenu") && !e.target.closest(".addButton")) addMenuOpen = false
     }
+
+    // HEIGHT
+
+    let split: HTMLElement | undefined
+    let dragHeight: number | null = null
+    $: listsHeight = dragHeight ?? limitListsHeight($special.ntPlaylistsHeight)
+
+    function saveHeight(value: number) {
+        special.update((a) => ({ ...a, ntPlaylistsHeight: value }))
+        dragHeight = null
+    }
+
+    // COUNT AND LENGTH
+
+    $: contentItems = ($editingProjectTemplate ? $projectTemplates[$editingProjectTemplate]?.shows : currentProject?.shows) || []
+    let contentLength = 0
+    let lengthRequest = 0
+    $: if ($shows) updateLength(contentItems)
+    async function updateLength(items: ProjectShowRef[]) {
+        const request = ++lengthRequest
+        const lengths = await Promise.all(items.map(getItemLength))
+        if (request === lengthRequest) contentLength = lengths.reduce((sum, a) => sum + (Number.isFinite(a) ? a : 0), 0)
+    }
+    async function getItemLength(item: ProjectShowRef) {
+        if (typeof item !== "object" || !item) return 0
+        if (item.type === "video") return getVideoDuration(item.id)
+        if (item.type === "audio") return AudioPlayer.getDuration(item.id)
+        return Number($shows[item.id]?.quickAccess?.duration || item.scheduleLength || 0)
+    }
+
+    $: summary = [`${translateText("nt.items_count", $dictionary)}: ${countItems(contentItems)}`, formatLength(contentLength, translateText("nt.hours_short", $dictionary), translateText("nt.minutes_short", $dictionary))].filter(Boolean).join(" · ")
 
     // options
 
@@ -315,8 +316,9 @@
     }
 
     function handleKeydown(e: KeyboardEvent) {
-        if (addMenuOpen && e.key === "Escape") {
+        if ((addMenuOpen || contentMenuOpen) && e.key === "Escape") {
             addMenuOpen = false
+            contentMenuOpen = false
             e.preventDefault()
             e.stopPropagation()
         }
@@ -328,221 +330,215 @@
 <div class="main" class:focusMode={$focusMode}>
     {#if !$focusMode}
         <div class="sectionTitle">
-            <p>{translateText(showsContent ? "nt.playlist" : "nt.playlists", $dictionary)}</p>
+            <p>{translateText("nt.playlists", $dictionary)}</p>
 
-            {#if canAdd && !showsContent}
-                <MaterialButton title="edit.options" style="width: 24px;height: 24px;min-height: 0;padding: 0;margin-left: auto;border-radius: 6px;" on:click={() => (showProjectsOptions = true)}>
+            {#if !readOnly}
+                <MaterialButton title="edit.options" style="width: 22px;height: 22px;min-height: 0;padding: 0;margin-left: auto;" isActive={showProjectsOptions} on:click={() => (showProjectsOptions = !showProjectsOptions)}>
                     <Icon id="options" size={0.8} white />
                 </MaterialButton>
-            {/if}
-
-            {#if canAdd}
-                <MaterialButton class="addButton" title={addMenuOpen ? "actions.close" : showsContent ? "nt.add_to_playlist" : "nt.add_playlist"} style="width: 24px;height: 24px;min-height: 0;padding: 0;border-radius: 6px;" on:click={() => (addMenuOpen = !addMenuOpen)} on:dblclick={() => (addMenuOpen || showsContent ? null : createProject())}>
-                    <Icon id="add" size={1.1} style={addMenuOpen ? "transform: rotate(135deg);" : ""} />
+                <MaterialButton
+                    class="addButton"
+                    title={addMenuOpen ? "actions.close" : "nt.add_playlist"}
+                    style="width: 22px;height: 22px;min-height: 0;padding: 0;"
+                    on:click={() => {
+                        addMenuOpen = !addMenuOpen
+                        contentMenuOpen = false
+                        showProjectsOptions = false
+                    }}
+                    on:dblclick={() => (addMenuOpen ? null : createProject())}
+                >
+                    <Icon id="add" size={1.1} style={addMenuOpen ? "transform: rotate(135deg);" : ""} white />
                 </MaterialButton>
             {/if}
         </div>
     {/if}
 
-    <span class="tabs">
-        {#if projectActive || recentlyUsedList.length}
-            {#if !$focusMode}
-                <div class="header {recentlyUsedList.length ? '' : 'context #projectTab'}" data-title={translateText("remote.project: ", $dictionary) + `<b>${currentProject?.name || ""}</b>`}>
-                    <div class="left context">
-                        <MaterialButton style="width: 42px;height: 100%;padding: 0.3em 0.5em;" icon="back" iconSize={1.1} title="remote.projects" on:click={back} />
+    <div class="split" bind:this={split}>
+        {#if !$focusMode || !showsContent}
+            <div class="lists" style={showsContent ? `height: ${listsHeight * 100}%;` : "flex: 1;"}>
+                {#if showProjectsOptions}
+                    <div class="options">
+                        <MaterialTextInput label="settings.default_project_name<span style='opacity: 0.5;padding-left: 8px;font-size: 0.8em;color: var(--text);'>{getProjectName('', $special)}</span>" title={projectReplacerTitle} value={projectName} defaultValue={getDefaultProjectName()} on:change={(e) => updateSpecial(e.detail, "default_project_name", true)} />
+                        <MaterialToggleSwitch label="settings.startup_projects_list" checked={$special.startupProjectsList} defaultValue={false} on:change={(e) => updateSpecial(e.detail, "startupProjectsList")} />
                     </div>
-                    <!-- {recentlyUsedList.length ? '' : 'border-bottom: 1px solid var(--secondary);'} -->
+                {:else}
+                    <div id="projectsArea" class:float={!templates.length} class="list projects {readOnly ? '' : 'context #projects'}">
+                        <Autoscroll offset={listOffset} bind:scrollElem={listScrollElem} timeout={150} smoothTimeout={0}>
+                            <DropArea id="projects">
+                                <ProjectList {tree} {readOnly} />
+                            </DropArea>
+                        </Autoscroll>
 
-                    <!-- <Icon id="project" white right /> -->
-                    {#if recentlyUsedList.length}
-                        <p style="margin-left: 42px;font-style: italic;opacity: 0.7;"><T id="info.recently_used" /></p>
-                    {:else}
-                        <p style="max-width: 80%;display: flex;align-items: center;gap: 8px;">
-                            {#if currentProjectPcoFolderId}
-                                {@const hasUpdates = $pcoPlansWithUpdates.includes($activeProject || "")}
-                                <Icon id={hasUpdates ? "cloud_download" : "cloud"} title={hasUpdates ? "Changes available" : "Planning Center"} size={0.9} white />
-                            {/if}
+                        {#if addMenuOpen}
+                            <div class="addMenu" transition:fade={{ duration: 80 }} role="none" on:click={() => (addMenuOpen = false)}>
+                                <MaterialButton variant="outlined" icon="project" title="<b>new.project</b><br>tooltip.project" on:click={() => createProject()}>
+                                    <T id="formats.project" />
+                                </MaterialButton>
 
-                            {#if currentProject?.name}
-                                {currentProject.name}
-                            {:else}
-                                <span style="opacity: 0.5;font-style: italic;"><T id="main.unnamed" /></span>
-                            {/if}
-                        </p>
+                                <MaterialButton variant="outlined" icon="folder" title="new.folder" on:click={() => createProject(true)} white>
+                                    <T id="media.folder_type" />
+                                </MaterialButton>
 
-                        <div class="right context">
-                            <MaterialButton style="width: 32px;height: 100%;padding: 0.3em 0.5em;{showProjectDropdown ? '' : 'opacity: 0.8;'}" title="create_show.more_options" icon="more" on:click={() => (showProjectDropdown = !showProjectDropdown)} white={!showProjectDropdown}>
-                                <!-- prevent force "white" -->
-                                <span style="display: none;"></span>
-                            </MaterialButton>
+                                <div class="group-spacer" />
 
-                            {#if showProjectDropdown && currentProject}
-                                <!-- WIP use context menu style -->
-                                <div class="projectDropdown" transition:fade={{ duration: 100 }} role="none" on:click={() => (showProjectDropdown = false)}>
-                                    {#if currentProjectIsOnStage && $activeProject}
-                                        <MaterialButton title="Sync with OnStage" icon="refresh" on:click={() => refreshOnStageProject($activeProject)} white>
-                                            <T id="cloud.sync" />
-                                        </MaterialButton>
+                                <MaterialButton variant="outlined" icon="templates" title="actions.project_template" on:click={createProjectTemplate} white>
+                                    <T id="actions.project_template" />
+                                </MaterialButton>
 
-                                        <div class="DIVIDER"></div>
-                                    {/if}
+                                <div class="group-spacer" />
 
-                                    {#if currentProjectPcoFolderId && $activeProject}
-                                        <MaterialButton title="Sync with Planning Center" icon="refresh" on:click={() => refreshPcoProject(currentProjectPcoFolderId, $activeProject)} white>
-                                            <T id="cloud.sync" />
-                                        </MaterialButton>
+                                <MaterialButton variant="outlined" icon="import" title="nt.transfer_import_tip" on:click={importProject} white>
+                                    <T id="actions.import" />
 
-                                        <div class="DIVIDER"></div>
-                                    {/if}
+                                    <div class="actionType">
+                                        <Icon id="folder" size={0.7} white />
+                                    </div>
+                                </MaterialButton>
 
-                                    {#if currentProject.sourcePath}
-                                        <MaterialButton title="actions.save_to_file" icon="save" on:click={() => exportProject(currentProject, $activeProject || "", currentProject.sourcePath)} white>
-                                            <T id="actions.save_to_file" />
-                                        </MaterialButton>
-                                    {/if}
+                                {#if $providerConnections.planningcenter}
+                                    <div class="group-spacer" />
+                                    <MaterialButton variant="outlined" icon="list" title="Planning Center" on:click={openPcoPicker} white>Planning Center</MaterialButton>
+                                {/if}
+                            </div>
+                        {/if}
+                    </div>
 
-                                    <!-- export -->
-                                    <MaterialButton title="actions.export" icon="export" on:click={openExport} white>
-                                        <T id="actions.export" />
+                    {#if templates.length}
+                        <div class="projectTemplates">
+                            <div class="title">{translateText("tabs.templates", $dictionary)}</div>
+                            <div class="scroll">
+                                {#each templates as project}
+                                    <MaterialButton id={project.id} style="width: 100%;padding: 0.1rem 0.65rem;font-weight: normal;" on:click={(e) => createFromTemplate(e, project.id)} class="context #project_template{readOnly ? '_readonly' : ''}" isActive={$activeProject === project.id} tab>
+                                        <Icon id="templates" white={$projects[project.id]?.archived} />
+                                        <HiddenInput value={project.name} id={"project_" + project.id} on:edit={(e) => rename(e.detail.value, project.id)} bind:edit={editActive} />
                                     </MaterialButton>
+                                {/each}
+                            </div>
+                        </div>
+                    {/if}
+                {/if}
 
-                                    <MaterialButton title="export.data_link" icon="bind" on:click={() => shareProjectLink(currentProject, $activeProject || "")} white>
-                                        <T id="export.data_link" />
+                {#if showsContent}
+                    <HeightHandle container={split} edge="bottom" on:drag={(e) => (dragHeight = limitListsHeight(e.detail))} on:drop={() => saveHeight(listsHeight)} on:reset={() => saveHeight(DEFAULT_LISTS_HEIGHT)} />
+                {/if}
+            </div>
+        {/if}
+
+        {#if showsContent}
+            <div class="content">
+                {#if !$focusMode}
+                    <div class="header context #projectTab" data-title={translateText("remote.project: ", $dictionary) + `<b>${($editingProjectTemplate ? $projectTemplates[$editingProjectTemplate]?.name : currentProject?.name) || ""}</b>`}>
+                        {#if $editingProjectTemplate}
+                            <Icon id="templates" size={0.8} white />
+                            <span class="name">{$projectTemplates[$editingProjectTemplate]?.name || ""}</span>
+                        {:else if currentProjectPcoFolderId}
+                            {@const hasUpdates = $pcoPlansWithUpdates.includes($activeProject || "")}
+                            <Icon id={hasUpdates ? "cloud_download" : "cloud"} title={hasUpdates ? "Changes available" : "Planning Center"} size={0.9} white />
+                        {/if}
+
+                        <p class="summary">{summary}</p>
+
+                        {#if $editingProjectTemplate}
+                            <MaterialButton title="actions.close" style="width: 22px;height: 22px;min-height: 0;padding: 0;" on:click={closeTemplate}>
+                                <Icon id="close" size={0.9} white />
+                            </MaterialButton>
+                        {:else}
+                            {#if contentItems.length}
+                                <MaterialButton title="popup.service_check" style="width: 22px;height: 22px;min-height: 0;padding: 0;" on:click={() => activePopup.set("service_check")}>
+                                    <Icon id="check" size={0.9} white />
+                                </MaterialButton>
+                            {/if}
+                            <MaterialButton class="moreButton" title="create_show.more_options" style="width: 22px;height: 22px;min-height: 0;padding: 0;" on:click={() => (showProjectDropdown = !showProjectDropdown)}>
+                                <Icon id="more" size={0.9} white />
+                            </MaterialButton>
+                        {/if}
+
+                        {#if canAddContent}
+                            <MaterialButton
+                                class="addButton"
+                                title={contentMenuOpen ? "actions.close" : "nt.add_to_playlist"}
+                                style="width: 22px;height: 22px;min-height: 0;padding: 0;"
+                                on:click={() => {
+                                    contentMenuOpen = !contentMenuOpen
+                                    addMenuOpen = false
+                                }}
+                            >
+                                <Icon id="add" size={1.1} style={contentMenuOpen ? "transform: rotate(135deg);" : ""} white />
+                            </MaterialButton>
+                        {/if}
+
+                        {#if showProjectDropdown && currentProject}
+                            <!-- WIP use context menu style -->
+                            <div class="projectDropdown" transition:fade={{ duration: 100 }} role="none" on:click={() => (showProjectDropdown = false)}>
+                                {#if currentProjectIsOnStage && $activeProject}
+                                    <MaterialButton title="Sync with OnStage" icon="refresh" on:click={() => refreshOnStageProject($activeProject || "")} white>
+                                        <T id="cloud.sync" />
                                     </MaterialButton>
 
                                     <div class="DIVIDER"></div>
+                                {/if}
 
-                                    <MaterialButton title="timeline.toggle_timeline" on:click={() => special.update((a) => ({ ...a, projectTimelineActive: !a.projectTimelineActive }))}>
-                                        <Icon id="timeline" white={!$special.projectTimelineActive} />
-
-                                        {#if $special.projectTimelineActive}<Icon id="check" size={0.7} white />{/if}
-
-                                        <p><T id="timeline.toggle_timeline" /></p>
+                                {#if currentProjectPcoFolderId && $activeProject}
+                                    <MaterialButton title="Sync with Planning Center" icon="refresh" on:click={() => refreshPcoProject(currentProjectPcoFolderId || "", $activeProject || "")} white>
+                                        <T id="cloud.sync" />
                                     </MaterialButton>
 
-                                    {#if currentProject.shows?.some((a) => a.type === "section")}
-                                        <div class="DIVIDER"></div>
+                                    <div class="DIVIDER"></div>
+                                {/if}
 
-                                        <MaterialButton title="actions.collapsed" icon="collapse" on:click={() => toggleSectionsCollapsed()} white={!currentProject.sectionsCollapsed}>
-                                            {#if currentProject.sectionsCollapsed}<Icon id="check" size={0.7} white />{/if}
+                                {#if currentProject.sourcePath}
+                                    <MaterialButton title="actions.save_to_file" icon="save" on:click={() => currentProject && exportProject(currentProject, $activeProject || "", currentProject.sourcePath)} white>
+                                        <T id="actions.save_to_file" />
+                                    </MaterialButton>
+                                {/if}
 
-                                            <T id="actions.collapsed" />
-                                        </MaterialButton>
+                                <!-- export -->
+                                <MaterialButton title="actions.export" icon="export" on:click={openExport} white>
+                                    <T id="actions.export" />
+                                </MaterialButton>
 
-                                        <MaterialButton title="actions.lock_sections" icon="lock" on:click={() => lockSections()} white={!currentProject.sectionsLocked}>
-                                            {#if currentProject.sectionsLocked}<Icon id="check" size={0.7} white />{/if}
+                                <MaterialButton title="export.data_link" icon="bind" on:click={() => currentProject && shareProjectLink(currentProject, $activeProject || "")} white>
+                                    <T id="export.data_link" />
+                                </MaterialButton>
 
-                                            <T id="actions.lock_sections" />
-                                        </MaterialButton>
-                                    {/if}
-                                </div>
-                            {/if}
-                        </div>
-                    {/if}
-                </div>
-            {/if}
-        {:else if $editingProjectTemplate}
-            <div class="header {recentlyUsedList.length ? '' : 'context #projectTab'}" data-title={translateText("remote.project: ") + `<b>${currentProject?.name || ""}</b>`}>
-                <div class="left context">
-                    <MaterialButton style="width: 42px;height: 100%;padding: 0.3em 0.5em;" icon="back" iconSize={1.1} title="remote.projects" on:click={back} />
-                </div>
+                                <div class="DIVIDER"></div>
 
-                <p style="max-width: 80%;">{$projectTemplates[$editingProjectTemplate]?.name || ""}</p>
+                                <MaterialButton title="timeline.toggle_timeline" on:click={() => special.update((a) => ({ ...a, projectTimelineActive: !a.projectTimelineActive }))}>
+                                    <Icon id="timeline" white={!$special.projectTimelineActive} />
 
-                <div class="right" style="display: flex;align-items: center;margin-right: 8px;opacity: 0.6;" data-title={translateText("actions.project_template")}>
-                    <Icon id="templates" size={0.9} white />
-                </div>
-            </div>
-        {:else if showProjectsOptions}
-            <div class="header">
-                <div class="left context">
-                    <MaterialButton style="width: 42px;height: 100%;padding: 0.3em 0.5em;" icon="back" iconSize={1.1} title="actions.back" on:click={() => (showProjectsOptions = false)} />
-                </div>
+                                    {#if $special.projectTimelineActive}<Icon id="check" size={0.7} white />{/if}
 
-                <p><T id="edit.options" /></p>
-            </div>
-        {/if}
-    </span>
+                                    <p><T id="timeline.toggle_timeline" /></p>
+                                </MaterialButton>
 
-    {#if recentlyUsedList.length}
-        <div id="projectsArea" class="list projects" style="overflow: auto;">
-            {#each recentlyUsedList as project}
-                {@const rootParentId = getRootFolder(project)}
-                {@const isVisible = profile[rootParentId] !== "none"}
+                                {#if currentProject.shows?.some((a) => a.type === "section")}
+                                    <div class="DIVIDER"></div>
 
-                {#if isVisible}
-                    <MaterialButton style="width: 100%;padding: 0.08rem 0.65rem;font-weight: normal;" title="actions.id_select_project: <b>{project.name}</b>" on:click={(e) => openRecentlyUsed(e, project.id)} isActive={$activeProject === project.id} tab>
-                        <Icon id={isProjectLinked($projects[project.id], project.id, $contentProviderData) ? "cloud" : "project"} white={$projects[project.id]?.archived} />
-                        <HiddenInput value={project.name} id={"project_" + project.id} allowEdit={false} />
-                    </MaterialButton>
+                                    <MaterialButton title="actions.collapsed" icon="collapse" on:click={() => toggleSectionsCollapsed()} white={!currentProject.sectionsCollapsed}>
+                                        {#if currentProject.sectionsCollapsed}<Icon id="check" size={0.7} white />{/if}
+
+                                        <T id="actions.collapsed" />
+                                    </MaterialButton>
+
+                                    <MaterialButton title="actions.lock_sections" icon="lock" on:click={() => lockSections()} white={!currentProject.sectionsLocked}>
+                                        {#if currentProject.sectionsLocked}<Icon id="check" size={0.7} white />{/if}
+
+                                        <T id="actions.lock_sections" />
+                                    </MaterialButton>
+                                {/if}
+                            </div>
+                        {/if}
+                    </div>
                 {/if}
-            {/each}
-        </div>
-    {:else if $editingProjectTemplate}
-        <ProjectContentList bind:addMenuOpen bind:canAdd={canAddContent} tree={[]} isTemplate />
-    {:else if !projectActive && showProjectsOptions}
-        <div class="options">
-            <MaterialTextInput label="settings.default_project_name<span style='opacity: 0.5;padding-left: 8px;font-size: 0.8em;color: var(--text);'>{getProjectName('', $special)}</span>" title={projectReplacerTitle} value={projectName} defaultValue={getDefaultProjectName()} on:change={(e) => updateSpecial(e.detail, "default_project_name", true)} />
-            <MaterialToggleSwitch label="settings.startup_projects_list" checked={$special.startupProjectsList} defaultValue={false} on:change={(e) => updateSpecial(e.detail, "startupProjectsList")} />
-        </div>
-    {:else if !projectActive}
-        <div id="projectsArea" class:float={!templates.length} class="list projects {readOnly ? '' : 'context #projects'}">
-            <Autoscroll offset={listOffset} bind:scrollElem={listScrollElem} timeout={150} smoothTimeout={0}>
-                <DropArea id="projects">
-                    <ProjectList {tree} {readOnly} />
-                </DropArea>
-            </Autoscroll>
 
-            {#if addMenuOpen}
-                <div class="addMenu" transition:fade={{ duration: 80 }} role="none" on:click={() => (addMenuOpen = false)}>
-                    <MaterialButton variant="outlined" icon="project" title="<b>new.project</b><br>tooltip.project" on:click={() => createProject()}>
-                        <T id="formats.project" />
-                    </MaterialButton>
-
-                    <MaterialButton variant="outlined" icon="folder" title="new.folder" on:click={() => createProject(true)} white>
-                        <T id="media.folder_type" />
-                    </MaterialButton>
-
-                    <div class="group-spacer" />
-
-                    <MaterialButton variant="outlined" icon="templates" title="actions.project_template" on:click={createProjectTemplate} white>
-                        <T id="actions.project_template" />
-                    </MaterialButton>
-
-                    <div class="group-spacer" />
-
-                    <MaterialButton variant="outlined" icon="import" title="nt.transfer_import_tip" on:click={importProject} white>
-                        <T id="actions.import" />
-
-                        <div class="actionType">
-                            <Icon id="folder" size={0.7} white />
-                        </div>
-                    </MaterialButton>
-
-                    {#if $providerConnections.planningcenter}
-                        <div class="group-spacer" />
-                        <MaterialButton variant="outlined" icon="list" title="Planning Center" on:click={openPcoPicker} white>Planning Center</MaterialButton>
-                    {/if}
-                </div>
-            {/if}
-        </div>
-
-        {#if templates.length}
-            <div class="projectTemplates">
-                <div class="title">{translateText("tabs.templates", $dictionary)}</div>
-                <div class="scroll">
-                    {#each templates as project}
-                        <MaterialButton id={project.id} style="width: 100%;padding: 0.1rem 0.65rem;font-weight: normal;" on:click={(e) => createFromTemplate(e, project.id)} class="context #project_template{readOnly ? '_readonly' : ''}" isActive={$activeProject === project.id} tab>
-                            <Icon id="templates" white={$projects[project.id]?.archived} />
-                            <HiddenInput value={project.name} id={"project_" + project.id} on:edit={(e) => rename(e.detail.value, project.id)} bind:edit={editActive} />
-                        </MaterialButton>
-                    {/each}
-                </div>
+                {#if $editingProjectTemplate}
+                    <ProjectContentList bind:addMenuOpen={contentMenuOpen} bind:canAdd={canAddContent} tree={[]} isTemplate />
+                {:else}
+                    <ProjectContentList bind:addMenuOpen={contentMenuOpen} bind:canAdd={canAddContent} {tree} />
+                {/if}
             </div>
         {/if}
-    {:else}
-        <ProjectContentList bind:addMenuOpen bind:canAdd={canAddContent} {tree} {recentlyUsedList} />
-    {/if}
+    </div>
 </div>
 
 <style>
@@ -556,11 +552,28 @@
         overflow-y: auto;
     }
 
-    .tabs {
+    .split {
         display: flex;
-        /* background-color: var(--primary-darker); */
-        /* width: 100%;
-    justify-content: space-between; */
+        flex-direction: column;
+        flex: 1;
+        min-height: 0;
+    }
+    .lists,
+    .content {
+        position: relative;
+        display: flex;
+        flex-direction: column;
+        min-height: 0;
+    }
+    .lists {
+        flex-shrink: 0;
+    }
+    /* above the header of the content */
+    .lists > :global(.handle) {
+        z-index: 201;
+    }
+    .content {
+        flex: 1;
     }
 
     .sectionTitle {
@@ -569,7 +582,7 @@
         justify-content: space-between;
         flex-shrink: 0;
         height: 24px;
-        margin: 4px 10px 6px 18px;
+        margin: 4px 8px 4px 14px;
 
         font-size: 11px;
         font-weight: 600;
@@ -578,37 +591,35 @@
         color: var(--text-muted);
     }
 
-    .tabs .header {
+    /* number of items, length, menu */
+    .header {
         position: relative;
-        flex: 1;
-        min-width: 0;
-        height: 32px;
-        margin: 0 10px 4px;
-        padding: 0 8px;
-
         display: flex;
-        justify-content: center;
         align-items: center;
+        gap: 4px;
+        flex-shrink: 0;
+        height: 28px;
+        padding: 0 8px 0 14px;
 
-        font-size: 13px;
+        font-size: 11px;
         font-weight: 600;
-        background-color: #24242a;
-        border-radius: 7px;
+        background-color: var(--primary-darkest);
+        border-top: 1px solid var(--primary-lighter);
 
         z-index: 200;
     }
-
-    .header .left,
-    .header .right {
-        position: absolute;
-        top: 0;
-        height: 100%;
+    .header .name {
+        overflow: hidden;
+        text-overflow: ellipsis;
+        white-space: nowrap;
     }
-    .header .left {
-        left: 0;
-    }
-    .header .right {
-        right: 0;
+    .header .summary {
+        flex: 1;
+        min-width: 0;
+        letter-spacing: 0.04em;
+        text-transform: uppercase;
+        font-variant-numeric: tabular-nums;
+        color: var(--text-muted);
     }
 
     .list {
@@ -623,7 +634,7 @@
     }
 
     .list.projects :global(.droparea) {
-        padding: 0 10px 16px;
+        padding: 0 0 12px;
     }
 
     .list :global(.section) {
@@ -646,8 +657,6 @@
 
         background-color: var(--primary-darker);
 
-        border-top-left-radius: 10px;
-        border-top-right-radius: 10px;
         overflow: hidden;
     }
     .projectTemplates .scroll {
@@ -686,7 +695,7 @@
         overflow-x: hidden;
 
         background-color: var(--primary-darkest);
-        border-radius: 10px;
+        border-radius: var(--radius);
         border: 1px solid var(--border);
         padding: 6px;
         box-shadow: 0 8px 24px rgb(0 0 0 / 0.4);
@@ -699,7 +708,7 @@
         padding: 6px 36px 6px 12px;
 
         border: none;
-        border-radius: 6px;
+        border-radius: var(--radius);
     }
     .addMenu :global(button:hover) {
         background-color: var(--control) !important;
@@ -732,8 +741,8 @@
 
     .projectDropdown {
         position: absolute;
-        top: 34px;
-        right: 0;
+        top: 28px;
+        right: 8px;
         overflow: hidden;
 
         display: flex;
@@ -744,7 +753,7 @@
         background-color: rgb(0 0 10 / 0.3); */
 
         background-color: var(--primary-darkest);
-        border-radius: 6px;
+        border-radius: var(--radius);
 
         border: 1px solid var(--primary-lighter);
 

@@ -1,21 +1,26 @@
 <script lang="ts">
-    import { onDestroy, onMount } from "svelte"
+    import { onDestroy } from "svelte"
     import { uid } from "uid"
     import type { Timer } from "../../../../types/Show"
-    import { contentProviderData, events, providerConnections, timers, drawerTabsData } from "../../../stores"
+    import { activePopup, contentProviderData, events, providerConnections, timers, drawerTabsData } from "../../../stores"
     import { translateText } from "../../../utils/language"
-    import { getDateString } from "../../drawer/calendar/calendar"
+    import { getDateString, getTime } from "../../drawer/calendar/calendar"
+    import { canCreateEvent, createEventData, getNewEventInput, getNewEventStart, getTimerEvents } from "../../drawer/timers/timerEvents"
     import { getTimer, getTimerDynamicValue } from "../../drawer/timers/timers"
+    import { history } from "../../helpers/history"
+    import Icon from "../../helpers/Icon.svelte"
     import T from "../../helpers/T.svelte"
     import { deselect, getSelected } from "../../helpers/select"
     import { secondsToTime } from "../../helpers/time"
     import InputRow from "../../input/InputRow.svelte"
     import MaterialButton from "../../inputs/MaterialButton.svelte"
     import MaterialColorInput from "../../inputs/MaterialColorInput.svelte"
+    import MaterialDatePicker from "../../inputs/MaterialDatePicker.svelte"
     import MaterialDropdown from "../../inputs/MaterialDropdown.svelte"
     import MaterialMultiChoice from "../../inputs/MaterialMultiChoice.svelte"
     import MaterialNumberInput from "../../inputs/MaterialNumberInput.svelte"
     import MaterialTextInput from "../../inputs/MaterialTextInput.svelte"
+    import MaterialTimePicker from "../../inputs/MaterialTimePicker.svelte"
     import MaterialToggleSwitch from "../../inputs/MaterialToggleSwitch.svelte"
 
     let currentTimer = getSelected("timer", 0)
@@ -64,97 +69,95 @@
     $: timeCountdownTime = secondsToTime(timeCountdown)
 
     // event
-    let eventList: any[] = []
-    onMount(() => {
-        Object.entries($events).forEach(addEvent)
-        eventList = eventList.sort((a, b) => (new Date(a).getTime() > new Date(b).getTime() ? -1 : 1))
-
-        // add selected event to the top of the list if it's not already there (when event happened in the past)
-        if (timer.event && !eventList.find((a) => a.value === timer.event) && $events[timer.event]) eventList.unshift({ value: timer.event, label: `${getDateString(new Date($events[timer.event].from))}: ${$events[timer.event].name}` })
-        if (!timer.event) timer.event = eventList[0]?.id || ""
-    })
-
-    const addEvent = ([id, event]: any) => {
-        if (new Date(event.from).getTime() > today.getTime()) eventList.push({ value: id, label: `${getDateString(new Date(event.from))}: ${event.name}` })
+    const openedAt = Date.now()
+    $: eventList = getTimerEvents($events, openedAt, timer.event)
+    $: eventOptions = eventList.map(({ id, name, from }) => ({ value: id, label: `${getDateString(from)} ${getTime(from)}: ${name}` }))
+    // the nearest event is chosen from the start
+    $: if (timer.type === "event") chooseNearestEvent(eventList[0]?.id)
+    function chooseNearestEvent(id: string | undefined) {
+        if (!timer.event && id) timer.event = id
     }
 
     function updateTime(e: any) {
         timer.time = e.target?.value
     }
 
-    let eventTime: Date
-    let eventCountdown: any = { m: "00", s: "00" }
     function updateEvent(e: any) {
         timer.event = e.detail
     }
 
-    $: if (timer.event && eventList.length) {
-        eventTime = new Date($events[timer.event].from)
-        eventCountdown = secondsToTime(eventTime.getTime() > today.getTime() ? (eventTime.getTime() - today.getTime()) / 1000 : 0)
+    // new event, always open when there is nothing to choose from
+    let newEventOpened = false
+    let newEvent = getNewEventInput(new Date())
+    $: showNewEvent = newEventOpened || !eventList.length
+    $: newEventStart = getNewEventStart(newEvent)
+    $: newEventPassed = !!newEventStart && newEventStart.getTime() <= today.getTime()
+    $: newEventReady = canCreateEvent(newEvent, today.getTime())
+
+    function createEvent() {
+        const data = createEventData(newEvent)
+        if (!data) return
+
+        const id = uid()
+        history({ id: "UPDATE", newData: { data }, oldData: { id }, location: { page: "drawer", id: "event" } })
+
+        timer.event = id
+        newEventOpened = false
+        newEvent = getNewEventInput(new Date())
     }
 
-    let timerNames: any = {
-        counter: translateText("timer.counter"),
-        clock: translateText("timer.time"),
-        event: translateText("timer.event"),
-        pco_live: "PCO Live"
-    }
-    $: if (timer.event && eventList.length) updateEventName()
-    const updateEventName = () => (timerNames.event = eventList.find((a) => a.id === timer.event)?.name)
+    $: eventStart = isNew && showNewEvent ? newEventStart : eventList.find((a) => a.id === timer.event)?.from
+    $: eventCountdown = secondsToTime(eventStart && eventStart.getTime() > today.getTime() ? (eventStart.getTime() - today.getTime()) / 1000 : 0)
 
     function changeName(e: any) {
-        let newName = e.detail
+        timer.name = getUniqueName(e.detail)
+    }
 
-        if (!newName) {
-            timer.name = ""
-            return
-        }
+    function getUniqueName(name: string) {
+        if (!name) return ""
 
-        // set unique timer name
         let count = 1
-        while (Object.values($timers).find((a) => a.name === newName + (count > 1 ? ` ${count}` : ""))) {
+        while (Object.values($timers).find((a) => a.name === name + (count > 1 ? ` ${count}` : ""))) {
             count++
         }
-        newName = newName + (count > 1 ? ` ${count}` : "")
-
-        timer.name = newName
+        return name + (count > 1 ? ` ${count}` : "")
     }
 
     // TODO: history
 
+    // a new timer is added with the "Create" button, so looking at the settings does not leave timers in the list
+    const isNew = !currentTimer?.id
+
     // auto save edits
-    $: if (timer && ((!created && currentTimer?.id) || chosenType)) updateTimer()
+    $: if (timer && !isNew) saveTimer(currentTimer.id)
 
-    let created = false
-    function updateTimer() {
-        let id = currentTimer?.id
-
-        const doesNotExist = !id
-        if (doesNotExist) {
-            // create timer
-            id = uid()
-            created = true
-
-            // set tag
-            if ($drawerTabsData.functions?.activeSubTab === "timer" && $drawerTabsData.functions?.activeSubmenu) {
-                timer.tags = [$drawerTabsData.functions?.activeSubmenu]
-            }
-        }
-
+    function saveTimer(id: string) {
         timers.update((a) => {
             a[id] = getNewTimer()
             return a
         })
+    }
 
-        if (doesNotExist) {
-            currentTimer = { id }
+    $: cantCreate = timer.type === "event" && (showNewEvent ? !newEventReady : !eventList.some((a) => a.id === timer.event))
+    function createTimer() {
+        if (cantCreate) return
+
+        if (timer.type === "event") {
+            if (showNewEvent) createEvent()
+            if (!timer.name) timer.name = getUniqueName($events[timer.event || ""]?.name || "")
         }
+
+        // set tag
+        if ($drawerTabsData.functions?.activeSubTab === "timer" && $drawerTabsData.functions?.activeSubmenu) {
+            timer.tags = [$drawerTabsData.functions?.activeSubmenu]
+        }
+
+        saveTimer(uid())
+        activePopup.set(null)
     }
 
     function getNewTimer() {
         let newTimer: Timer = { name: timer.name, type: timer.type }
-
-        // if (!newTimer.name && timer.type) newTimer.name = timerNames[timer.type] || $dictionary.timer?.counter || "Timer"
 
         if (timer.id) newTimer.id = timer.id
         if (timer.tags) newTimer.tags = timer.tags
@@ -227,14 +230,14 @@
     }
 </script>
 
-{#if (!currentTimer?.id || created) && !chosenType}
+{#if isNew && !chosenType}
     <MaterialMultiChoice options={timerTypes} on:click={(e) => (chosenType = timer.type = e.detail)} />
 {:else}
-    {#if created}
+    {#if isNew}
         <MaterialButton class="popup-back" icon="back" iconSize={1.3} title="actions.back" on:click={() => (chosenType = "")} />
     {/if}
 
-    <MaterialTextInput label="inputs.name" value={timer.name} on:change={changeName} autoselect={created} />
+    <MaterialTextInput label="inputs.name" value={timer.name} on:change={changeName} autoselect={isNew} />
 
     {#if timer.type === "counter"}
         <MaterialButton class="popup-options {showMore ? 'active' : ''}" icon="options" iconSize={1.3} title={showMore ? "actions.close" : "create_show.more_options"} on:click={() => (showMore = !showMore)} white />
@@ -317,7 +320,7 @@
         </div>
     {:else if timer.type === "event"}
         <div class="timerbox" style="width: 100%;margin: 20px 0;overflow: visible;">
-            <p style="border: none;min-height: unset;border-radius: 8px;" class="part">
+            <p style="border: none;min-height: unset;border-radius: var(--radius);" class="part">
                 <T id="timer.to_event" />
 
                 {#if Number(eventCountdown.m) > 0 || Number(eventCountdown.s) > 0}
@@ -328,17 +331,43 @@
                 {/if}
             </p>
 
-            {#if eventList.length}
-                <div>
-                    <MaterialDropdown label="timer.event" style="width: 100%;" options={eventList} value={timer.event || ""} on:change={updateEvent} />
-                </div>
-            {:else}
-                <div style="padding: 10px;display: flex;align-items: center;opacity: 0.5;"><T id="timer.no_events" /></div>
-            {/if}
+            <div class="event">
+                {#if isNew && showNewEvent && eventList.length}
+                    <MaterialButton variant="outlined" icon="calendar" title="timer.choose_event" on:click={() => (newEventOpened = false)}>
+                        <T id="timer.choose_event" />
+                    </MaterialButton>
+                {:else if eventList.length}
+                    <InputRow>
+                        <MaterialDropdown label="timer.event" style="width: 100%;" options={eventOptions} value={timer.event || ""} on:change={updateEvent} />
+                        <MaterialButton style="padding: 0 15px;flex-shrink: 0;" icon={newEventOpened ? "close" : "add"} title={newEventOpened ? "actions.close" : "new.event"} on:click={() => (newEventOpened = !newEventOpened)}>
+                            {#if !newEventOpened}<T id="new.event" />{/if}
+                        </MaterialButton>
+                    </InputRow>
+                {:else}
+                    <p class="hint"><T id="timer.no_events" />. <T id="timer.new_event_tip" /></p>
+                {/if}
+
+                {#if showNewEvent}
+                    <MaterialTextInput label="timer.event_name" value={newEvent.name} on:input={(e) => (newEvent.name = e.detail)} />
+                    <InputRow>
+                        <MaterialDatePicker label="sort.date" style="flex: 1;" value={newEvent.date} on:input={(e) => (newEvent.date = e.detail)} />
+                        <MaterialTimePicker label="calendar.time" style="width: 200px;" value={newEvent.time} on:input={(e) => (newEvent.time = e.detail)} />
+                    </InputRow>
+                    {#if newEventPassed}
+                        <p class="hint"><T id="timer.event_passed" /></p>
+                    {/if}
+
+                    {#if !isNew}
+                        <MaterialButton variant="outlined" icon="add" disabled={!newEventReady} on:click={createEvent}>
+                            <T id="timer.create_event" />
+                        </MaterialButton>
+                    {/if}
+                {/if}
+            </div>
         </div>
     {:else if timer.type === "pco_live"}
         <div class="timerbox" style="width: 100%;margin: 20px 0;overflow: visible;">
-            <p style="border: none;min-height: unset;border-radius: 8px;" class="part">
+            <p style="border: none;min-height: unset;border-radius: var(--radius);" class="part">
                 {translateText("PCO Live timer.counter")}
             </p>
 
@@ -372,6 +401,13 @@
             <!-- <MaterialToggleSwitch label="timer.flash" checked={timer.overflowFlash} defaultValue={false} on:change={(e) => updateTimerValue("overflowFlash", e.detail)} /> -->
         </div>
     </InputRow>
+
+    {#if isNew}
+        <MaterialButton variant="contained" style="width: 100%;margin-top: 20px;" disabled={cantCreate} on:click={createTimer}>
+            <Icon id="add" white />
+            <T id="timer.create" />
+        </MaterialButton>
+    {/if}
 {/if}
 
 <style>
@@ -383,13 +419,24 @@
         background-color: var(--primary-darker);
         border: 1px solid var(--primary-lighter);
 
-        border-radius: 8px;
+        border-radius: var(--radius);
         overflow: hidden;
     }
     .timerbox div {
         display: flex;
         justify-content: center;
         padding: 15px;
+    }
+
+    .timerbox .event {
+        flex-direction: column;
+        justify-content: flex-start;
+        gap: 10px;
+    }
+    .hint {
+        white-space: normal;
+        font-size: 0.9em;
+        opacity: 0.7;
     }
 
     .timerbox :global(.textfield.numberfield) {

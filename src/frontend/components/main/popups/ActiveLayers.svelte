@@ -118,7 +118,7 @@
         font-weight: normal;
 
         border-bottom: none !important;
-        border-radius: 6px;
+        border-radius: var(--radius);
 
         min-width: 160px;
         flex: 2;
@@ -145,11 +145,11 @@
         border-radius: 0;
     }
     .sub-toggles.grouped :global(button:first-child) {
-        border-top-left-radius: 6px;
-        border-bottom-left-radius: 6px;
+        border-top-left-radius: var(--radius);
+        border-bottom-left-radius: var(--radius);
     }
     .sub-toggles.grouped :global(button:last-child) {
-        border-top-right-radius: 6px;
-        border-bottom-right-radius: 6px;
+        border-top-right-radius: var(--radius);
+        border-bottom-right-radius: var(--radius);
     } */
 </style>

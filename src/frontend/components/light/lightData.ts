@@ -1,5 +1,7 @@
 // NT Show: lights in Lightkey, the part without any app state (see light.ts)
 
+import { readMoments, type LightMoments } from "./lightAutoData"
+
 export type LightScene = { id: string; name: string; address: string }
 export type LightSettings = {
     host: string
@@ -9,6 +11,8 @@ export type LightSettings = {
     /** starting a scene turns the previous one off */
     oneAtATime: boolean
     scenes: LightScene[]
+    /** scenes that start by themselves (see lightAuto.ts) */
+    moments: LightMoments
 }
 export type LightMessage = { address: string; args?: (number | string)[] }
 
@@ -16,12 +20,14 @@ export const DEFAULT_PORT = 21600
 
 export function getLightSettings(saved: any): LightSettings {
     const fade = Number(saved?.fade)
+    const scenes = Array.isArray(saved?.scenes) ? saved.scenes : []
     return {
         host: (saved?.host || "").trim(),
         port: Number(saved?.port) || DEFAULT_PORT,
         fade: saved?.fade === null || saved?.fade === undefined || !(fade >= 0) ? null : fade,
         oneAtATime: saved?.oneAtATime !== false,
-        scenes: Array.isArray(saved?.scenes) ? saved.scenes : []
+        scenes,
+        moments: readMoments(saved?.moments, scenes)
     }
 }
 

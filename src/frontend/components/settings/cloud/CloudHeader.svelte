@@ -20,7 +20,7 @@
 <style>
     .state {
         padding: 4px 10px;
-        border-radius: 12px;
+        border-radius: var(--radius);
 
         font-size: 12px;
         font-weight: 600;

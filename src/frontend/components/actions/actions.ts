@@ -16,6 +16,7 @@ import { actionData } from "./actionData"
 import type { API_toggle } from "./api"
 import { API_ACTIONS } from "./api"
 import { sortByClosestMatch } from "./apiHelper"
+import { DEFAULT_FADE_SECONDS } from "./fadeVolume"
 import { convertOldMidiToNewAction } from "./midi"
 import { getMusicName } from "./music"
 
@@ -318,7 +319,9 @@ export function getActionName(actionId: string, actionValue: any): string {
         return `${chName}: ${state}`
     }
 
-    if (actionId === "start_music") return getMusicName(actionValue.path)
+    if (actionId === "start_music" || actionId === "play_media") return getMusicName(actionValue.path)
+
+    if (actionId === "fade_volume") return `${getActionName("change_volume", actionValue)}, ${actionValue.seconds ?? DEFAULT_FADE_SECONDS}s`
 
     if (!namedObjects[actionId]) return ""
 

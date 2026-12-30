@@ -8,8 +8,9 @@ import { actions, outputDisplay, outputs, stageShows, styles } from "../../store
 import { newToast } from "../../utils/common"
 import { translateText } from "../../utils/language"
 import { send } from "../../utils/request"
+import type { API_stage_output_layout } from "../actions/api"
 import { clone, keysToID, sortByName, sortObject } from "../helpers/array"
-import { defaultLayers, enableStageOutput, refreshOut, toggleOutputs } from "../helpers/output"
+import { changeStageOutputLayout, defaultLayers, enableStageOutput, refreshOut, toggleOutputs } from "../helpers/output"
 import { changeSingleOutputStyle } from "../helpers/showActions"
 import { createReadyMode, findFreeDisplay, listModes, toggleLayer, type ConnectedDisplay } from "./screenModeData"
 
@@ -57,6 +58,33 @@ export function createModeMacro(modeId: string) {
     const name = getModeName(modeId)
     actions.update((a) => ({ ...a, [uid()]: { name, triggers: [trigger], actionValues: { [trigger]: { stageLayoutId: modeId } } } }))
     newToast("nt.mode_macro_created")
+}
+
+// the mode each stage screen had before the last switch
+const previousModes: { [outputId: string]: string } = {}
+
+/** turn on a mode on one stage screen, or on all of them */
+export function switchStageMode(data: API_stage_output_layout) {
+    ensureMode(data.stageLayoutId)
+
+    const before = getStageModes()
+    changeStageOutputLayout(data)
+    Object.entries(getStageModes()).forEach(([id, modeId]) => {
+        // the same mode again (every slide of a song can have the macro) changes nothing
+        if (before[id] && before[id] !== modeId) previousModes[id] = before[id]
+    })
+}
+
+/** back to what the stage screens showed before the last switch */
+export function previousStageMode() {
+    Object.entries({ ...previousModes }).forEach(([outputId, stageLayoutId]) => {
+        if (get(outputs)[outputId]?.stageOutput && get(stageShows)[stageLayoutId]) switchStageMode({ outputId, stageLayoutId })
+    })
+}
+
+function getStageModes() {
+    const stageScreens = Object.entries(get(outputs)).filter(([_id, a]) => a.stageOutput)
+    return Object.fromEntries(stageScreens.map(([id, a]) => [id, a.stageOutput!]))
 }
 
 // PHONE
@@ -131,23 +159,38 @@ export function getOutputLayers(styleId: string | undefined, stylesList = get(st
     return Array.isArray(layers) ? layers : defaultLayers
 }
 
-/** layers belong to the style: an output that shares its style with another one gets its own copy */
 export function setOutputLayer(outputId: string, layer: string, isOn: boolean) {
+    const layers = toggleLayer(getOutputLayers(get(outputs)[outputId]?.style), layer, isOn)
+    updateOutputStyle(outputId, { layers })
+}
+
+// EMPTY EDGES
+
+/** are the empty edges around pictures and videos filled with a blurred copy */
+export function hasBlurFill(styleId: string | undefined, stylesList = get(styles)) {
+    return stylesList[styleId || ""]?.fit === "blur"
+}
+
+export function setBlurFill(outputId: string, isOn: boolean) {
+    updateOutputStyle(outputId, { fit: isOn ? "blur" : "contain" })
+}
+
+/** these settings belong to the style: an output that shares its style with another one gets its own copy */
+function updateOutputStyle(outputId: string, changes: Partial<Styles>) {
     const output = get(outputs)[outputId]
     if (!output) return
 
-    const layers = toggleLayer(getOutputLayers(output.style), layer, isOn)
     const style = get(styles)[output.style || ""]
     const isShared = Object.entries(get(outputs)).some(([id, a]) => id !== outputId && !a.stageOutput && a.style === output.style)
 
     if (style && !isShared) {
-        styles.update((a) => ({ ...a, [output.style!]: { ...a[output.style!], layers } }))
+        styles.update((a) => ({ ...a, [output.style!]: { ...a[output.style!], ...changes } }))
         refreshOut([outputId])
         return
     }
 
     const styleId = uid()
-    const newStyle: Styles = { ...(style ? clone(style) : {}), name: output.name || translateText("main.unnamed"), layers }
+    const newStyle: Styles = { ...(style ? clone(style) : {}), name: output.name || translateText("main.unnamed"), ...changes }
     styles.update((a) => ({ ...a, [styleId]: newStyle }))
     changeSingleOutputStyle(outputId, styleId)
 }

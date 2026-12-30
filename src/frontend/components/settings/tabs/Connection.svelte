@@ -4,6 +4,7 @@
     import { Main } from "../../../../types/IPC/Main"
     import { requestMain, sendMain } from "../../../IPC/main"
     import { activePage, activePopup, activeShow, activeTriggerFunction, cloudSyncData, connections, contentProviderData, disabledServers, maxConnections, notFound, obsData, outputs, popupData, ports, projectTemplates, providerConnections, saved, serverData, special } from "../../../stores"
+    import { churchPlanningLiveStatus } from "../../../utils/churchPlanningLive"
     import { translateText } from "../../../utils/language"
     import { startRemoteController, stopRemoteController } from "../../../utils/remoteController"
     import { contentProviderSync } from "../../../utils/startup"
@@ -167,10 +168,10 @@
     $: projectTemplateOptions = [{ value: "", label: translateText("main.none") }, ...sortByName(keysToID($projectTemplates)).map(({ id, name }) => ({ value: id, label: name }))]
 
     $: providerOriginOptions = [
-        { value: "", label: "Ask when existing show is found", data: "Ask to use online or local, if existing both places, first time" },
+        { value: "", label: "Ask when an existing presentation is found", data: "Ask to use online or local, if existing both places, first time" },
         { value: "local", label: "Prioritize local instance", data: "Use local if existing, download if not" },
         // currently for Planning Center only
-        ...($providerConnections.planningcenter ? [{ value: "placeholder", label: "Always use local instance", data: "Creates placeholders for unmatched shows" }] : []),
+        ...($providerConnections.planningcenter ? [{ value: "placeholder", label: "Always use local instance", data: "Creates placeholders for unmatched presentations" }] : []),
         { value: "online", label: "Always use online instance", data: "Online instance will always be used" }
     ]
 
@@ -306,9 +307,15 @@
     <MaterialToggleSwitch label="" checked={midiCues.enabled} on:change={(e) => toggleMidiCues(e.detail)} />
 </InputRow>
 
-{#if !$providerConnections.planningcenter && (!$providerConnections.churchApps || cloudOnly.churchApps) && !$providerConnections.amazinglife && !$providerConnections.onstage}
+{#if !$providerConnections.planningcenter && (!$providerConnections.churchApps || cloudOnly.churchApps) && !$providerConnections.amazinglife && !$providerConnections.onstage && !$providerConnections.churchplanning}
     <!-- No provider connected - show connection options -->
     <Title label="settings.content_provider" icon="list" />
+
+    <InputRow>
+        <MaterialButton on:click={() => contentProviderConnect("churchplanning")} style="flex: 1;" icon="login">
+            <T id="settings.connect_to" replace={["Church Planning"]} />
+        </MaterialButton>
+    </InputRow>
 
     <InputRow>
         <MaterialButton on:click={() => contentProviderConnect("planningcenter")} style="flex: 1;" icon="login">
@@ -422,6 +429,30 @@
     {/if}
 
     <MaterialDropdown label="Song origin" options={providerOriginOptions} value={$contentProviderData.onstage?.songOrigin || ""} on:change={(e) => updateProvider("onstage", "songOrigin", e.detail)} />
+{:else if $providerConnections.churchplanning}
+    <!-- Church Planning connected -->
+    <Title label="Church Planning" icon="list" />
+
+    <InputRow>
+        <MaterialButton on:click={() => contentProviderConnect("churchplanning")} style="flex: 1;border-bottom: 2px solid var(--connected) !important;" icon="logout">
+            <T id="settings.disconnect_from" replace={["Church Planning"]} />
+        </MaterialButton>
+        <MaterialButton icon="cloud_sync" on:click={() => sendMain(Main.PROVIDER_LOAD_SERVICES, { providerId: "churchplanning" })}>
+            <T id="nt.church_planning_update" />
+        </MaterialButton>
+        <MaterialButton on:click={() => sendMain(Main.URL, "https://app.churchplanning.app")} title="Church Planning" white>
+            <Icon id="launch" white />
+        </MaterialButton>
+    </InputRow>
+
+    <MaterialToggleSwitch label="nt.church_planning_startup" checked={$contentProviderData.churchplanning?.autoSync !== false} on:change={(e) => updateProvider("churchplanning", "autoSync", e.detail)} />
+
+    <MaterialDropdown label="Song origin" options={providerOriginOptions} value={$contentProviderData.churchplanning?.songOrigin || ""} on:change={(e) => updateProvider("churchplanning", "songOrigin", e.detail)} />
+
+    <MaterialToggleSwitch label="nt.church_planning_live" checked={$contentProviderData.churchplanning?.live !== false} on:change={(e) => updateProvider("churchplanning", "live", e.detail)} />
+    {#key $churchPlanningLiveStatus}
+        <Tip value="nt.church_planning_live_{$churchPlanningLiveStatus === 'off' ? 'tip' : $churchPlanningLiveStatus}" type={$churchPlanningLiveStatus === "off" || $churchPlanningLiveStatus === "live" ? "tip" : "warning"} />
+    {/key}
 {/if}
 
 <!-- OBS Studio Controller -->

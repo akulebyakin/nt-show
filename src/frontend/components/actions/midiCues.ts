@@ -7,7 +7,9 @@ import { Main } from "../../../types/IPC/Main"
 import type { ProjectShowRef } from "../../../types/Projects"
 import type { OutSlide } from "../../../types/Show"
 import { sendMain } from "../../IPC/main"
-import { activePage, activeProject, activeShow, outLocked, projects, shows, showsCache, special } from "../../stores"
+import { activePage, activeProject, activeShow, categories, outLocked, projects, shows, showsCache, special } from "../../stores"
+import { getItemNumber, getServiceId } from "../../utils/churchPlanningCue"
+import { getParts } from "../../utils/songPlan"
 import { translateText } from "../../utils/language"
 import { getFileName, removeExtension } from "../helpers/media"
 import { getFirstActiveOutput } from "../helpers/output"
@@ -15,12 +17,12 @@ import { loadShows } from "../helpers/setShow"
 import { playPdf, selectProjectShow } from "../helpers/showActions"
 import { _show } from "../helpers/shows"
 import { playProjectItem, selectSlideByIndex } from "./apiHelper"
-import { defaultMidiCues, findCueItem, getCueType, getNumberedItems, type MidiCueMessage, type MidiCuesSettings, type MidiCueType, type SelectedItem } from "./midiCueData"
+import { findCueItem, getCueType, getNumberedItems, getPlayedSlide, readMidiCues, type MidiCount, type MidiCueMessage, type MidiCuesSettings, type MidiCueType, type PlayedSlide, type SelectedItem } from "./midiCueData"
 
 // SETTINGS (of this computer only)
 
 export function getMidiCuesSettings(updater = get(special)): MidiCuesSettings {
-    return { ...defaultMidiCues, ...(updater.midiCues || {}) }
+    return readMidiCues(updater.midiCues)
 }
 
 export function updateMidiCues(values: Partial<MidiCuesSettings>) {
@@ -36,7 +38,10 @@ export function startMidiCues() {
         if (config === sentConfig || (!enabled && !sentConfig)) return
 
         sentConfig = config
-        if (!enabled) selected = null
+        if (!enabled) {
+            selected = null
+            manualMode.set(false)
+        }
         sendMain(Main.SET_MIDI_CUES, { enabled, input })
     })
 }
@@ -54,11 +59,21 @@ function addToLog(message: MidiCueMessage, type: MidiCueType, { result, failed =
     midiCuesLog.update((a) => [{ ...message, id: ++logId, type, result, failed }, ...a].slice(0, LOG_LENGTH))
 }
 
+// MANUAL MODE
+
+// the operator goes through the slides, the player keeps playing. Not saved: the next service starts with the player.
+export const manualMode = writable(false)
+export function setManualMode(isOn: boolean) {
+    manualMode.set(isOn)
+    lastPlayed = null
+}
+
 // CUES
 
 type CueResult = { result: string; failed?: boolean }
 
 let selected: SelectedItem | null = null
+let lastPlayed: PlayedSlide | null = null
 
 // the slide often comes right after the item, while the song is still loading
 let queue: Promise<void> = Promise.resolve()
@@ -72,6 +87,7 @@ async function runCue(message: MidiCueMessage) {
 
     const type = getCueType(message, settings)
     if (type === "item") addToLog(message, type, await selectItem(message.value, settings))
+    else if (type === "slide" && get(manualMode)) addToLog(message, type, fail("manual"))
     else if (type === "slide") addToLog(message, type, await showSlide(message.value))
     else addToLog(message, type, { result: "" })
 }
@@ -83,7 +99,7 @@ async function selectItem(number: number, settings: MidiCuesSettings): Promise<C
     const items = get(projects)[projectId]?.shows
     if (!items) return fail("no_playlist")
 
-    const found = getNumberedItems(items, settings.countSections)[number - 1]
+    const found = getItemNumbers(projectId, settings.count)[number - 1]
     if (!found) return fail("no_item", number.toString())
 
     const { item, index } = found
@@ -91,7 +107,7 @@ async function selectItem(number: number, settings: MidiCuesSettings): Promise<C
     selected = { projectId, index, id: item.id, liveId: getLiveId() }
 
     // open it, but don't interrupt someone who is editing
-    if (get(activePage) === "show") selectProjectShow(index)
+    if (get(activePage) === "show" && !get(manualMode)) selectProjectShow(index)
 
     return { result: getItemName(item) }
 }
@@ -111,13 +127,22 @@ async function showSlide(number: number): Promise<CueResult> {
     if (isShow(item)) {
         await loadShows([item.id])
         const layoutId = getItemLayout(item)
-        const slide = _show(item.id).layouts([layoutId]).ref()[0]?.[number - 1]
+        const ref = _show(item.id).layouts([layoutId]).ref()[0] || []
+
+        // the operator has chosen another slide since the last cue
+        const shown = getFirstActiveOutput()?.out?.slide
+        if (shown?.id !== item.id || shown.index !== lastPlayed?.index) lastPlayed = null
+        const parts = getParts(ref, get(showsCache)[item.id]?.slides || {}).map((a) => ({ ...a, id: ref[a.start].id }))
+        const played = getPlayedSlide(parts, number, `${item.id}_${layoutId}`, lastPlayed, Date.now())
+
+        const slide = ref[played.index]
         if (!slide) return fail("no_slide", `${getItemName(item)}, ${number}`)
         if (slide.data?.disabled) return fail("slide_disabled", `${getItemName(item)}, ${number}`)
 
         // what happens when the output is locked is decided there
-        await selectSlideByIndex({ showId: item.id, layoutId, index: number - 1 })
-        return done
+        await selectSlideByIndex({ showId: item.id, layoutId, index: played.index })
+        lastPlayed = played
+        return { result: `${getItemName(item)}, ${played.index + 1}` }
     }
 
     if (get(outLocked)) return fail("locked")
@@ -138,6 +163,17 @@ async function showSlide(number: number): Promise<CueResult> {
 }
 
 // HELPERS
+
+/** The items of a playlist that have a number for the player */
+export function getItemNumbers(projectId: string, count: MidiCount, _updater?: any) {
+    // Church Planning counts only its own songs, not what was added here (docs/CHURCH_PLANNING_SYNC.md)
+    const isService = getServiceId(projectId) !== null
+    const isSong = (item: ProjectShowRef) => {
+        if (isService) return !!getItemNumber(item) && (isShow(item) || item.type === "show_placeholder")
+        return isShow(item) && get(categories)[get(shows)[item.id]?.category || ""]?.icon !== "presentation"
+    }
+    return getNumberedItems(get(projects)[projectId]?.shows || [], count, isSong)
+}
 
 const MEDIA_TYPES = ["image", "video", "player"]
 

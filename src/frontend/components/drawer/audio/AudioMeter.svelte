@@ -218,7 +218,7 @@
 <style>
     .background {
         background-color: var(--primary-darkest);
-        border-radius: 5px;
+        border-radius: var(--radius);
         padding: 5px;
     }
 

@@ -92,7 +92,8 @@ export const _updaters = {
                 return a
             })
 
-            if (!initializing || !get(projectView)) return
+            // the list of playlists is hidden only in the focus mode
+            if (!initializing || (get(focusMode) && !get(projectView))) return
 
             activeRename.set("project_" + id)
         },

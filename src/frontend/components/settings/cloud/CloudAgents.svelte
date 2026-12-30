@@ -106,8 +106,8 @@
         user-select: text;
         word-break: break-all;
         white-space: normal;
-        background-color: #141416;
-        border-radius: 6px;
+        background-color: var(--primary-darkest);
+        border-radius: var(--radius);
     }
     .code {
         padding: 4px 4px 0;

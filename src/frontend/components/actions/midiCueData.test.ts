@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest"
-import { assignNote, defaultMidiCues, findCueItem, getCueType, getNumberedItems, type SelectedItem } from "./midiCueData"
+import { assignNote, defaultMidiCues, findCueItem, getCueType, getNumberedItems, getPlayedSlide, readMidiCues, type PlayedSlide, type SelectedItem } from "./midiCueData"
 
 describe("getCueType", () => {
     it("reads the note", () => {
@@ -27,13 +27,22 @@ describe("assignNote", () => {
 
 const items = [{ id: "intro", type: "section" }, { id: "a" }, { id: "b" }, { id: "photo", type: "image" }, { id: "a" }]
 
+const isSong = (item: { type?: string }) => !item.type
 describe("getNumberedItems", () => {
-    it("counts from top to bottom without headings", () => {
-        expect(getNumberedItems(items, false).map((a) => a.index)).toEqual([1, 2, 3, 4])
+    it("counts only songs from top to bottom", () => {
+        expect(getNumberedItems(items, "songs", isSong).map((a) => a.index)).toEqual([1, 2, 4])
     })
 
-    it("can count headings too", () => {
-        expect(getNumberedItems(items, true)[0].item.id).toBe("intro")
+    it("can count everything but headings, or everything", () => {
+        expect(getNumberedItems(items, "items", isSong).map((a) => a.index)).toEqual([1, 2, 3, 4])
+        expect(getNumberedItems(items, "all", isSong)[0].item.id).toBe("intro")
+    })
+
+    it("does not change the numbers of a player that is already set up", () => {
+        expect(readMidiCues(undefined).count).toBe("songs")
+        expect(readMidiCues({ enabled: true, countSections: false }).count).toBe("items")
+        expect(readMidiCues({ enabled: true, countSections: true })).toEqual({ ...defaultMidiCues, enabled: true, count: "all" })
+        expect(readMidiCues({ countSections: true, count: "songs" }).count).toBe("songs")
     })
 })
 
@@ -66,5 +75,42 @@ describe("findCueItem", () => {
         expect(findCueItem(items, null, "b", 1)).toBe(2)
         expect(findCueItem(items, null, "", 1)).toBe(1)
         expect(findCueItem(items, null, "", -1)).toBe(-1)
+    })
+})
+
+describe("getPlayedSlide", () => {
+    // intro 1, verse 2-3, chorus 4-5, 6-7, 8-9, tag 10
+    const parts = ["intro", "verse", "chorus", "chorus", "chorus", "tag"].map((id, i) => ({ id, start: [0, 1, 3, 5, 7, 9][i], end: [0, 2, 4, 6, 8, 9][i] }))
+    function play(numbers: number[], step = 4000) {
+        let last: PlayedSlide | null = null
+        return numbers.map((number, i) => (last = getPlayedSlide(parts, number, "song", last, i * step)).index + 1)
+    }
+
+    it("follows the plan", () => {
+        const plan = [1, 2, 3, 4, 5, 6, 7, 8, 9, 10]
+        expect(play(plan)).toEqual(plan)
+    })
+
+    it("goes to the next planned repeat when the same numbers come again, and stays on the last one", () => {
+        expect(play([4, 5, 4, 5, 4, 5, 4, 5, 10])).toEqual([4, 5, 6, 7, 8, 9, 8, 9, 10])
+    })
+
+    it("goes back to the start of a part that has no repeat in the plan", () => {
+        expect(play([2, 3, 2, 3, 4])).toEqual([2, 3, 2, 3, 4])
+        expect(play([10, 10])).toEqual([10, 10])
+    })
+
+    it("does not count a cue that comes twice at once", () => {
+        expect(play([4, 4, 5, 5], 100)).toEqual([4, 4, 5, 5])
+    })
+
+    it("follows a jump in the player, and starts over in another song", () => {
+        expect(play([4, 5, 4, 2, 4])).toEqual([4, 5, 6, 2, 4])
+        const last = getPlayedSlide(parts, 4, "song", null, 0)
+        expect(getPlayedSlide(parts, 4, "other", last, 4000).index).toBe(3)
+    })
+
+    it("uses a number outside of the parts as it is", () => {
+        expect(getPlayedSlide(parts, 40, "song", null, 0).index).toBe(39)
     })
 })

@@ -1,6 +1,10 @@
 // ----- FreeShow -----
 // This is the electron entry point
 
+// must stay first: the files imported below read it while they load
+import { isProd } from "./utils/env"
+export { isProd }
+
 import type { Rectangle } from "electron"
 import { BrowserWindow, Menu, app, ipcMain, powerSaveBlocker, protocol, screen } from "electron"
 import { AUDIO, BLACKMAGIC, CLOUD, EXPORT, MAIN, NDI, OMT, OUTPUT, STARTUP } from "../types/Channels"
@@ -26,9 +30,6 @@ import { loadingOptions, mainOptions } from "./utils/windowOptions"
 // enlarge the libuv thread pool before any worker inherits the env: capture readbacks and NDI sends
 // run as async work on this pool, and the default of 4 threads serializes concurrent 4K outputs
 if (!process.env.UV_THREADPOOL_SIZE) process.env.UV_THREADPOOL_SIZE = "32"
-
-// check if app's in production or not
-export const isProd: boolean = process.env.NODE_ENV === "production" || !/[\\/]electron/.exec(process.execPath)
 
 // remove "Disabled webSecurity" console warning as it is only disabled in development
 if (!isProd) process.env.ELECTRON_DISABLE_SECURITY_WARNINGS = "true"
@@ -209,6 +210,8 @@ function createMain() {
     // create window
     mainWindow = new BrowserWindow({ ...mainOptions, ...options })
 
+    hideLinuxMenuBar()
+
     // ensure correct dimensions regardless of DPI scaling (without this, the window changed size each startup when scale was not 100%)
     mainWindow.setSize(options.width!, options.height!)
 
@@ -356,6 +359,17 @@ export function setGlobalMenu(strings: Dictionary = {}) {
 
     const menu: Menu = Menu.buildFromTemplate(template(strings))
     Menu.setApplicationMenu(menu)
+    hideLinuxMenuBar()
+}
+
+// on Linux the menu opens from a button in the top bar (without this, Alt would still show the bar)
+function hideLinuxMenuBar() {
+    if (isProd && isLinux) mainWindow?.removeMenu()
+}
+
+export function openAppMenu({ x, y }: { x: number; y: number }) {
+    if (!mainWindow) return
+    Menu.getApplicationMenu()?.popup({ window: mainWindow, x: Math.round(x), y: Math.round(y) })
 }
 
 // ----- GLOBAL LISTENERS -----
@@ -379,6 +393,10 @@ app.on("web-contents-created", (_e, contents) => {
     contents.on("will-attach-webview", (_event, webPreferences) => {
         // remove unused preload scripts
         delete webPreferences.preload
+        // websites on slides never get access to the computer
+        webPreferences.nodeIntegration = false
+        webPreferences.contextIsolation = true
+        webPreferences.sandbox = true
     })
 })
 

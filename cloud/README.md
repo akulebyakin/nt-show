@@ -146,6 +146,7 @@ $0,015 за ГБ в месяц.
 | POST | `/api/telegram/setup` | подключить бота к этому серверу (заголовок `x-admin-secret`) |
 | GET | `/api/inbox` | файлы во «Входящих», которые ждут импорта на компьютере (не для роли viewer) |
 | POST | `/api/inbox/:id/claim`, `/api/inbox/:id/done` | взять файл на импорт; сообщить результат `{ ok, shows, playlist, playlists, error }` |
+| GET | `/api/media` | список медиафайлов церкви и где они используются (для папки «NT Cloud» в медиатеке) |
 | GET/HEAD/PUT | `/api/media/:sha256` | медиафайл |
 | PUT | `/api/uploads/:church/:upload/:part` | часть большого файла от AI-агента (адрес даёт `start_media_upload`) |
 | POST/PUT | `/api/media/:sha256/uploads[/:uploadId/:part\|complete]` | multipart-загрузка |

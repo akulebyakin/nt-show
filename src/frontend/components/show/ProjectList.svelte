@@ -61,29 +61,9 @@
         })
     }
 
-    let splittedTree: Tree[][] = []
-    $: if (tree) splitRootFoldersToSections()
-    function splitRootFoldersToSections() {
-        splittedTree = [[]]
-        let rootProjects: Tree[] = []
-
-        tree.forEach((a) => {
-            if (a.parent === "/" && a.type !== "folder") {
-                rootProjects.push(a)
-                return
-            }
-
-            if (a.type === "folder" && a.parent === "/" && splittedTree.at(-1)?.length) splittedTree.push([])
-
-            splittedTree.at(-1)!.push(a)
-        })
-
-        if (rootProjects.length) {
-            splittedTree.push([{ id: "ROOT" } as any, ...rootProjects])
-        }
-
-        splittedTree = splittedTree.filter((a) => a.length)
-    }
+    // folders first, then the playlists that are not in a folder
+    $: isRootProject = (a: Tree) => a.parent === "/" && a.type !== "folder"
+    $: orderedTree = [...tree.filter((a) => !isRootProject(a)), ...tree.filter(isRootProject)]
 
     let editActive = false
     function rename(id: string, value: string) {
@@ -92,7 +72,6 @@
         history({ id: "UPDATE", newData: { key: "name", data: value }, oldData: { id }, location: { page: "show", id: "project_key" } })
     }
     function renameFolder(id: string, value: string) {
-        console.log(id, value)
         // if (editActive) return
 
         history({ id: "UPDATE", newData: { key: "name", data: value }, oldData: { id }, location: { page: "show", id: "project_folder_key" } })
@@ -145,69 +124,57 @@
 {#if tree.length}
     {#if startLoading}
         <div class="fullTree">
-            {#each splittedTree as tree}
-                <div class="rootFolder">
-                    {#each tree as project}
-                        {#if project.id === "ROOT"}
-                            <div class="title"><T id="category.unlabeled" /></div>
-                        {:else}
-                            {@const opened = $openedFolders.includes(project.id)}
-                            {@const shown = checkIfShown(project, $openedFolders)}
-                            {@const isArchivedShown = !project.archived || visibleArchives.includes(project.parent)}
-                            {@const isEmpty = project.type === "folder" && foldersWithoutContent.includes(project.id)}
-                            {@const isReadOnly = readOnly || project.readOnly}
-                            {@const noEditing = !!($activeProfile && project.parent === "/" && project.name)}
-                            {@const projectsCount = project.parent === "/" ? tree.reduce((value, a) => (a.type !== "folder" ? value + 1 : value), 0) : 0}
+            {#each orderedTree as project}
+                {@const opened = $openedFolders.includes(project.id)}
+                {@const shown = checkIfShown(project, $openedFolders)}
+                {@const isArchivedShown = !project.archived || visibleArchives.includes(project.parent)}
+                {@const isEmpty = project.type === "folder" && foldersWithoutContent.includes(project.id)}
+                {@const isReadOnly = readOnly || project.readOnly}
+                {@const noEditing = !!($activeProfile && project.parent === "/" && project.name)}
 
-                            <div class="projectItem" class:indented={project.parent !== "/"} style="margin-inline-start: {8 * (project.index || 0)}px;background-color: rgb(255 255 255 / {0.01 * (project.index || 0)});">
-                                <!-- , path: project.path -->
-                                <SelectElem id={project.type || "project"} data={{ type: project.type || "project", id: project.id }} draggable={!isReadOnly && !noEditing} trigger="column" borders="center">
-                                    {#if project.type === "folder" && (project.parent === "/" || shown)}
-                                        <MaterialButton style="width: 100%;padding: 0.22rem 0.65rem;" title="{opened ? 'actions.close' : 'main.open'}: <b>{project.name}</b>" on:click={(e) => toggleFolder(e, project, opened)} class="folder context #folder{isReadOnly ? '_readonly' : noEditing ? '_noediting' : ''}" isActive={pathToActive.includes(project.id)} tab>
-                                            <Icon id={opened ? "folderOpen" : "folder"} white />
-                                            <HiddenInput value={project.name} id={"folder_" + project.id} on:edit={(e) => renameFolder(project.id, e.detail.value)} bind:edit={editActive} allowEdit={!isReadOnly && !noEditing} />
-
-                                            {#if projectsCount}
-                                                <span class="count">{projectsCount}</span>
-                                            {/if}
-                                        </MaterialButton>
-                                    {:else if project.id && shown && isArchivedShown}
-                                        <MaterialButton style="width: 100%;padding: 0.08rem 0.65rem;font-weight: normal;" title="actions.id_select_project: <b>{project.name}</b>" on:click={(e) => open(e, project.id)} class="context #project_button{isReadOnly ? '_readonly' : ''}" isActive={$activeProject === project.id} tab>
-                                            <Icon id={isProjectLinked($projects[project.id], project.id, $contentProviderData) ? "cloud" : "project"} white={$projects[project.id]?.archived} />
-                                            <HiddenInput value={project.name} id={"project_" + project.id} on:edit={(e) => rename(project.id, e.detail.value)} bind:edit={editActive} allowEdit={!isReadOnly} />
-                                        </MaterialButton>
-                                    {/if}
-                                </SelectElem>
-                            </div>
-
-                            {#if shown && project.archived && !visibleArchives.includes(project.parent) && project.id === archivedCount[project.parent].id}
-                                <div class:indented={project.parent !== "/"} style="margin-inline-start: {8 * (project.index || 0)}px;display: flex;align-items: center;flex-direction: column;">
-                                    <Button
-                                        on:click={() => {
-                                            visibleArchives.push(project.parent)
-                                            visibleArchives = visibleArchives
-                                        }}
-                                        style="width: 100%;border-top: 1px solid var(--primary-lighter);font-size: 0.9em;"
-                                        center
-                                    >
-                                        <Icon id="archive" size={0.8} white right />
-                                        <p style="display: flex;align-items: center;gap: 6px;"><T id="actions.show_archived" /> <span style="opacity: 0.4;font-size: 0.9em;">{archivedCount[project.parent].count}</span></p>
-                                    </Button>
-                                </div>
-                            {/if}
-
-                            {#if shown && isEmpty && !isReadOnly}
-                                <div class:indented={project.parent !== "/"} style="margin-inline-start: {8 * ((project.index || 0) + 1)}px;display: flex;align-items: center;flex-direction: column;padding: 12px;">
-                                    <p style="opacity: 0.5;padding-bottom: 8px;"><T id="empty.general" /></p>
-
-                                    <MaterialButton variant="outlined" icon="add" title="new.project" style="justify-content: start;padding: 6px 14px;" on:click={() => history({ id: "UPDATE", newData: { replace: { parent: project.id } }, location: { page: "show", id: "project" } })}>
-                                        {#if !$labelsDisabled}<p><T id="new.project" /></p>{/if}
-                                    </MaterialButton>
-                                </div>
-                            {/if}
+                <div class="projectItem" style="--level: {project.index || 0};">
+                    <!-- , path: project.path -->
+                    <SelectElem id={project.type || "project"} data={{ type: project.type || "project", id: project.id }} draggable={!isReadOnly && !noEditing} trigger="column" borders="center">
+                        {#if project.type === "folder" && (project.parent === "/" || shown)}
+                            <MaterialButton title="{opened ? 'actions.close' : 'main.open'}: <b>{project.name}</b>" on:click={(e) => toggleFolder(e, project, opened)} class="folder context #folder{isReadOnly ? '_readonly' : noEditing ? '_noediting' : ''}" isActive={pathToActive.includes(project.id)} tab>
+                                <span class="arrow" class:opened><Icon id="arrow_right" size={0.9} white /></span>
+                                <Icon id="folder" class="glyph" size={1.2} white />
+                                <HiddenInput value={project.name} id={"folder_" + project.id} on:edit={(e) => renameFolder(project.id, e.detail.value)} bind:edit={editActive} allowEdit={!isReadOnly && !noEditing} />
+                            </MaterialButton>
+                        {:else if project.id && shown && isArchivedShown}
+                            <MaterialButton title="actions.id_select_project: <b>{project.name}</b>" on:click={(e) => open(e, project.id)} class="context #project_button{isReadOnly ? '_readonly' : ''}" isActive={$activeProject === project.id} tab>
+                                <Icon id={isProjectLinked($projects[project.id], project.id, $contentProviderData) ? "cloud" : "project"} class="glyph {$projects[project.id]?.archived ? 'archived' : ''}" size={1.2} white />
+                                <HiddenInput value={project.name} id={"project_" + project.id} on:edit={(e) => rename(project.id, e.detail.value)} bind:edit={editActive} allowEdit={!isReadOnly} />
+                            </MaterialButton>
                         {/if}
-                    {/each}
+                    </SelectElem>
                 </div>
+
+                {#if shown && project.archived && !visibleArchives.includes(project.parent) && project.id === archivedCount[project.parent].id}
+                    <div style="margin-inline-start: {16 * (project.index || 0)}px;display: flex;align-items: center;flex-direction: column;">
+                        <Button
+                            on:click={() => {
+                                visibleArchives.push(project.parent)
+                                visibleArchives = visibleArchives
+                            }}
+                            style="width: 100%;border-top: 1px solid var(--primary-lighter);font-size: 0.9em;"
+                            center
+                        >
+                            <Icon id="archive" size={0.8} white right />
+                            <p style="display: flex;align-items: center;gap: 6px;"><T id="actions.show_archived" /> <span style="opacity: 0.4;font-size: 0.9em;">{archivedCount[project.parent].count}</span></p>
+                        </Button>
+                    </div>
+                {/if}
+
+                {#if shown && isEmpty && !isReadOnly}
+                    <div style="margin-inline-start: {16 * ((project.index || 0) + 1)}px;display: flex;align-items: center;flex-direction: column;padding: 12px;">
+                        <p style="opacity: 0.5;padding-bottom: 8px;"><T id="empty.general" /></p>
+
+                        <MaterialButton variant="outlined" icon="add" title="new.project" style="justify-content: start;padding: 6px 14px;" on:click={() => history({ id: "UPDATE", newData: { replace: { parent: project.id } }, location: { page: "show", id: "project" } })}>
+                            {#if !$labelsDisabled}<p><T id="new.project" /></p>{/if}
+                        </MaterialButton>
+                    </div>
+                {/if}
             {/each}
         </div>
     {:else}
@@ -225,42 +192,61 @@
     .fullTree {
         display: flex;
         flex-direction: column;
-        gap: 5px;
-
-        margin: 10px 0;
-        margin-right: 5px;
-    }
-    .rootFolder {
-        background-color: var(--primary-darker);
-
-        border: 1px solid var(--primary-lighter);
-        border-left: 0;
-
-        border-radius: 10px;
-        border-top-left-radius: 0;
-        border-bottom-left-radius: 0;
-
-        overflow: hidden;
     }
 
-    .title {
-        font-weight: 500;
-        padding: 4px 14px;
-        font-size: 0.8rem;
-        opacity: 0.8;
-        background: var(--primary-darkest);
-        border-bottom: 1px solid var(--primary-lighter);
-    }
+    .projectItem :global(button.tab) {
+        width: 100%;
+        min-height: 25px;
+        /* 14px for the arrow of a folder */
+        padding: 0 10px 0 calc(24px + var(--level) * 16px);
+        justify-content: flex-start !important;
+        gap: 6px;
 
-    .count {
-        opacity: 0.5;
-        font-size: 0.78em;
-        min-width: 28px;
-        text-align: end;
+        font-size: 13px;
         font-weight: normal;
+        border: none !important;
+        box-shadow: none !important;
+    }
+    .projectItem :global(button.tab.folder) {
+        padding-inline-start: calc(10px + var(--level) * 16px);
+        gap: 0;
+    }
+    .projectItem :global(button.folder .glyph) {
+        margin-inline-end: 6px;
+    }
+    .projectItem :global(button:hover:not(.isActive)) {
+        background-color: var(--hover) !important;
+    }
+    .projectItem :global(button.tab.isActive) {
+        background-color: transparent !important;
+        cursor: pointer;
+    }
+    /* the open playlist */
+    .projectItem :global(button.tab.isActive:not(.folder)) {
+        background-color: var(--row-selected) !important;
+        box-shadow: inset 0 0 0 1px var(--row-outline) !important;
+        border-radius: var(--radius);
     }
 
-    .indented {
-        border-inline-start: 1px solid var(--primary-lighter);
+    .projectItem :global(p) {
+        margin: 0;
+    }
+    .projectItem :global(.glyph) {
+        padding: 0.18em;
+        color: #ffffff;
+        background-color: var(--accent-fill);
+        border-radius: var(--radius);
+    }
+    .projectItem :global(.glyph.archived) {
+        background-color: var(--control-hover);
+    }
+
+    .arrow {
+        display: flex;
+        width: 14px;
+        opacity: 0.7;
+    }
+    .arrow.opened {
+        transform: rotate(90deg);
     }
 </style>

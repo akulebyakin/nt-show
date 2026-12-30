@@ -1,9 +1,12 @@
+import { createHash } from "crypto"
 import { XMLParser } from "fast-xml-parser"
+import { createReadStream, renameSync } from "fs"
 import path from "path"
 import { toApp } from "../.."
 import { MAIN } from "../../../types/Channels"
 import { decompressZipStream } from "../../data/zip"
-import { createFolder, getDataFolderPath, sanitizeFileName } from "../../utils/files"
+import { createFolder, doesPathExist, getDataFolderPath, sanitizeFileName } from "../../utils/files"
+import { getFixedPictureName } from "../../utils/pictureExtension"
 
 // Extract .pptx contents (zip) and convert XML files to JSON
 // Media and fonts are streamed directly to disk to avoid OOM with large embedded videos.
@@ -13,7 +16,10 @@ export async function pptToShow(filePath: string) {
         const rawName = path.basename(filePath, path.extname(filePath))
         const fileName = sanitizeFileName(rawName)
         const importsFolder = getDataFolderPath("imports", "PowerPoint")
-        const contentFolder = createFolder(path.join(importsFolder, fileName))
+        let contentPath = path.join(importsFolder, fileName)
+        // another presentation with the same name would replace the pictures of the first one
+        if (doesPathExist(contentPath)) contentPath += ` ${await getFileHash(filePath)}`
+        const contentFolder = createFolder(contentPath)
 
         // Decompress with streaming: media/fonts go directly to disk, XML/other files buffered in memory
         const entries = await decompressZipStream(filePath, true, {
@@ -37,7 +43,7 @@ export async function pptToShow(filePath: string) {
             // media and fonts: already written to disk, just store the path reference
             if (entryName.startsWith("ppt/media/") || entryName.startsWith("ppt/fonts/")) {
                 // content is the file path when written to disk
-                contentPaths[entryName] = entry.content as string
+                contentPaths[entryName] = entryName.startsWith("ppt/media/") ? fixPictureName(entry.content as string) : (entry.content as string)
                 continue
             }
 
@@ -83,4 +89,24 @@ export async function pptToShow(filePath: string) {
 
         return null
     }
+}
+
+function fixPictureName(filePath: string) {
+    const name = getFixedPictureName(filePath)
+    if (!name) return filePath
+
+    const newPath = path.join(path.dirname(filePath), name)
+    try {
+        renameSync(filePath, newPath)
+        return newPath
+    } catch (err) {
+        console.error("Could not rename picture:", err)
+        return filePath
+    }
+}
+
+async function getFileHash(filePath: string) {
+    const hash = createHash("sha1")
+    for await (const chunk of createReadStream(filePath)) hash.update(chunk as Buffer)
+    return hash.digest("hex").slice(0, 8)
 }

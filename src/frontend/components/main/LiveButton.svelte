@@ -5,6 +5,7 @@
     import { slide } from "svelte/transition"
     import { activePage, dictionary, liveSince, outputDisplay, outputs, settingsTab } from "../../stores"
     import { translateText } from "../../utils/language"
+    import { simpleMode, startPresentation } from "../../utils/simpleMode"
     import { toggleOutputs } from "../helpers/output"
     import T from "../helpers/T.svelte"
     import Button from "../inputs/Button.svelte"
@@ -28,7 +29,8 @@
             }
 
             confirm = false
-            toggleOutputs(null, { force: forceKey })
+            if ($simpleMode && !$outputDisplay && !forceKey) startPresentation()
+            else toggleOutputs(null, { force: forceKey })
             return
         }
 
@@ -60,7 +62,7 @@
 <div class="live">
     <Button id="output_window_button" title={translateText(`menu.${$outputDisplay ? (confirm ? "again_confirm" : "_title_display_stop") : "_title_display"} [Ctrl+O]`, $dictionary)} on:click={toggleOutput} class="context #output display {$outputDisplay ? 'on' : 'off'}" disabled={noPhysicalOutputWindows || disableClick} bold={false}>
         <span class="dot" class:on={$outputDisplay} />
-        <span class="label">LIVE</span>
+        <span class="label">{$simpleMode ? translateText($outputDisplay ? "nt.simple_stop_show" : "nt.simple_start_show", $dictionary) : "LIVE"}</span>
         {#if $outputDisplay && $liveSince}
             <span class="time">{formatDuration(now - $liveSince)}</span>
         {/if}
@@ -100,7 +102,7 @@
         color: var(--text);
         background-color: var(--primary-lighter) !important;
         border: 1px solid rgb(255 255 255 / 0.1) !important;
-        border-radius: 8px;
+        border-radius: var(--radius);
     }
     .live :global(button.display.on) {
         color: #ff6b61;
@@ -134,7 +136,7 @@
         white-space: nowrap;
         background-color: var(--primary-darkest);
         border: 1px solid var(--live);
-        border-radius: 6px;
+        border-radius: var(--radius);
     }
 
     .noOutputs {

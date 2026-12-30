@@ -1,6 +1,7 @@
 import type { Stats } from "fs"
 import type { dataFolderNames } from "../electron/utils/files"
 import type { Cropping } from "./Settings"
+import type { Transition } from "./Show"
 
 export interface Config {
     loaded: boolean
@@ -227,11 +228,31 @@ export interface MediaStyle {
     style?: string // used to transfer styles from main item to cropped part (like border radius)
 
     isStandalone?: boolean // standalone background type
+    // NT Show: media inspector
+    playCount?: number // repeat this many times (0 = no limit)
+    playTime?: number // repeat for this many seconds (0 = no limit)
+    endBehavior?: MediaEndBehavior | ""
+    retrigger?: "" | "always" | "never" // started again while it is on the screen
+    delay?: number // seconds before it starts
+    duration?: number // seconds a picture stays on the screen (0 = until it is changed)
+    fitPosition?: string // object-position
+    rotation?: number // 0, 90, 180, 270
+    transition?: Transition // used instead of the common one
+    fadeIn?: number // sound, seconds
+    fadeOut?: number // sound, seconds
+    channels?: MediaChannel[]
+    playNext?: boolean // audio: play the next file of the folder
+    thumbnail?: string // data URL of the chosen frame
     placedSettings?: MediaSettings // NT Show: settings before the first change, see placedMediaData.ts
 }
 
 /** NT Show: settings of a background that are kept in the place where it was added */
-export type MediaSettings = Pick<MediaStyle, "filter" | "flipped" | "flippedY" | "blend" | "fit" | "speed" | "volume" | "pitch" | "fromTime" | "toTime" | "softLoop" | "videoType" | "cropping">
+export type MediaSettings = Pick<MediaStyle, "filter" | "flipped" | "flippedY" | "blend" | "fit" | "speed" | "volume" | "pitch" | "fromTime" | "toTime" | "softLoop" | "videoType" | "cropping" | "playCount" | "playTime" | "endBehavior" | "retrigger" | "delay" | "duration" | "fitPosition" | "rotation" | "transition" | "fadeIn" | "fadeOut" | "channels">
+
+export type MediaEndBehavior = "hold" | "black" | "clear" | "fade_black" | "fade_clear"
+
+/** NT Show: one channel of the sound of a file */
+export type MediaChannel = { volume?: number; muted?: boolean; solo?: boolean; to?: number }
 
 /** NT Show: a place where a background was added */
 export type PlacedMediaRef = { type: "project"; projectId: string; index: number; id: string; template?: boolean } | { type: "show"; showId: string; mediaIds: string[] } | { type: "slide"; showId: string; slideId: string } | { type: "style"; id: string }
@@ -490,6 +511,8 @@ export type Popups =
     | "slide_midi"
     | "lightkey"
     | "midi_cues"
+    | "service_check"
+    | "media_inspector"
     | "connect"
     | "cloud_sync"
     | "cloud_update"

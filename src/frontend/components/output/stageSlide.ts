@@ -2,7 +2,7 @@
 
 import { get } from "svelte/store"
 import type { LayoutRef, OutSlide, SlideData } from "../../../types/Show"
-import { activeEdit, activeFocus, activePage, activeShow, focusMode, media, outLocked, outputs, showsCache, styles } from "../../stores"
+import { actions, activeEdit, activeFocus, activePage, activeShow, focusMode, media, outLocked, outputs, showsCache, styles } from "../../stores"
 import { newToast } from "../../utils/common"
 import { runAction } from "../actions/actions"
 import { clone } from "../helpers/array"
@@ -12,7 +12,7 @@ import { _show } from "../helpers/shows"
 import { clearSlide } from "./clear"
 import { passLock, stageOnly, stageOutputs } from "./mainLock"
 
-const STAGE_MODE_ACTION = "change_stage_output_layout"
+const STAGE_MODE_ACTIONS = ["change_stage_output_layout", "stage_previous_mode"]
 
 /** the slide the stage shows now */
 export function getStageSlide(): OutSlide | null {
@@ -121,12 +121,22 @@ async function showBackgroundOnStage(slide: OutSlide, ref: LayoutRef[], outputId
     })
 }
 
+// a macro linked to the slide counts too, when all it does is switch the stage
+function isStageOnly(action: { triggers?: string[]; actionValues?: any } | undefined): boolean {
+    const triggers = (action?.triggers || []).map((a) => a.split(":")[0])
+    if (triggers.length === 1 && triggers[0] === "run_action") {
+        const macroId = (action!.actionValues?.[action!.triggers![0]] || action!.actionValues?.run_action)?.id
+        const macro = get(actions)[macroId]
+        return !!macro?.triggers?.length && macro.triggers.every((a) => STAGE_MODE_ACTIONS.includes(a.split(":")[0]))
+    }
+    return triggers.length > 0 && triggers.every((a) => STAGE_MODE_ACTIONS.includes(a))
+}
+
 // the only macros that change nothing but the stage
 function runStageModeActions(data: SlideData | undefined) {
     const list = data?.actions?.slideActions || []
     list.forEach((action) => {
-        const triggers: string[] = action?.triggers || []
-        if (triggers.length && triggers.every((a) => a.startsWith(STAGE_MODE_ACTION))) runAction(action, { slideIndex: -1, source: "slide" })
+        if (isStageOnly(action)) runAction(action, { slideIndex: -1, source: "slide" })
     })
 }
 

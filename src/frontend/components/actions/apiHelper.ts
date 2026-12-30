@@ -840,7 +840,7 @@ export function toggleMediaMute() {
     if (!currentBg) return
 
     const isMuted = currentBg.muted !== false
-    setOutput("background", { ...currentBg, muted: !isMuted })
+    setOutput("background", { ...currentBg, muted: !isMuted, keepTime: true })
 }
 
 // AUDIO
@@ -939,7 +939,8 @@ export function timerSeekAdd(data: API_seek) {
 
     activeTimers.update((a) => {
         const index = a.findIndex((timer) => timer.id === timerId)
-        if (index < 0) a.push({ ...currentTimer, id: timerId, currentTime: time, paused: true })
+        if (index < 0)
+            a.push({ ...currentTimer, id: timerId, currentTime: (currentTimer.start || 0) + time, paused: true }) // NT Show: not started yet, so it is added to its full time
         else {
             a[index].currentTime = (a[index].currentTime || 0) + time
             delete a[index].startTime

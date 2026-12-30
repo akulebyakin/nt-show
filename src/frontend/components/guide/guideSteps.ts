@@ -185,6 +185,24 @@ export const guideSteps = [
     }
 ]
 
+function openExampleShow() {
+    activePage.set("show")
+    if (!get(showsCache).default) createDefaultShow()
+    activeShow.set({ id: "default" })
+}
+
+/** NT Show: the short tour of the simple mode, for people who come from PowerPoint */
+export const simpleGuideSteps: { title: string; description: string; query: string; pre?: () => void; timeout?: number }[] = [
+    { ...guideSteps[0], description: "nt.simple_guide_start" },
+    { title: "nt.library", description: "nt.simple_guide_library", query: ".librarySection" },
+    { title: "info.slides", description: "nt.simple_guide_slides", query: "#showArea", pre: openExampleShow },
+    { title: "guide_title.output", description: "nt.simple_guide_preview", query: "#previewArea", pre: () => OutputHelper.advanceOutputs() },
+    { title: "nt.simple_start_show", description: "nt.simple_guide_live", query: ".live", pre: openExampleShow },
+    { title: "nt.edit", description: "nt.simple_guide_edit", query: ".row", pre: () => activePage.set("edit") },
+    { title: "nt.playlists", description: "nt.simple_guide_playlists", query: "#projectsArea", pre: () => activePage.set("show") },
+    { ...guideSteps[guideSteps.length - 1], description: "nt.simple_guide_end" }
+]
+
 // drawer
 const minHeight = 40
 function closeDrawer() {

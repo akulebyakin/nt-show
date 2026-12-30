@@ -19,9 +19,12 @@
     import MaterialDropdown from "../inputs/MaterialDropdown.svelte"
     import MaterialNumberInput from "../inputs/MaterialNumberInput.svelte"
     import MaterialTextInput from "../inputs/MaterialTextInput.svelte"
+    import MaterialToggleSwitch from "../inputs/MaterialToggleSwitch.svelte"
     import { getModes } from "../outputs/screenModes"
     import MessageInputs from "../stage/message/MessageInputs.svelte"
     import { getGlobalGroupName } from "../show/tools/groups"
+    import { getExtension, getMediaType } from "../helpers/media"
+    import { DEFAULT_FADE_SECONDS } from "./fadeVolume"
     import ChooseEmitter from "./ChooseEmitter.svelte"
     import MidiValues from "./MidiValues.svelte"
     import RestValues from "./RestValues.svelte"
@@ -40,7 +43,8 @@
         // set default
         if (inputId === "metronome" && !value) updateValue("", { tempo: 120, beats: 4 })
         else if ((inputId === "index" || inputId === "disable_slide") && value?.index === undefined) updateValue("index", 0)
-        else if (inputId === "volume" && value?.volume === undefined) updateValue("volume", 1)
+        else if (inputId === "timer_add" && value?.seconds === undefined) updateValue("seconds", 60)
+        else if ((inputId === "volume" || inputId === "fade_volume") && value?.volume === undefined) updateValue("volume", 1)
     })
 
     let dispatch = createEventDispatcher()
@@ -56,6 +60,12 @@
         { value: "", label: "Toggle" },
         { value: "off", label: "Off" },
         { value: "on", label: "On" }
+    ]
+    // without a choice the video follows its own setting
+    const repeatOptions = [
+        { value: "", label: translateText("nt.media_repeat_default") },
+        { value: "on", label: translateText("nt.media_repeat_on") },
+        { value: "off", label: translateText("nt.media_repeat_off") }
     ]
     function textStateChange(e: any) {
         let value = e.detail
@@ -132,6 +142,8 @@
         id_select_output_style: () => [{ value: null, label: "—" }, ...convertToOptions($styles)],
         change_output_style: () => convertToOptions($styles),
         id_start_timer: () => convertToOptions($timers),
+        id_pause_timer: () => convertToOptions($timers),
+        id_stop_timer: () => convertToOptions($timers),
         variable: () => convertToOptions($variables), // .map((a) => ({...a, type: $variables[a.id]?.type}))
         // remove actions that is set to run this action to prevent loops
         run_action: () => convertToOptions($actions).filter((a) => a.label && a.value !== mainId && $actions[a.value]?.actionValues?.run_action?.id !== mainId),
@@ -169,6 +181,15 @@
     {#if !Object.values($outputs).some((a) => a.stageOutput)}
         <Tip value="nt.no_stage_screen_tip" />
     {/if}
+{:else if inputId === "media_file"}
+    <ChooseMusic path={value?.path || ""} media on:change={(e) => updateValue("path", e.detail)} />
+    {#if value?.path && getMediaType(getExtension(value.path)) === "video"}
+        <MaterialToggleSwitch label="nt.media_with_sound" checked={value?.data?.muted === false} defaultValue={false} on:change={(e) => updateValue("data", { detail: { ...(value?.data || {}), muted: !e.detail } })} />
+        <MaterialDropdown label="nt.media_repeat" options={repeatOptions} value={typeof value?.data?.loop === "boolean" ? (value.data.loop ? "on" : "off") : ""} on:change={(e) => updateValue("data", { detail: { ...(value?.data || {}), loop: e.detail ? e.detail === "on" : undefined } })} />
+    {/if}
+{:else if inputId === "timer_add"}
+    <MaterialDropdown label="items.timer" options={[{ value: "", label: translateText("nt.timer_running") }, ...getOptions.id_start_timer()]} value={value?.id || ""} on:change={(e) => updateValue("id", e.detail)} />
+    <MaterialNumberInput label="nt.timer_add_seconds" value={value?.seconds ?? 60} min={-3600} max={3600} step={30} on:change={(e) => updateValue("seconds", e)} />
 {:else if inputId === "stage_message"}
     <MaterialTextInput label="nt.message_text" value={value?.text || ""} on:change={(e) => updateValue("text", e)} />
     <MessageInputs value={value || {}} on:change={(e) => updateValue(e.detail.key, { detail: e.detail.value })} />
@@ -286,13 +307,16 @@
     {#if options.length || getOptions[actionId]}
         <MaterialDropdown label="variables.value" {options} value={value?.id} on:change={(e) => updateValue("id", e.detail)} />
     {/if}
-{:else if inputId === "volume"}
+{:else if inputId === "volume" || inputId === "fade_volume"}
     <MaterialDropdown label="audio.channel" options={getOptions.audio_channels()} value={value?.channelId || "main"} on:change={(e) => updateValue("channelId", e.detail)} />
 
     {@const rawVolume = Number(value?.volume ?? 1)}
     {@const volumeValue = rawVolume > 5 ? rawVolume / 100 : rawVolume}
     {@const dbValue = Math.max(MIN_DB, Math.min(6, gainToDb(volumeValue)))}
     <MaterialNumberInput label="media.volume (dB)" value={Number(dbValue.toFixed(1))} min={MIN_DB} max={6} step={0.5} defaultValue={0} on:change={(e) => updateValue("volume", dbToGain(e.detail))} showSlider />
+    {#if inputId === "fade_volume"}
+        <MaterialNumberInput label="nt.fade_seconds" value={value?.seconds ?? DEFAULT_FADE_SECONDS} min={0} max={60} step={0.5} on:change={(e) => updateValue("seconds", e)} />
+    {/if}
 {:else if inputId === "transition"}
     <!-- transition -->
 {:else if inputId === "variable"}

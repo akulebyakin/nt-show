@@ -22,7 +22,8 @@ import { save } from "../save"
 import { watchCatalog } from "./catalog"
 import { addEntry, addMissed, describeOps, type FeedEntry } from "./feed"
 import { checkInbox } from "./inbox"
-import { addForeignPaths, forgetMedia, fromCloud, isSearchNeeded, ntCloudMedia, resetSearch, runTransfers, setMediaEnabled, setSearched, startMedia, stopMedia, toCloudDoc } from "./media"
+import { addForeignPaths, forgetMedia, fromCloud, isSearchNeeded, ntCloudMedia, resetSearch, runTransfers, setMediaEnabled, setMediaSkip, setSearched, startMedia, stopMedia, toCloudDoc, type MediaSkip } from "./media"
+import { removeLibraryFolders, startLibrary, stopLibrary, updateLibrary } from "./library"
 import { countChange, filesSettled, loadSyncStats, startSync, stopSyncStats, syncReconciled } from "./syncStats"
 import { applyOps, diffDoc, docHash, docKey, normalizeDoc as normalizeLocal, stableStringify, type DocKind, type DocMeta, type Op, type PresenceUser, type ServerMessage } from "./ops"
 
@@ -42,6 +43,10 @@ export interface NtCloudConfig {
     serviceMode?: boolean
     /** send and load pictures, videos and audio */
     media?: boolean
+    /** files that this computer does not send or load */
+    mediaSkip?: MediaSkip[]
+    /** the "NT Cloud" folders that were added to the media library: one that the user removes is not added again */
+    libraryFolders?: ("media" | "audio")[]
 }
 
 export type NtCloudState = "off" | "connecting" | "syncing" | "online" | "offline" | "error"
@@ -113,8 +118,10 @@ export function leaveChurch() {
         forgetMedia(churchId)
     }
     ntCloudFeed.set([])
+    removeLibraryFolders()
     setConfig({
         enabled: false,
+        libraryFolders: undefined,
         token: "",
         churchId: "",
         churchName: "",
@@ -413,10 +420,17 @@ export async function startNtCloud() {
     loadSyncStats(config.churchId || "")
     baseline.clear()
     inflight.clear()
+    setMediaSkip(config.mediaSkip || [])
     await startMedia({ url: baseUrl(), token: config.token, churchId: config.churchId || "", canSend: config.role !== "viewer" }, config.media !== false, onFilesSent)
     // stopped meanwhile
     if (!running || getConfig().token !== config.token) return
     mediaUnsubscriber = ntCloudMedia.subscribe(() => checkFilesSettled())
+    startLibrary(cloudApi, {
+        connection: { url: baseUrl(), token: config.token, churchId: config.churchId || "" },
+        isEnabled: () => running && getConfig().media !== false && !getConfig().mediaSkip?.includes("library"),
+        addedFolders: () => getConfig().libraryFolders || [],
+        setAddedFolders: (libraryFolders) => setConfig({ libraryFolders })
+    })
     connect()
 }
 
@@ -441,6 +455,7 @@ export function stopNtCloud() {
     cloudUsers.set([])
     mediaUnsubscriber?.()
     mediaUnsubscriber = null
+    stopLibrary()
     stopMedia()
     stopSyncStats()
     setStatus("off")
@@ -548,6 +563,7 @@ async function handleMessage(msg: ServerMessage) {
             startSync()
             await reconcile()
             importInbox()
+            updateLibrary()
             return
         case "presence":
             updateUsers(msg.users)
@@ -569,6 +585,9 @@ async function handleMessage(msg: ServerMessage) {
             return
         case "inbox":
             importInbox()
+            return
+        case "media":
+            updateLibrary()
             return
         case "error":
             console.warn("NT Cloud:", msg.message)
@@ -1048,6 +1067,16 @@ async function sendDocs(keys: string[]) {
 export function setMediaSync(media: boolean) {
     setConfig({ media })
     setMediaEnabled(media)
+    updateLibrary()
+}
+
+/** files that are here already stay */
+export function setMediaTypeSync(type: MediaSkip, value: boolean) {
+    const mediaSkip = (getConfig().mediaSkip || []).filter((a) => a !== type)
+    if (!value) mediaSkip.push(type)
+    setConfig({ mediaSkip })
+    setMediaSkip(mediaSkip)
+    updateLibrary()
 }
 
 function notifyConflict(kind: DocKind, id: string, doc: any) {

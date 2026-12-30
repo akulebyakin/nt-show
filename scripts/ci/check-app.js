@@ -1,4 +1,5 @@
 // Opens a built NT Show on this computer and walks through it: adds a song, opens the editor, selects all slides, opens the font list.
+// GitHub does this for the Mac test build (.github/workflows/desktop-builds.yml).
 //   node scripts/ci/check-app.js [path to the installed app's executable] [--out <folder for screenshots>]
 // Without a path it runs the code in this checkout (after `npm run build`). It uses a temporary settings and data folder.
 const { _electron: electron } = require("playwright")
@@ -42,10 +43,44 @@ async function main() {
         await page.addLocatorHandler(warning, () => warning.locator("button").last().click())
         console.log("App:", await app.evaluate(({ app }) => `${app.getName()}, packaged: ${app.isPackaged}, ${process.platform} ${process.arch}`))
 
-        await page.getByText("Macros", { exact: true }).first().waitFor()
+        await page.locator("#quick_macros").waitFor()
         // clicks right after the start get lost
         await page.waitForTimeout(4000)
         console.log("✓ main screen with macros")
+
+        if (process.platform === "darwin") {
+            const titleBar = await app.evaluate(({ BrowserWindow }) => {
+                const window = BrowserWindow.getAllWindows().find((a) => a.webContents.getURL().includes("index.html"))
+                return window.getBounds().height - window.getContentBounds().height
+            })
+            if (titleBar) throw new Error(`The Mac title bar takes ${titleBar}px above the interface`)
+            console.log("✓ no title bar above the interface")
+        }
+
+        const openWindows = await app.evaluate(({ BrowserWindow }) =>
+            BrowserWindow.getAllWindows().map((window) => {
+                const { nodeIntegration, contextIsolation } = window.webContents.getLastWebPreferences()
+                window.webContents.openDevTools({ mode: "detach" })
+                return { url: window.webContents.getURL(), nodeIntegration, contextIsolation }
+            })
+        )
+        await page.waitForTimeout(500)
+        const devTools = await app.evaluate(({ BrowserWindow }) => BrowserWindow.getAllWindows().some((window) => window.webContents.isDevToolsOpened()))
+        if (devTools) throw new Error("Developer tools can be opened in the built app")
+        const unsafe = openWindows.filter((a) => a.nodeIntegration || !a.contextIsolation)
+        if (unsafe.length) throw new Error(`Windows with direct access to the system: ${JSON.stringify(unsafe)}`)
+        console.log("✓ windows have no direct access to the system, no developer tools")
+
+        // the screen numbers (Settings > Screens) come through a preload script of their own
+        await page.evaluate(() => window.api.send("OUTPUT", { channel: "IDENTIFY_SCREENS", data: [{ bounds: { x: 0, y: 0, width: 300, height: 200 } }] }))
+        let screenNumber
+        for (let i = 0; i < 20 && screenNumber !== "1"; i++) {
+            await page.waitForTimeout(200)
+            const identify = app.windows().find((a) => a.url().includes("identify.html"))
+            screenNumber = await identify?.evaluate(() => document.querySelector(".number")?.textContent).catch(() => "")
+        }
+        if (screenNumber !== "1") throw new Error("The screen number did not show")
+        console.log("✓ screen numbers")
 
         await page.locator("#newShowBtn").click()
         await page.locator("#name").fill("Test song")
@@ -56,10 +91,14 @@ async function main() {
         console.log("✓ new song")
         await page.screenshot({ path: join(out, "main.png") })
 
-        await page.locator(".top .transfer button").click()
-        await page.locator(".popup .tile", { hasText: "ProPresenter playlist" }).waitFor()
-        await page.locator("#transfer_export").click()
-        await page.locator(".popup .tile", { hasText: "Whole library" }).waitFor()
+        const openExport = async (timeout) => {
+            await page.locator(".top .transfer button").click()
+            await page.locator(".popup .tile", { hasText: "ProPresenter playlist" }).waitFor({ timeout })
+            await page.locator("#transfer_export").click({ timeout })
+            await page.locator(".popup .tile", { hasText: "Whole library" }).waitFor({ timeout })
+        }
+        // the warning about video can come right now, and it takes the place of the open window
+        await openExport(8000).catch(() => openExport())
         await page.screenshot({ path: join(out, "import-export.png") })
         await page.locator(".popup .popup-close").click()
         await page.locator(".popup").waitFor({ state: "detached" })

@@ -1,8 +1,12 @@
 <script lang="ts">
-    import { activeEdit, activePage, activePopup, activeProfile, activeProject, activeShow, cloudUsers, dictionary, draw, drawTool, labelsDisabled, os, paintCache, profiles, quickSearchActive, saved, shows, special } from "../../stores"
+    import { Main } from "../../../types/IPC/Main"
+    import { sendMain } from "../../IPC/main"
+    import { activeEdit, activePage, activePopup, activeProfile, activeProject, activeShow, cloudUsers, contextActive, dictionary, draw, drawTool, labelsDisabled, os, paintCache, profiles, quickSearchActive, saved, shows, special } from "../../stores"
     import { getActionKeys } from "../../utils/keybindings/listener"
     import { getCloudUsers } from "../../utils/cloudSync"
     import { translateText } from "../../utils/language"
+    import { simpleMode } from "../../utils/simpleMode"
+    import { isHiddenMode } from "../../utils/simpleModeParts"
     import { getAccess } from "../../utils/profile"
     import { DEFAULT_DISPLAY_NAME } from "../../utils/SocketHelper"
     import { openViewMode, viewMode, type ViewMode } from "../../utils/viewModes"
@@ -26,9 +30,20 @@
 
     $: modes = [{ id: "show", icon: "show", key: 1 }, { id: "edit", icon: "edit", key: 2, disabled: editDisabled }, { id: "reflow", icon: "text_edit", shortcut: "Ctrl+Shift+T", disabled: !showIsOpen || isLocked }, ...(getAccess("scripture").global === "none" ? [] : [{ id: "scripture", icon: "scripture" }]), { id: "stage", icon: "stage", key: 3 }] as { id: ViewMode; icon: string; key?: number; shortcut?: string; disabled?: boolean }[]
 
+    $: visibleModes = $simpleMode ? modes.filter((a) => !isHiddenMode(a.id)) : modes
+
     function getShortcut(mode: (typeof modes)[0]) {
         if (mode.shortcut) return ` [${mode.shortcut}]`
         return mode.key && !$special.numberKeys ? ` [${mode.key}]` : ""
+    }
+
+    // a drag area takes the clicks of anything that opens on top of it
+    $: isCovered = !!$activePopup || $contextActive || $quickSearchActive
+
+    // the File, Edit, View and Help menus on Linux
+    function openMenu(e: MouseEvent) {
+        const button = (e.currentTarget as HTMLElement).getBoundingClientRect()
+        sendMain(Main.NT_APP_MENU, { x: button.left, y: button.bottom + 4 })
     }
 
     // disabled tabs
@@ -52,16 +67,22 @@
     $: quickSearchKeys = getActionKeys("quick_search", $special)
 </script>
 
-<div class="top" class:drag={!isWindows} class:mac={$os.platform === "darwin"}>
+<div class="top" class:drag={!isWindows && !isCovered} class:mac={$os.platform === "darwin"} class:linux={$os.platform === "linux"}>
     <div class="side">
         {#if !$saved && $os.platform !== "win32"}
             <div class="unsaved" />
         {/if}
 
+        {#if $os.platform === "linux"}
+            <button class="appMenu" aria-label={translateText("nt.app_menu", $dictionary)} data-title={translateText("nt.app_menu", $dictionary)} on:click={openMenu}>
+                <Icon id="menu" size={1.4} white />
+            </button>
+        {/if}
+
         <h1 class="logo"><span class="nt">NT</span> Show</h1>
 
         <div class="modes">
-            {#each modes as mode}
+            {#each visibleModes as mode}
                 <button class="mode" class:active={$viewMode === mode.id} disabled={mode.disabled} data-title={translateText(`nt.${mode.id}`, $dictionary) + getShortcut(mode)} on:click={() => openViewMode(mode.id)}>
                     <span class="modeIcon" class:always={$labelsDisabled}><Icon id={mode.icon} size={1.2} white={$viewMode === mode.id} /></span>
                     {#if !$labelsDisabled}<span class="modeLabel"><T id="nt.{mode.id}" /></span>{/if}
@@ -78,7 +99,9 @@
 
     <div class="side right">
         <UpdateButton />
-        <CloudStatus />
+        {#if !$simpleMode || $special.ntCloud?.token}
+            <CloudStatus />
+        {/if}
 
         {#if users.length}
             <div class="users">
@@ -107,7 +130,9 @@
             {#if !settingsDisabled}
                 <span class="screens"><TopButton id="outputs" icon="screen" hideLabel={false} /></span>
             {/if}
-            <TopButton id="draw" red={$drawTool === "fill" || ($drawTool === "zoom" && $draw !== null) || !!($drawTool === "paint" && $paintCache?.length)} hideLabel={false} />
+            {#if !$simpleMode}
+                <TopButton id="draw" red={$drawTool === "fill" || ($drawTool === "zoom" && $draw !== null) || !!($drawTool === "paint" && $paintCache?.length)} hideLabel={false} />
+            {/if}
             {#if !settingsDisabled}
                 <TopButton id="settings" hideLabel={false} />
             {/if}
@@ -133,8 +158,36 @@
         border-bottom: 1px solid var(--primary-lighter);
     }
     .top.mac {
-        /* room for the macOS traffic lights */
-        padding-inline-start: 84px;
+        /* room for the macOS traffic lights, always on the left */
+        padding-left: 84px;
+    }
+
+    .top.linux {
+        /* room for the system window buttons, on the side where the desktop has them */
+        padding-left: calc(14px + env(titlebar-area-x, 0px));
+        padding-right: calc(14px + 100vw - env(titlebar-area-x, 0px) - env(titlebar-area-width, 100vw));
+    }
+
+    .appMenu {
+        display: flex;
+        align-items: center;
+        justify-content: center;
+        flex-shrink: 0;
+
+        width: 32px;
+        height: 32px;
+        margin-inline-end: -8px;
+
+        background-color: transparent;
+        border: none;
+        border-radius: var(--radius);
+        cursor: pointer;
+    }
+    .appMenu :global(svg) {
+        fill: var(--text);
+    }
+    .appMenu:hover {
+        background-color: var(--hover);
     }
 
     /* disabled on Windows because it's causing unexpected behaviour in Windows 11 */
@@ -158,6 +211,7 @@
     }
 
     .logo {
+        color: var(--text);
         font-size: 1.15em;
         font-weight: 600;
         letter-spacing: 0.01em;
@@ -166,7 +220,7 @@
     }
     .logo .nt {
         color: var(--secondary);
-        font-weight: 800;
+        font-weight: 700;
     }
 
     /* mode switch (segmented control) */
@@ -178,7 +232,7 @@
         padding: 3px;
 
         background-color: var(--primary-darkest);
-        border-radius: 8px;
+        border-radius: var(--radius);
     }
     .mode {
         display: flex;
@@ -193,14 +247,17 @@
         color: var(--text);
         background-color: transparent;
         border: none;
-        border-radius: 6px;
-        opacity: 0.7;
+        border-radius: var(--radius);
+        opacity: 0.75;
         cursor: pointer;
+        transition: background-color 0.12s;
     }
     .mode:hover:not(:disabled) {
         opacity: 1;
+        background-color: var(--hover);
     }
-    .mode.active {
+    .mode.active,
+    .mode.active:hover:not(:disabled) {
         opacity: 1;
         font-weight: 600;
         background-color: var(--primary-lighter);
@@ -234,12 +291,12 @@
         color: var(--text);
         background-color: var(--primary-darkest);
         border: 1px solid var(--primary-lighter);
-        border-radius: 8px;
+        border-radius: var(--radius);
         overflow: hidden;
         cursor: pointer;
     }
     .search:hover {
-        border-color: rgb(255 255 255 / 0.2);
+        border-color: var(--row-outline);
     }
     .search .placeholder {
         flex: 1;
@@ -255,13 +312,16 @@
     }
 
     .tools {
+        /* blue is only for what is on */
+        --icon-color: var(--text-muted);
+
         display: flex;
         height: 32px;
     }
     .tools :global(button) {
         height: 32px;
         padding: 0 8px !important;
-        border-radius: 8px !important;
+        border-radius: var(--radius) !important;
         border-bottom: none !important;
     }
     /* short labels next to the icons, so it is clear what they are */
@@ -284,7 +344,9 @@
         left: 0;
         height: 100%;
         width: 3px;
-        background-color: var(--red);
+        /* red is only for the screens */
+        background-color: #ffb16d;
+        opacity: 0.45;
     }
 
     /* people online */
@@ -327,6 +389,7 @@
     }
     @media screen and (max-width: 1240px) {
         .logo {
+            color: var(--text);
             display: none;
         }
         .mode {

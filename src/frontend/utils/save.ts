@@ -240,7 +240,8 @@ export function save(closeWhenFinished = false, customTriggers: SaveActions = {}
         DRIVE_API_KEY: get(driveKeys),
         // CACHES SAVED TO MULTIPLE FILES
         showsCache: get(showsCache),
-        scripturesCache: get(scripturesCache),
+        // the Bibles that come with NT Show are not saved again
+        scripturesCache: Object.fromEntries(Object.entries(get(scripturesCache)).filter(([id]) => !get(scriptures)[id]?.builtin)),
         deletedShows: get(deletedShows),
         renamedShows: get(renamedShows),
         // CACHES

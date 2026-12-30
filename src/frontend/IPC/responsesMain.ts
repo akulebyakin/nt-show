@@ -32,6 +32,7 @@ import { convertEasyslides } from "../converters/easyslides"
 import { convertEasyWorship } from "../converters/easyworship"
 import { createImageShow } from "../converters/imageShow"
 import { createCategory, importAction, importOverlay, importShow, importSpecific, importStage, importTemplate, setTempShows } from "../converters/importHelpers"
+import { setImportTarget } from "../converters/importTarget"
 import { convertLessonsPresentation } from "../converters/lessonsChurch"
 import { convertMediaShout } from "../converters/mediashout"
 import { convertOpenLP } from "../converters/openlp"
@@ -93,6 +94,9 @@ import {
     variables,
     windowState
 } from "../stores"
+import { chooseLayouts, isShowOnScreen } from "../utils/churchPlanning"
+import { getTitleKey, keepLocalData } from "../utils/churchPlanningSongs"
+import { churchPlanningLiveStatus } from "../utils/churchPlanningLive"
 import { setupCloudSync } from "../utils/cloudSync"
 import { newToast } from "../utils/common"
 import { translateText } from "../utils/language"
@@ -225,7 +229,7 @@ export const mainResponses: MainResponses = {
         shows.set(a)
 
         if (get(activePopup) || get(activePage) !== "settings") return
-        alertMessage.set("<h3>Updated shows</h3><br>● Old shows: " + oldCount + "<br>● New shows: " + newCount)
+        alertMessage.set("<h3>Updated presentations</h3><br>● Old presentations: " + oldCount + "<br>● New presentations: " + newCount)
         activePopup.set("alert")
     },
     [ToMain.BACKUP]: ({ finished, path }) => {
@@ -361,6 +365,7 @@ export const mainResponses: MainResponses = {
 
     // CONNECTION
     // UNIFIED PROVIDER CALLBACKS
+    [ToMain.CHURCH_PLANNING_LIVE_STATUS]: (status) => churchPlanningLiveStatus.set(status),
     [ToMain.PROVIDER_CONNECT]: (data) => {
         if (!data?.success) return
 
@@ -449,8 +454,9 @@ export const mainResponses: MainResponses = {
                 }
             }
 
-            const onlineHash = hashProviderShow(show)
-            const providerName = data.providerId === "planningcenter" ? "Planning Center" : data.providerId === "churchApps" ? "ChurchApps" : data.providerId === "onstage" ? "OnStage" : "the cloud"
+            const isChurchPlanning = data.providerId === "churchplanning"
+            const onlineHash = hashProviderShow(show, isChurchPlanning)
+            const providerName = data.providerId === "planningcenter" ? "Planning Center" : data.providerId === "churchApps" ? "ChurchApps" : data.providerId === "onstage" ? "OnStage" : isChurchPlanning ? "Church Planning" : "the cloud"
 
             // first find any shows linked to the id
             const link = getProviderItemLink(data.providerId, id)
@@ -465,6 +471,9 @@ export const mainResponses: MainResponses = {
 
                 // if unchanged in the cloud, never replace (preserve local changes)
                 if (link?.hash && link.hash === onlineHash) continue
+
+                // never redraw a song on the screen, the next update takes it
+                if (isChurchPlanning && isShowOnScreen(linkedShow.id)) continue
 
                 // no need to use local show if it doesn't have any slide content
                 // so if the name in provider changes, it will update (mostly for updating scripture references)
@@ -484,10 +493,15 @@ export const mainResponses: MainResponses = {
 
             // find existing show with same name and ask to replace
             const showName = normalizeShowName(show?.name)
-            const existingShow = showName ? allShows.find(({ id: existingId, name }) => existingId !== id && normalizeShowName(name) === showName) : null
+            const getName = isChurchPlanning ? getTitleKey : normalizeShowName
+            const existingShow = showName ? allShows.find(({ id: existingId, name }) => existingId !== id && getName(name) === getName(show.name)) : null
             // const existingShowHasContent = existingShow && (await loadShows([existingShow.id])) && getSlidesText(get(showsCache)[existingShow.id].slides)
+            if (isChurchPlanning && existingShow && isShowOnScreen(existingShow.id)) {
+                replaceIds[id] = existingShow.id
+                continue
+            }
             if (existingShow && songOrigin !== "online") {
-                const useLocal = songOrigin === "local" || (await confirmCustom(`There is an existing show with the same name: ${existingShow.name}.<br><br>Would you like to use the local version instead of the one from ${providerName}?`))
+                const useLocal = songOrigin === "local" || (await confirmCustom(`There is already a presentation with the same name: ${existingShow.name}.<br><br>Would you like to use the local version instead of the one from ${providerName}?`))
                 if (useLocal) {
                     setProviderItemLink(data.providerId, id, existingShow.id, songOrigin ? undefined : "local", onlineHash)
                     replaceIds[id] = existingShow.id
@@ -519,11 +533,16 @@ export const mainResponses: MainResponses = {
                 if (show.timestamps) show.timestamps.modified = Date.now()
 
                 delete show.id
-                tempShows.push({ id: showId, show: { ...show, origin, name: checkName(show.name, showId) } })
+                const newShow = isChurchPlanning ? keepLocalData(show, get(showsCache)[showId]) : show
+                tempShows.push({ id: showId, show: { ...newShow, origin, name: checkName(show.name, showId) } })
             }
         }
         // in placeholder mode provider shows are never imported
-        if (!placeholderMode) setTempShows(tempShows)
+        if (data.providerId === "churchplanning") {
+            // a single changed song should not be added to the open playlist
+            setImportTarget(null, 1)
+            if (tempShows.length) setTempShows(tempShows)
+        } else if (!placeholderMode) setTempShows(tempShows)
 
         function createProviderProject(providerId: ContentProviderId, projectBase: Project) {
             const templateId = get(contentProviderData)[providerId]?.projectTemplate || ""
@@ -559,7 +578,7 @@ export const mainResponses: MainResponses = {
             history({ id: "UPDATE", newData: { replace: { parent, name } }, oldData: { id: folderId }, location: { page: "show", id: "project_folder" } })
             allFolders[folderId] = { ...(allFolders[folderId] || {}), parent, name, deleted: false }
         }
-        ensureFolder(providerFolderId, "/", providerFolderName)
+        if (data.projects.length || data.providerId !== "churchplanning") ensureFolder(providerFolderId, "/", providerFolderName)
 
         data.projects.forEach((currentProject) => {
             // CREATE PROJECT FOLDER
@@ -590,7 +609,9 @@ export const mainResponses: MainResponses = {
 
             // REPLACE IDS
             project.shows = project.shows.map((a) => {
-                const mappedId = replaceIds[a.id] || a.id
+                // a show chosen by hand for this item stays, also when the plan of the service has changed
+                const manualLink = a.providerItemId && data.providerId === "churchplanning" ? getProviderItemLink(data.providerId, a.providerItemId) : null
+                const mappedId = (manualLink?.mode === "manual" && manualLink.showId) || replaceIds[a.id] || a.id
 
                 // in placeholder mode, unmatched provider shows become a show_placeholder item
                 if (placeholderMode && a.type === "show" && !get(shows)[mappedId]) {
@@ -605,6 +626,8 @@ export const mainResponses: MainResponses = {
             else createdProjectIds.push(projectId)
             history({ id: "UPDATE", newData: { data: project }, oldData: { id: projectId }, location: { page: "show", id: "project" } })
         })
+
+        if (data.providerId === "churchplanning") await chooseLayouts(data.projects.map((a) => a.id))
 
         // open closest to today (if newly created)
         const nextProject = data.projects.sort((a, b) => a.scheduledTo - b.scheduledTo)[0]

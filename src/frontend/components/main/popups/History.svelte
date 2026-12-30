@@ -71,8 +71,8 @@
         slideStyle: "Changed slide style",
 
         slide: "Added slide",
-        showMedia: "Added media to show",
-        showAudio: "Added audio to show"
+        showMedia: "Added media to presentation",
+        showAudio: "Added audio to presentation"
     }
 
     function callUndo(index) {
@@ -156,7 +156,7 @@
         background-color: var(--primary-darker);
         border: 1px solid var(--primary-lighter);
 
-        border-radius: 8px;
+        border-radius: var(--radius);
         padding: 10px 0;
 
         display: flex;

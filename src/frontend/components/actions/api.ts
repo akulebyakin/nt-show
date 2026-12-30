@@ -17,13 +17,13 @@ import { save } from "../../utils/save"
 import { togglePlayingMedia } from "../../utils/shortcuts"
 import { contentProviderSync } from "../../utils/startup"
 import { updateTransition } from "../../utils/transitions"
-import { startMusic } from "./music"
+import { fadeVolume, startMusic, toggleMusic, type FadeVolume } from "./music"
 import { startMetronome } from "../drawer/audio/metronome"
 import { getInteraction, startInteraction, stopInteraction } from "../drawer/pages/interactions"
 import { pauseAllTimers } from "../drawer/timers/timers"
 import { getSlideThumbnail, getThumbnail } from "../helpers/media"
-import { ensureMode, getScreens } from "../outputs/screenModes"
-import { changeStageOutputLayout, setOutput, startCamera, startRtmpStreaming, startScene, startScreen, startStreaming, stopRtmpStreaming, stopStreaming, toggleOutputs } from "../helpers/output"
+import { getScreens, previousStageMode, switchStageMode } from "../outputs/screenModes"
+import { setOutput, startCamera, startRtmpStreaming, startScene, startScreen, startStreaming, stopRtmpStreaming, stopStreaming, toggleOutputs } from "../helpers/output"
 import { OutputHelper } from "../helpers/OutputHelper"
 import { changeOutputStyle, playSlideTimers, randomSlide, replaceDynamicValues, selectProjectShow, sendMidi, startShow } from "../helpers/showActions"
 import { startTimerById, startTimerByName, stopTimers } from "../helpers/timerTick"
@@ -36,6 +36,7 @@ import { getPlainEditorText } from "../show/getTextEditor"
 import { pauseTimeline, setTimelineTime, startTimeline, stopTimeline } from "../timeline/TimelinePlayback"
 import type { MessageOptions } from "../stage/message/screenMessage"
 import { runScene, setBlackout, setBrightness } from "../light/light"
+import { isLightIgnored } from "../light/lightAuto"
 import { hideStageMessage, showStageMessage } from "../stage/message/stageMessages"
 import { runActionByName, runActionId, toggleAction } from "./actions"
 import { getActions, getCategories, getOutput, getOutputGroupName, getOutputSlideText, getPlayingAudioData, getPlayingAudioDuration, getPlayingAudioTime, getPlayingPlaylist, getPlayingVideoDuration, getPlayingVideoState, getPlayingVideoTime, getPlaylists, getProject, getProjects, getShow, getShowLayout, getShows, getSlide, getVariable, getVariables } from "./apiGet"
@@ -310,10 +311,8 @@ export const API_ACTIONS = {
     toggle_output: (data: API_toggle) => toggleOutputs([data.id], { state: data.value }),
     id_select_output_style: (data: API_id) => changeOutputStyle({ styleId: data.id }), // BC
     change_output_style: (data: API_output_style) => changeOutputStyle(data),
-    change_stage_output_layout: (data: API_stage_output_layout) => {
-        ensureMode(data.stageLayoutId) // NT Show: ready-made screen modes are created when first used
-        changeStageOutputLayout(data)
-    },
+    change_stage_output_layout: (data: API_stage_output_layout) => switchStageMode(data), // NT Show: ready-made screen modes
+    stage_previous_mode: () => previousStageMode(),
     change_transition: (data: API_transition) => updateTransition(data), // BC
 
     // STAGE
@@ -329,6 +328,8 @@ export const API_ACTIONS = {
     change_volume: (data: API_volume) => updateVolumeValues(data), // BC
     mute: (data: API_toggle_id) => muteChannel(data),
     start_music: (data: API_media) => startMusic(data.path),
+    toggle_music: () => toggleMusic(),
+    fade_volume: (data: FadeVolume) => fadeVolume(data),
     start_audio_stream: (data: API_id) => AudioPlayer.start(data.id, { name: "" }),
     toggle_audio_recording: (data: API_toggle_id = {}) => toggleAudioRecording(data),
     toggle_icecast: (data: API_toggle_specific = {}) => toggleIcecast(data),
@@ -372,9 +373,9 @@ export const API_ACTIONS = {
     // sync_cloud_now
 
     // LIGHT (Lightkey)
-    light_scene: (data: { id: string; value?: boolean }) => runScene(data.id, data.value !== false),
-    light_brightness: (data: { value?: number }) => setBrightness(data?.value),
-    light_blackout: (data: { value?: boolean }) => setBlackout(data?.value !== false),
+    light_scene: (data: { id: string; value?: boolean }, ref?: { source?: string }) => !isLightIgnored(ref?.source) && runScene(data.id, data.value !== false),
+    light_brightness: (data: { value?: number }, ref?: { source?: string }) => !isLightIgnored(ref?.source) && setBrightness(data?.value),
+    light_blackout: (data: { value?: boolean }, ref?: { source?: string }) => !isLightIgnored(ref?.source) && setBlackout(data?.value !== false),
 
     // EMIT
     send_midi: (data: API_midi) => sendMidi(data), // DEPRECATED, use emit_action instead
@@ -410,7 +411,7 @@ export const API_ACTIONS = {
 
     // ACTION
     name_run_action: (data: API_strval) => runActionByName(data.value, "api"), // BC
-    run_action: (data: API_id) => runActionId(data.id, "api"), // BC
+    run_action: (data: API_id, ref?: { source?: string }) => runActionId(data.id, ref?.source === "slide" ? "slide" : "api"), // BC
     toggle_action: (data: API_toggle) => toggleAction(data),
 
     // ADD

@@ -1,0 +1,10 @@
+{
+    "client_id": "https://ntshow.app/oauth/church-planning.json",
+    "client_name": "NT Show",
+    "client_uri": "https://ntshow.app",
+    "redirect_uris": ["http://127.0.0.1:5504/auth/complete"],
+    "grant_types": ["authorization_code", "refresh_token"],
+    "response_types": ["code"],
+    "token_endpoint_auth_method": "none",
+    "scope": "song:read chart:read service:read live:cue"
+}

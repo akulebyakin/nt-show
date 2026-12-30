@@ -1,6 +1,7 @@
 <script lang="ts">
     import { fade } from "svelte/transition"
     import { activeEdit, activePopup, editMode, groups, showsCache, slideNotesActive, special, templates } from "../../stores"
+    import { simpleMode } from "../../utils/simpleMode"
     import Icon from "../helpers/Icon.svelte"
     import T from "../helpers/T.svelte"
     import MaterialButton from "../inputs/MaterialButton.svelte"
@@ -52,7 +53,7 @@
             {/if}
 
             {#if !hideOptions}
-                <MaterialButton style="width: 32px;height: 100%;padding: 0.3em 0.5em;border-bottom-right-radius: 10px;{showDropdown ? '' : 'opacity: 0.8;'}" title="create_show.more_options" icon="more" on:click={() => (showDropdown = !showDropdown)} white={!showDropdown}>
+                <MaterialButton style="width: 32px;height: 100%;padding: 0.3em 0.5em;border-bottom-right-radius: var(--radius);{showDropdown ? '' : 'opacity: 0.8;'}" title="create_show.more_options" icon="more" on:click={() => (showDropdown = !showDropdown)} white={!showDropdown}>
                     <!-- prevent force "white" -->
                     <span style="display: none;"></span>
                 </MaterialButton>
@@ -70,17 +71,19 @@
                         <p><T id="items.slide_notes" /></p>
                     </MaterialButton>
 
-                    <div class="DIVIDER"></div>
+                    {#if !$simpleMode}
+                        <div class="DIVIDER"></div>
 
-                    <MaterialButton title="timeline.toggle_timeline" on:click={() => special.update((a) => ({ ...a, slideTimelineActive: !a.slideTimelineActive }))}>
-                        <Icon id="timeline" white={!$special.slideTimelineActive} />
+                        <MaterialButton title="timeline.toggle_timeline" on:click={() => special.update((a) => ({ ...a, slideTimelineActive: !a.slideTimelineActive }))}>
+                            <Icon id="timeline" white={!$special.slideTimelineActive} />
 
-                        {#if $special.slideTimelineActive}
-                            <Icon id="check" size={0.7} white />
-                        {/if}
+                            {#if $special.slideTimelineActive}
+                                <Icon id="check" size={0.7} white />
+                            {/if}
 
-                        <p><T id="timeline.toggle_timeline" /></p>
-                    </MaterialButton>
+                            <p><T id="timeline.toggle_timeline" /></p>
+                        </MaterialButton>
+                    {/if}
 
                     <!-- <div class="DIVIDER"></div> -->
 
@@ -117,8 +120,8 @@
 
         backdrop-filter: blur(10px);
 
-        border-bottom-left-radius: 10px;
-        border-bottom-right-radius: 10px;
+        border-bottom-left-radius: var(--radius);
+        border-bottom-right-radius: var(--radius);
 
         background-color: rgb(0 0 10 / 0.3);
 
@@ -162,7 +165,7 @@
         background-color: rgb(0 0 10 / 0.3); */
 
         background-color: var(--primary-darkest);
-        border-radius: 6px;
+        border-radius: var(--radius);
 
         border: 1px solid var(--primary-lighter);
 
