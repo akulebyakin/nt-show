@@ -86,6 +86,7 @@ async function checkMidi(executablePath, out) {
         env: { ...process.env, NODE_ENV: "production", FS_MOCK_STORE_PATH: createStore() },
         timeout: 60000
     })
+    const child = app.process() // not available anymore if the app crashes
     let page
     let device
 
@@ -137,13 +138,13 @@ async function checkMidi(executablePath, out) {
         }
     } catch (err) {
         await page?.screenshot({ path: join(out, "midi-failed.png") }).catch(() => {})
+        if (child.exitCode !== null || child.signalCode) console.error(`✗ the app has quit: ${child.signalCode || child.exitCode}`)
         throw err
     } finally {
         device?.disconnect?.()
         // closing can hang on CI
-        const child = app.process()
         await Promise.race([app.close(), wait(8000)]).catch(() => {})
-        if (child.exitCode === null) child.kill("SIGKILL")
+        if (child.exitCode === null && !child.signalCode) child.kill("SIGKILL")
     }
 }
 
