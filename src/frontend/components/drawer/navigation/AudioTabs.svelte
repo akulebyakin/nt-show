@@ -7,6 +7,7 @@
     import { destroyMain, receiveToMain, requestMain, sendMain } from "../../../IPC/main"
     import { activeRename, audioFolders, audioPlaylists, drawerTabsData, effectsLibrary, labelsDisabled, media } from "../../../stores"
     import { getAccess } from "../../../utils/profile"
+    import { changedFolder } from "../../../utils/watchedFolders"
     import { keysToID, sortObject } from "../../helpers/array"
     import { addDrawerFolder } from "../../helpers/dropActions"
     import { setDrawerTabData } from "../../helpers/historyHelpers"
@@ -27,7 +28,7 @@
 
     let allCount = 0
     let folderLengths: { [key: string]: number } = {}
-    $: if (foldersList.length) getCounts()
+    $: if (foldersList.length || $changedFolder) getCounts()
     async function getCounts() {
         const folderPaths = foldersList.map((a) => a.path || "")
         const data = keysToID((await requestMain(Main.READ_FOLDER, { path: folderPaths })) || {})
@@ -73,7 +74,7 @@
 
     function convertToButton(categories: any[], lengths: { [key: string]: number }) {
         return sortObject(categories, "name").map((a) => {
-            return { id: a.id, label: a.name, icon: a.icon || "folder", count: lengths[a.path], boxedIcon: true }
+            return { id: a.id, label: a.name, title: a.cloud ? "nt_cloud.library_tip" : "", icon: a.icon || "folder", count: lengths[a.path], boxedIcon: true }
         })
     }
 

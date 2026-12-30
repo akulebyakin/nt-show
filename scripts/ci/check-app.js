@@ -57,6 +57,31 @@ async function main() {
             console.log("✓ no title bar above the interface")
         }
 
+        const openWindows = await app.evaluate(({ BrowserWindow }) =>
+            BrowserWindow.getAllWindows().map((window) => {
+                const { nodeIntegration, contextIsolation } = window.webContents.getLastWebPreferences()
+                window.webContents.openDevTools({ mode: "detach" })
+                return { url: window.webContents.getURL(), nodeIntegration, contextIsolation }
+            })
+        )
+        await page.waitForTimeout(500)
+        const devTools = await app.evaluate(({ BrowserWindow }) => BrowserWindow.getAllWindows().some((window) => window.webContents.isDevToolsOpened()))
+        if (devTools) throw new Error("Developer tools can be opened in the built app")
+        const unsafe = openWindows.filter((a) => a.nodeIntegration || !a.contextIsolation)
+        if (unsafe.length) throw new Error(`Windows with direct access to the system: ${JSON.stringify(unsafe)}`)
+        console.log("✓ windows have no direct access to the system, no developer tools")
+
+        // the screen numbers (Settings > Screens) come through a preload script of their own
+        await page.evaluate(() => window.api.send("OUTPUT", { channel: "IDENTIFY_SCREENS", data: [{ bounds: { x: 0, y: 0, width: 300, height: 200 } }] }))
+        let screenNumber
+        for (let i = 0; i < 20 && screenNumber !== "1"; i++) {
+            await page.waitForTimeout(200)
+            const identify = app.windows().find((a) => a.url().includes("identify.html"))
+            screenNumber = await identify?.evaluate(() => document.querySelector(".number")?.textContent).catch(() => "")
+        }
+        if (screenNumber !== "1") throw new Error("The screen number did not show")
+        console.log("✓ screen numbers")
+
         await page.locator("#newShowBtn").click()
         await page.locator("#name").fill("Test song")
         await page.locator(".popup button", { hasText: "Quick lyrics" }).click()

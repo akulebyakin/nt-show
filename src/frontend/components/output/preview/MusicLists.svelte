@@ -6,6 +6,7 @@
     import { getFavouriteMusic, playMusicFile, playMusicPlaylist, readMusicFolders, toTracks, type Track } from "../../../audio/musicPlayer"
     import { activePlaylist, activePopup, audioFolders, audioPlaylists, dictionary, media, outLocked, playingAudio, special } from "../../../stores"
     import { translateText } from "../../../utils/language"
+    import { changedFolder } from "../../../utils/watchedFolders"
     import { keysToID, sortByName } from "../../helpers/array"
     import Icon from "../../helpers/Icon.svelte"
     import { joinTime, secondsToTime } from "../../helpers/time"
@@ -32,7 +33,7 @@
     // TRACKS
 
     let folderTracks: Track[] = []
-    $: if (visible && active === "folders") loadFolders($audioFolders)
+    $: if (visible && active === "folders") loadFolders([$audioFolders, $changedFolder])
     async function loadFolders(_updater: any) {
         folderTracks = sortByName(toTracks(await readMusicFolders()))
     }

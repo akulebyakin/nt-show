@@ -1,6 +1,7 @@
 <script lang="ts">
     import { activeProject, activeShow, autoOpenedTimeline, outLocked, projects, resized, showsCache, special, templateApplied } from "../../stores"
     import { DEFAULT_WIDTH } from "../../utils/common"
+    import { simpleMode } from "../../utils/simpleMode"
     import Capture from "../drawer/live/Capture.svelte"
     import NdiStream from "../drawer/live/NDIStream.svelte"
     import { createGlobalTimerFromLocalTimer } from "../drawer/timers/timers"
@@ -134,7 +135,7 @@
         <ShowNotes />
 
         <!-- || $showsCache[show.id || ""]?.layouts[$showsCache[show.id || ""]?.settings?.activeLayout || ""]?.timeline?.actions?.length -->
-        {#if $special.timelineActive}
+        {#if $special.timelineActive && !$simpleMode}
             <Resizeable id="timeline" side="bottom" maxWidth={DEFAULT_WIDTH} minWidth={40}>
                 {#key $activeShow || layoutId}
                     <!-- || !$special.timelineActive -->

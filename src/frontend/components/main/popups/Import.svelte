@@ -4,6 +4,7 @@
     import { sendMain } from "../../../IPC/main"
     import { activePopup, activeProject, editingProjectTemplate, os, projects } from "../../../stores"
     import { translateText } from "../../../utils/language"
+    import { simpleMode } from "../../../utils/simpleMode"
     import Icon from "../../helpers/Icon.svelte"
     import T from "../../helpers/T.svelte"
     import HRule from "../../input/HRule.svelte"
@@ -21,11 +22,16 @@
 
     const powerpoint = popularFormats.find((a) => a.id === "powerpoint")!
 
-    const sections: { title: string; formats: ImportFormat[] }[] = [
+    // the formats of office programs
+    const simpleFormats = popularFormats.filter((a) => ["powerpoint", "pdf", "word", "txt"].includes(a.id))
+
+    const allSections: { title: string; formats: ImportFormat[] }[] = [
         { title: "nt.transfer_popular", formats: popularFormats },
         { title: "nt.transfer_programs", formats: programFormats },
         { title: "nt.transfer_parts", formats: partFormats }
     ]
+
+    $: sections = $simpleMode ? [{ title: "nt.transfer_popular", formats: simpleFormats }] : allSections
 
     const powerpointOptions = [
         { name: "info.slides", description: "Imperfect formatting.", icon: "txt", click: () => choose(powerpoint) },

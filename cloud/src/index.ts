@@ -143,6 +143,8 @@ async function route(request: Request, env: Env, ctx: ExecutionContext): Promise
 
     // MEDIA (content addressed by SHA-256)
 
+    if (path === "/api/media" && method === "GET") return forwardToRoom(request, env, member, "/media")
+
     const mediaMatch = path.match(/^\/api\/media\/([a-f0-9]{64})(?:\/uploads(?:\/([^/]+)(?:\/(\d+|complete))?)?)?$/)
     if (mediaMatch) return media(request, env, member, mediaMatch[1], path.includes("/uploads"), mediaMatch[2], mediaMatch[3])
 

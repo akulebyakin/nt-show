@@ -229,7 +229,7 @@ export const mainResponses: MainResponses = {
         shows.set(a)
 
         if (get(activePopup) || get(activePage) !== "settings") return
-        alertMessage.set("<h3>Updated shows</h3><br>● Old shows: " + oldCount + "<br>● New shows: " + newCount)
+        alertMessage.set("<h3>Updated presentations</h3><br>● Old presentations: " + oldCount + "<br>● New presentations: " + newCount)
         activePopup.set("alert")
     },
     [ToMain.BACKUP]: ({ finished, path }) => {
@@ -501,7 +501,7 @@ export const mainResponses: MainResponses = {
                 continue
             }
             if (existingShow && songOrigin !== "online") {
-                const useLocal = songOrigin === "local" || (await confirmCustom(`There is an existing show with the same name: ${existingShow.name}.<br><br>Would you like to use the local version instead of the one from ${providerName}?`))
+                const useLocal = songOrigin === "local" || (await confirmCustom(`There is already a presentation with the same name: ${existingShow.name}.<br><br>Would you like to use the local version instead of the one from ${providerName}?`))
                 if (useLocal) {
                     setProviderItemLink(data.providerId, id, existingShow.id, songOrigin ? undefined : "local", onlineHash)
                     replaceIds[id] = existingShow.id

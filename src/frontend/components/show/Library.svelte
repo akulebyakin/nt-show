@@ -5,6 +5,7 @@
     import { activePopup, activeProfile, activeShow, categories, dictionary, drawerTabsData, sortedShowsList } from "../../stores"
     import { translateText } from "../../utils/language"
     import { getAccess } from "../../utils/profile"
+    import { simpleMode } from "../../utils/simpleMode"
     import { formatSearch, showSearch } from "../../utils/search"
     import VirtualList from "../drawer/VirtualList.svelte"
     import { keysToID, sortObject } from "../helpers/array"
@@ -21,7 +22,8 @@
     $: visibleShows = $sortedShowsList.filter((a) => a && !a.private && profile[a.category || ""] !== "none" && !$categories[a.category || ""]?.isArchive)
 
     // the category is remembered where the old song bin kept it
-    $: activeId = $drawerTabsData.shows?.activeSubTab || "all"
+    // the categories are hidden in the simple mode
+    $: activeId = $simpleMode ? "all" : $drawerTabsData.shows?.activeSubTab || "all"
     $: if (activeId !== "all" && !$categories[activeId]) setDrawerTabData("shows", "all")
 
     // empty categories are left out, unless it is the one that is open
@@ -77,15 +79,17 @@
         {/if}
     </svelte:fragment>
 
-    <div class="categories">
-        {#each items as item}
-            <button class="category" class:active={activeId === item.id} on:click={() => open(item.id)}>
-                <Icon id={item.icon} custom={item.custom} size={0.8} white />
-                <span class="name">{item.name}</span>
-                <span class="count">{item.count}</span>
-            </button>
-        {/each}
-    </div>
+    {#if !$simpleMode}
+        <div class="categories">
+            {#each items as item}
+                <button class="category" class:active={activeId === item.id} on:click={() => open(item.id)}>
+                    <Icon id={item.icon} custom={item.custom} size={0.8} white />
+                    <span class="name">{item.name}</span>
+                    <span class="count">{item.count}</span>
+                </button>
+            {/each}
+        </div>
+    {/if}
 
     <label class="search">
         <Icon id="search" size={0.85} white />

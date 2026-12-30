@@ -80,6 +80,9 @@ test("Launch electron app", async () => {
             // Set the data location via the folder picker; this triggers the Electron open dialog, mocked above
             await setupPopup.locator(".button-trigger").first().click({ timeout: timeoutMs })
 
+            // The simple mode hides some of what is tested below
+            await setupPopup.locator("button.mode").last().click({ timeout: timeoutMs })
+
             // Finish setup ("Get started!")
             await setupStart.click({ timeout: timeoutMs })
             didSetup = true
@@ -92,7 +95,7 @@ test("Launch electron app", async () => {
 
         // Create a new project, then try creating a new show under the project
         await window.getByText("New project").first().click({ timeout: timeoutMs })
-        await window.getByText("New show").first().click({ timeout: timeoutMs })
+        await window.getByText("New presentation").first().click({ timeout: timeoutMs })
 
         // Expect the create-show popup to be visible (the name input is part of it)
         await expect(window.locator("#name")).toBeVisible({ timeout: timeoutMs })

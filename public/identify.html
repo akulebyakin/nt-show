@@ -53,10 +53,8 @@
         </main>
 
         <script>
-            const { ipcRenderer } = require("electron")
-
-            ipcRenderer.once("NUMBER", (e, number) => {
-                document.querySelector(".number").innerHTML = number
+            window.simpleApi.onNumber((number) => {
+                document.querySelector(".number").textContent = number
             })
         </script>
     </body>

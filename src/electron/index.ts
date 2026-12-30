@@ -1,6 +1,10 @@
 // ----- FreeShow -----
 // This is the electron entry point
 
+// must stay first: the files imported below read it while they load
+import { isProd } from "./utils/env"
+export { isProd }
+
 import type { Rectangle } from "electron"
 import { BrowserWindow, Menu, app, ipcMain, powerSaveBlocker, protocol, screen } from "electron"
 import { AUDIO, BLACKMAGIC, CLOUD, EXPORT, MAIN, NDI, OMT, OUTPUT, STARTUP } from "../types/Channels"
@@ -26,9 +30,6 @@ import { loadingOptions, mainOptions } from "./utils/windowOptions"
 // enlarge the libuv thread pool before any worker inherits the env: capture readbacks and NDI sends
 // run as async work on this pool, and the default of 4 threads serializes concurrent 4K outputs
 if (!process.env.UV_THREADPOOL_SIZE) process.env.UV_THREADPOOL_SIZE = "32"
-
-// check if app's in production or not
-export const isProd: boolean = process.env.NODE_ENV === "production" || !/[\\/]electron/.exec(process.execPath)
 
 // remove "Disabled webSecurity" console warning as it is only disabled in development
 if (!isProd) process.env.ELECTRON_DISABLE_SECURITY_WARNINGS = "true"
@@ -392,6 +393,10 @@ app.on("web-contents-created", (_e, contents) => {
     contents.on("will-attach-webview", (_event, webPreferences) => {
         // remove unused preload scripts
         delete webPreferences.preload
+        // websites on slides never get access to the computer
+        webPreferences.nodeIntegration = false
+        webPreferences.contextIsolation = true
+        webPreferences.sandbox = true
     })
 })
 

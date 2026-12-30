@@ -1,8 +1,9 @@
 <script lang="ts">
-    import { actions, activePage, activePopup, activeShow, activeTimers, contextActive, groups, guideActive, isOptimizedMode, outLocked, outputs, overlayTimers, playingAudio, playingMetronome, resized, slideTimers, special } from "../../../stores"
+    import { actions, activePage, activePopup, activeShow, activeTimers, contextActive, groups, guideActive, isOptimizedMode, outLocked, outputDisplay, outputs, overlayTimers, playingAudio, playingMetronome, resized, slideTimers, special } from "../../../stores"
     import { DEFAULT_WIDTH, isDarkTheme } from "../../../utils/common"
     import { formatSearch } from "../../../utils/search"
     import { isShortcutBlocked } from "../../../utils/keybindings/bindings"
+    import { simpleMode, startPresentation } from "../../../utils/simpleMode"
     import { getNormalizedKey, previewCtrlShortcuts, previewShortcuts } from "../../../utils/shortcuts"
     import { runAction } from "../../actions/actions"
     import AudioMeter from "../../drawer/audio/AudioMeter.svelte"
@@ -119,6 +120,13 @@
             }
         }
 
+        // the key that starts the show in PowerPoint, presenter remotes send it too
+        if (!isBlocked && e.key === "F5" && $simpleMode && !$outputDisplay) {
+            e.preventDefault()
+            if (!e.repeat) startPresentation()
+            return
+        }
+
         if (!isBlocked && previewShortcuts[e.key]) {
             if (previewShortcuts[e.key](e)) e.preventDefault()
             return
@@ -223,7 +231,7 @@
     }
 
     // NT Show: when "Music" is open in the panel below, don't show the controls twice (other audio and the metronome are still shown here)
-    $: musicSectionHasAll = !!$musicKey && $special.ntQuickTab === "music" && Object.keys($playingAudio).length === 1
+    $: musicSectionHasAll = !$simpleMode && !!$musicKey && $special.ntQuickTab === "music" && Object.keys($playingAudio).length === 1
 
     // slide timer
     let timer: any = {}
@@ -296,7 +304,7 @@
             {/if}
 
             {#if $activePage === "show"}
-                <SongPart currentOutput={controlledOutput} />
+                {#if !$simpleMode}<SongPart currentOutput={controlledOutput} />{/if}
                 <ClearButtons bind:autoChange activeClear={updatedActiveClear} on:update={(e) => (activeClear = e.detail)} />
 
                 <div class="section controls">
@@ -321,7 +329,7 @@
             {/if}
         </div>
 
-        {#if $activePage === "show"}
+        {#if $activePage === "show" && !$simpleMode}
             <StageMonitor />
         {/if}
     </div>

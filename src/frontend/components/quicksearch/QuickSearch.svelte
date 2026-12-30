@@ -2,7 +2,7 @@
 
 <script lang="ts">
     import { fade, fly } from "svelte/transition"
-    import { isOptimizedMode, quickSearchActive, theme, themes } from "../../stores"
+    import { dictionary, isOptimizedMode, quickSearchActive, theme, themes } from "../../stores"
     import { translateText } from "../../utils/language"
     import { isShortcutBlocked } from "../../utils/keybindings/bindings"
     import { getNormalizedKey } from "../../utils/shortcuts"
@@ -19,6 +19,7 @@
     let searchValue = ""
     let activeCategory: SearchCategory | null = null
     let actualSearchText = ""
+    $: categoryName = activeCategory ? translateText(quickSearchCategoryNames[activeCategory], $dictionary) : ""
 
     let searchId = 0
     let searchDebounce: ReturnType<typeof setTimeout> | null = null
@@ -179,14 +180,14 @@
 
                 {#if activeCategory}
                     <div class="category-tag">
-                        <span class="tag-text">{activeCategory}</span>
+                        <span class="tag-text">{categoryName}</span>
                         <button class="tag-remove" data-title={translateText("actions.remove")} on:click={() => removeCategoryTag()}>
                             <Icon id="close" size={0.8} white />
                         </button>
                     </div>
                 {/if}
 
-                <TextInput value={activeCategory ? actualSearchText : searchValue} placeholder={activeCategory ? `Search in ${activeCategory}...` : translateText("main.quick_search...")} autofocus autoselect on:input={search} style={activeCategory ? "padding-left: " + (90 + activeCategory.length * 8) + "px;" : "padding-left: 47px;"} />
+                <TextInput value={activeCategory ? actualSearchText : searchValue} placeholder={activeCategory ? `${categoryName}...` : translateText("main.quick_search...")} autofocus autoselect on:input={search} style={activeCategory ? "padding-left: " + (90 + categoryName.length * 8) + "px;" : "padding-left: 47px;"} />
             </div>
 
             {#if showValues && actualSearchText.length}

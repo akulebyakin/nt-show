@@ -1,12 +1,12 @@
 <script lang="ts">
     import { sanitizeHtml } from "../../utils/sanitize"
-    import { fade } from "svelte/transition"
     import { uid } from "uid"
     import { Main } from "../../../types/IPC/Main"
     import { sendMain } from "../../IPC/main"
-    import { activePopup, activeProject, activeShow, autoOpenedTimeline, editingProjectTemplate, focusMode, openToolsTab, outputs, projects, projectTemplates, selected, showNotesActive, shows, showsCache, slidesOptions, special, styles, templates } from "../../stores"
+    import { activePopup, activeProject, activeShow, editingProjectTemplate, focusMode, openToolsTab, outputs, projects, projectTemplates, selected, shows, showsCache, slidesOptions, special, styles, templates } from "../../stores"
     import { translateText } from "../../utils/language"
     import { getAccess } from "../../utils/profile"
+    import { simpleMode } from "../../utils/simpleMode"
     import { clone, keysToID, sortByName } from "../helpers/array"
     import { duplicate } from "../helpers/clipboard"
     import { history } from "../helpers/history"
@@ -16,6 +16,9 @@
     import T from "../helpers/T.svelte"
     import MaterialButton from "../inputs/MaterialButton.svelte"
     import MaterialDropdown from "../inputs/MaterialDropdown.svelte"
+    import Arrangement from "../edit/Arrangement.svelte"
+    import HeaderTools from "./HeaderTools.svelte"
+    import { arrangementOpen } from "./headerTools"
 
     export let showId: string
     export let hideOptions = false
@@ -62,11 +65,6 @@
         openToolsTab.set(id)
     }
 
-    function mousedown(e) {
-        if (!e.target.closest(".showDropdown") && !e.target.closest(".header .right")) showDropdown = false
-    }
-
-    let showDropdown = false
     let listScrollY = 0
 
     function toggleShowLock() {
@@ -155,7 +153,9 @@
     $: layoutSlides = layouts?.[activeLayout]?.slides || []
     $: disabledLayouts = !layoutSlides.length || isLocked || !layoutSlides.some((a) => a && currentShow?.slides?.[a.id]?.group !== null && currentShow?.slides?.[a.id]?.group !== ".")
 
-    $: showArrangement = !!activeLayoutData && (multipleLayouts || (!disabledLayouts && !hasReference && !$focusMode))
+    $: showArrangement = !!activeLayoutData && (multipleLayouts || (!disabledLayouts && !hasReference && !$focusMode && !$simpleMode))
+
+    $: canEditArrangement = !!activeLayoutData && !disabledLayouts && !hasReference && !$focusMode && !$simpleMode
 
     // SIZE
     // fewer columns = bigger slides, so the slider goes the opposite way
@@ -178,8 +178,6 @@
     $: showTemplateIcon = !!(showTemplateId && $templates[showTemplateId])
     $: enableShowTemplate = showTemplateIcon && (!referenceType || referenceType === "scripture" || open)
 </script>
-
-<svelte:window on:mousedown={mousedown} />
 
 <div class="header context #default" class:shadow={listScrollY > 0} class:focusMode={$focusMode}>
     <div class="name-notes" data-title={currentShow?.name}>
@@ -238,61 +236,27 @@
         </MaterialButton> -->
 
             {#if !hideOptions}
-                <!-- show more -->
-                <MaterialButton style="width: 32px;height: 100%;padding: 0.3em 0.5em;{showDropdown ? '' : 'opacity: 0.8;'}" title="create_show.more_options" icon="more" on:click={() => (showDropdown = !showDropdown)} white={!showDropdown}>
-                    <!-- prevent force "white" -->
-                    <span style="display: none;"></span>
-                </MaterialButton>
-            {/if}
-
-            {#if showDropdown && currentShow}
-                <div class="showDropdown" transition:fade={{ duration: 100 }} role="none" on:click={() => (showDropdown = false)}>
-                    <MaterialButton title="tooltip.notes" on:click={() => showNotesActive.set(!$showNotesActive)}>
-                        <Icon id="notes" white={!$showNotesActive} />
-
-                        {#if $showNotesActive}
-                            <Icon id="check" size={0.7} white />
-                        {/if}
-
-                        <p><T id="tools.notes" /></p>
-                    </MaterialButton>
-
-                    <div class="DIVIDER"></div>
-
-                    <MaterialButton
-                        title="timeline.toggle_timeline"
-                        on:click={() => {
-                            special.update((a) => ({ ...a, timelineActive: !a.timelineActive }))
-                            autoOpenedTimeline.set(false)
-                        }}
-                    >
-                        <Icon id="timeline" white={!$special.timelineActive} />
-
-                        {#if $special.timelineActive}
-                            <Icon id="check" size={0.7} white />
-                        {/if}
-
-                        <p><T id="timeline.toggle_timeline" /></p>
-                    </MaterialButton>
-
-                    <div class="DIVIDER"></div>
-
-                    <MaterialButton title="context.lockForChanges" on:click={toggleShowLock}>
-                        <Icon id="lock" white={!currentShow.locked} />
-
-                        {#if currentShow.locked}
-                            <Icon id="check" size={0.7} white />
-                        {/if}
-
-                        <p><T id="context.lockForChanges" /></p>
-                    </MaterialButton>
-                </div>
+                <HeaderTools {showId} {isLocked} canArrange={canEditArrangement} toggleLock={toggleShowLock} />
             {/if}
         </div>
     {/if}
 </div>
 
+{#if canEditArrangement && $arrangementOpen && !hideOptions}
+    <div class="arrangementStrip">
+        <Arrangement {showId} {isLocked} strip />
+    </div>
+{/if}
+
 <style>
+    .arrangementStrip {
+        position: sticky;
+        top: 44px;
+        z-index: 199;
+        background-color: var(--primary-darker);
+        border-bottom: 1px solid var(--border);
+    }
+
     /* header */
 
     .header {
@@ -357,8 +321,12 @@
         font-weight: normal;
         color: var(--text-muted);
     }
+    @container (max-width: 800px) {
+        .size {
+            display: none !important;
+        }
+    }
     @container (max-width: 520px) {
-        .size,
         .notes {
             display: none !important;
         }
@@ -476,45 +444,5 @@
     }
     .notes :global(a:active) {
         opacity: 0.9;
-    }
-
-    /* dropdown */
-
-    .showDropdown {
-        position: absolute;
-        top: 45px;
-        right: 5px;
-        overflow: hidden;
-
-        display: flex;
-        flex-direction: column;
-        align-items: flex-start;
-
-        /* backdrop-filter: blur(10px);
-        background-color: rgb(0 0 10 / 0.3); */
-
-        background-color: var(--primary-darkest);
-        border-radius: var(--radius);
-
-        border: 1px solid var(--primary-lighter);
-
-        z-index: 1;
-        box-shadow: 0 2px 5px rgb(0 0 0 / 0.3);
-    }
-
-    .showDropdown :global(button) {
-        width: 100%;
-        justify-content: start;
-        padding: 8px 12px;
-        border-radius: 0;
-
-        font-weight: normal;
-        font-size: 0.9em;
-    }
-
-    .showDropdown .DIVIDER {
-        width: 100%;
-        height: 1px;
-        background-color: var(--primary-lighter);
     }
 </style>

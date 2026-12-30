@@ -147,12 +147,8 @@
         </main>
 
         <script>
-            const { ipcRenderer } = require("electron")
-
-            ipcRenderer.send("MAIN", { channel: "VERSION" })
-            ipcRenderer.once("MAIN", (e, msg) => {
-                if (msg.channel !== "VERSION" || !msg.data) return
-                document.querySelector(".version").innerHTML = msg.data
+            window.simpleApi.getVersion((version) => {
+                document.querySelector(".version").textContent = version
             })
         </script>
     </body>
