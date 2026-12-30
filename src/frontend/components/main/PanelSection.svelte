@@ -1,7 +1,7 @@
 <!-- NT Show: titled section of a side panel -->
 
 <script lang="ts">
-    import { special } from "../../stores"
+    import { dictionary, special } from "../../stores"
     import { translateText } from "../../utils/language"
     import Icon from "../helpers/Icon.svelte"
 
@@ -22,11 +22,11 @@
     <header>
         {#if collapsible}
             <button class="title" aria-expanded={isOpen} on:click={toggle}>
-                <p>{translateText(title)}</p>
+                <p>{translateText(title, $dictionary)}</p>
                 <span class="arrow" class:isOpen><Icon id="arrow_right" size={0.8} white /></span>
             </button>
         {:else}
-            <p class="title">{translateText(title)}</p>
+            <p class="title">{translateText(title, $dictionary)}</p>
         {/if}
 
         <slot name="actions" />

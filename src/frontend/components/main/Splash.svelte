@@ -3,10 +3,12 @@
 <script lang="ts">
     import { getActionKeys } from "../../utils/keybindings/listener"
     import { activePage, quickSearchActive, special } from "../../stores"
+    import { simpleMode } from "../../utils/simpleMode"
     import Icon from "../helpers/Icon.svelte"
     import T from "../helpers/T.svelte"
     import Link from "../inputs/Link.svelte"
     import Center from "../system/Center.svelte"
+    import SimpleStart from "./SimpleStart.svelte"
 
     let links: string[] = []
     function extractLinksAndCleanText(text: string) {
@@ -31,33 +33,37 @@
     $: quickSearchKeys = getActionKeys("quick_search", $special)
 </script>
 
-<Center class="context #splash">
-    <div class="hint">
-        <div class="icon"><Icon id={isEdit ? "edit" : "slide"} size={2.2} white /></div>
-        <h2><T id={isEdit ? "nt.splash_edit_title" : "nt.splash_title"} /></h2>
-        <p class="sub"><T id={isEdit ? "nt.splash_edit_hint" : "nt.splash_hint"} /></p>
+{#if $simpleMode}
+    <SimpleStart />
+{:else}
+    <Center class="context #splash">
+        <div class="hint">
+            <div class="icon"><Icon id={isEdit ? "edit" : "slide"} size={2.2} white /></div>
+            <h2><T id={isEdit ? "nt.splash_edit_title" : "nt.splash_title"} /></h2>
+            <p class="sub"><T id={isEdit ? "nt.splash_edit_hint" : "nt.splash_hint"} /></p>
 
-        <button class="search" on:click={() => quickSearchActive.set(true)}>
-            <Icon id="search" size={0.9} white />
-            <T id="nt.splash_search" />
-            {#if quickSearchKeys}<span class="key">{quickSearchKeys}</span>{/if}
-        </button>
+            <button class="search" on:click={() => quickSearchActive.set(true)}>
+                <Icon id="search" size={0.9} white />
+                <T id="nt.splash_search" />
+                {#if quickSearchKeys}<span class="key">{quickSearchKeys}</span>{/if}
+            </button>
 
-        {#if $special.splashText}
-            <p class="custom">
-                {@html extractLinksAndCleanText($special.splashText)}
-                <span class="links">
-                    {#each links as link}
-                        <Link url={link}>
-                            {link.replace(/^(https?:\/\/)/, "")}
-                            <Icon id="launch" white />
-                        </Link>
-                    {/each}
-                </span>
-            </p>
-        {/if}
-    </div>
-</Center>
+            {#if $special.splashText}
+                <p class="custom">
+                    {@html extractLinksAndCleanText($special.splashText)}
+                    <span class="links">
+                        {#each links as link}
+                            <Link url={link}>
+                                {link.replace(/^(https?:\/\/)/, "")}
+                                <Icon id="launch" white />
+                            </Link>
+                        {/each}
+                    </span>
+                </p>
+            {/if}
+        </div>
+    </Center>
+{/if}
 
 <style>
     .hint {

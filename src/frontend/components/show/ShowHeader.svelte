@@ -7,6 +7,7 @@
     import { activePopup, activeProject, activeShow, autoOpenedTimeline, editingProjectTemplate, focusMode, openToolsTab, outputs, projects, projectTemplates, selected, showNotesActive, shows, showsCache, slidesOptions, special, styles, templates } from "../../stores"
     import { translateText } from "../../utils/language"
     import { getAccess } from "../../utils/profile"
+    import { simpleMode } from "../../utils/simpleMode"
     import { clone, keysToID, sortByName } from "../helpers/array"
     import { duplicate } from "../helpers/clipboard"
     import { history } from "../helpers/history"
@@ -155,7 +156,7 @@
     $: layoutSlides = layouts?.[activeLayout]?.slides || []
     $: disabledLayouts = !layoutSlides.length || isLocked || !layoutSlides.some((a) => a && currentShow?.slides?.[a.id]?.group !== null && currentShow?.slides?.[a.id]?.group !== ".")
 
-    $: showArrangement = !!activeLayoutData && (multipleLayouts || (!disabledLayouts && !hasReference && !$focusMode))
+    $: showArrangement = !!activeLayoutData && (multipleLayouts || (!disabledLayouts && !hasReference && !$focusMode && !$simpleMode))
 
     // SIZE
     // fewer columns = bigger slides, so the slider goes the opposite way
@@ -257,23 +258,25 @@
                         <p><T id="tools.notes" /></p>
                     </MaterialButton>
 
-                    <div class="DIVIDER"></div>
+                    {#if !$simpleMode}
+                        <div class="DIVIDER"></div>
 
-                    <MaterialButton
-                        title="timeline.toggle_timeline"
-                        on:click={() => {
-                            special.update((a) => ({ ...a, timelineActive: !a.timelineActive }))
-                            autoOpenedTimeline.set(false)
-                        }}
-                    >
-                        <Icon id="timeline" white={!$special.timelineActive} />
+                        <MaterialButton
+                            title="timeline.toggle_timeline"
+                            on:click={() => {
+                                special.update((a) => ({ ...a, timelineActive: !a.timelineActive }))
+                                autoOpenedTimeline.set(false)
+                            }}
+                        >
+                            <Icon id="timeline" white={!$special.timelineActive} />
 
-                        {#if $special.timelineActive}
-                            <Icon id="check" size={0.7} white />
-                        {/if}
+                            {#if $special.timelineActive}
+                                <Icon id="check" size={0.7} white />
+                            {/if}
 
-                        <p><T id="timeline.toggle_timeline" /></p>
-                    </MaterialButton>
+                            <p><T id="timeline.toggle_timeline" /></p>
+                        </MaterialButton>
+                    {/if}
 
                     <div class="DIVIDER"></div>
 

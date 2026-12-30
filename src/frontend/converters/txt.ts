@@ -48,7 +48,7 @@ export function convertTexts(files: { content: string; name?: string; extension?
 
 // convert a plain text input into a show
 // , onlySlides: boolean = false, { existingSlides } = { existingSlides: {} }
-export function convertText({ id = "", name = "", origin = "", category = null, text, noFormatting = false, returnData = false, open = true }: any) {
+export function convertText({ id = "", name = "", origin = "", category = null, text, noFormatting = false, returnData = false, open = true, noGroups = false }: any) {
     // remove empty spaces (as groups [] should be used for empty slides)
     // in "Text edit" spaces can be used to create empty "child" slides
     text = text.replaceAll("\r", "").replaceAll("\n \n", "\n\n")
@@ -147,6 +147,14 @@ export function convertText({ id = "", name = "", origin = "", category = null, 
 
     show.name = checkName(name, id)
     show.slides = slides
+    if (noGroups) {
+        // slides of a presentation, not verses and choruses
+        Object.values(show.slides).forEach((slide) => {
+            if (slide.group === null) return
+            slide.group = "."
+            delete slide.globalGroup
+        })
+    }
     show.layouts[layoutID].slides = layouts
 
     if (Object.keys(plainTextMetadata).length) {

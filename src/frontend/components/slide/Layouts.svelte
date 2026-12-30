@@ -3,6 +3,7 @@
     import { actions, activePopup, activeShow, alertMessage, showsCache, slidesOptions } from "../../stores"
     import { translateText } from "../../utils/language"
     import { getAccess } from "../../utils/profile"
+    import { simpleMode } from "../../utils/simpleMode"
     import { getActionIcon, runAction } from "../actions/actions"
     import Icon from "../helpers/Icon.svelte"
     import { _show } from "../helpers/shows"
@@ -64,7 +65,7 @@
 {#if referenceType === "lessons"}
     <MaterialZoom hidden columns={$slidesOptions.columns} on:change={(e) => slidesOptions.set({ ...$slidesOptions, columns: e.detail })} />
 {:else if layoutSlides.length}
-    <FloatingInputs arrow={!isLocked} let:open>
+    <FloatingInputs arrow={!isLocked && !$simpleMode} let:open>
         <div slot="menu">
             {#if Object.keys($actions).length && !reference && (!isLocked || customAction)}
                 <MaterialButton title="show.custom_action_tip" on:click={() => runCustomAction(true)}>

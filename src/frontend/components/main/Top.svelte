@@ -5,6 +5,8 @@
     import { getActionKeys } from "../../utils/keybindings/listener"
     import { getCloudUsers } from "../../utils/cloudSync"
     import { translateText } from "../../utils/language"
+    import { simpleMode } from "../../utils/simpleMode"
+    import { isHiddenMode } from "../../utils/simpleModeParts"
     import { getAccess } from "../../utils/profile"
     import { DEFAULT_DISPLAY_NAME } from "../../utils/SocketHelper"
     import { openViewMode, viewMode, type ViewMode } from "../../utils/viewModes"
@@ -27,6 +29,8 @@
     $: editDisabled = $activeEdit.id && ($activeEdit.type || "show") !== "show" ? false : showIsOpen ? isLocked : $activeShow?.type === "pdf" || !$activeShow?.id
 
     $: modes = [{ id: "show", icon: "show", key: 1 }, { id: "edit", icon: "edit", key: 2, disabled: editDisabled }, { id: "reflow", icon: "text_edit", shortcut: "Ctrl+Shift+T", disabled: !showIsOpen || isLocked }, ...(getAccess("scripture").global === "none" ? [] : [{ id: "scripture", icon: "scripture" }]), { id: "stage", icon: "stage", key: 3 }] as { id: ViewMode; icon: string; key?: number; shortcut?: string; disabled?: boolean }[]
+
+    $: visibleModes = $simpleMode ? modes.filter((a) => !isHiddenMode(a.id)) : modes
 
     function getShortcut(mode: (typeof modes)[0]) {
         if (mode.shortcut) return ` [${mode.shortcut}]`
@@ -78,7 +82,7 @@
         <h1 class="logo"><span class="nt">NT</span> Show</h1>
 
         <div class="modes">
-            {#each modes as mode}
+            {#each visibleModes as mode}
                 <button class="mode" class:active={$viewMode === mode.id} disabled={mode.disabled} data-title={translateText(`nt.${mode.id}`, $dictionary) + getShortcut(mode)} on:click={() => openViewMode(mode.id)}>
                     <span class="modeIcon" class:always={$labelsDisabled}><Icon id={mode.icon} size={1.2} white={$viewMode === mode.id} /></span>
                     {#if !$labelsDisabled}<span class="modeLabel"><T id="nt.{mode.id}" /></span>{/if}
@@ -95,7 +99,9 @@
 
     <div class="side right">
         <UpdateButton />
-        <CloudStatus />
+        {#if !$simpleMode || $special.ntCloud?.token}
+            <CloudStatus />
+        {/if}
 
         {#if users.length}
             <div class="users">
@@ -124,7 +130,9 @@
             {#if !settingsDisabled}
                 <span class="screens"><TopButton id="outputs" icon="screen" hideLabel={false} /></span>
             {/if}
-            <TopButton id="draw" red={$drawTool === "fill" || ($drawTool === "zoom" && $draw !== null) || !!($drawTool === "paint" && $paintCache?.length)} hideLabel={false} />
+            {#if !$simpleMode}
+                <TopButton id="draw" red={$drawTool === "fill" || ($drawTool === "zoom" && $draw !== null) || !!($drawTool === "paint" && $paintCache?.length)} hideLabel={false} />
+            {/if}
             {#if !settingsDisabled}
                 <TopButton id="settings" hideLabel={false} />
             {/if}

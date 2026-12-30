@@ -5,6 +5,7 @@
     import { activePopup, dataPath, dictionary, guideActive, language, popupData, timeFormat } from "../../../stores"
     import { createData } from "../../../utils/createData"
     import { getLanguageList, setLanguage, translateText } from "../../../utils/language"
+    import { setSimpleMode } from "../../../utils/simpleMode"
     import Icon from "../../helpers/Icon.svelte"
     import T from "../../helpers/T.svelte"
     import HRule from "../../input/HRule.svelte"
@@ -23,7 +24,16 @@
         if (use12Hour === true) timeFormat.set("12")
     })
 
+    // NT Show: people who come from PowerPoint start with less on the screen
+    const modes = [
+        { simple: true, title: "nt.simple_mode", hint: "nt.simple_choice_hint", icon: "slide" },
+        { simple: false, title: "nt.full_mode", hint: "nt.full_choice_hint", icon: "options" }
+    ]
+    let simple = true
+
     function create() {
+        setSimpleMode(simple)
+
         requestMain(Main.GET_PATHS, undefined, (a) => (a ? createData(a) : null))
 
         sendMain(Main.REFRESH_SHOWS)
@@ -60,6 +70,18 @@
 
     <p style="margin-bottom: 10px;font-style: italic;font-size: 0.8em;opacity: 0.5;"><T id="setup.change_later" />:</p>
 
+    <div class="modes" role="radiogroup">
+        {#each modes as mode}
+            <button class="mode" class:active={simple === mode.simple} role="radio" aria-checked={simple === mode.simple} on:click={() => (simple = mode.simple)}>
+                <Icon id={mode.icon} size={1.6} white />
+                <span class="text">
+                    <b><T id={mode.title} /></b>
+                    <span class="hint"><T id={mode.hint} /></span>
+                </span>
+            </button>
+        {/each}
+    </div>
+
     <InputRow>
         <MaterialDropdown style="width: 50%;" label={languageLabel} value={$language} options={getLanguageList()} on:change={(e) => setLanguage(e.detail)} flags />
         <MaterialToggleSwitch style="width: 50%;" label="settings.use24hClock" checked={$timeFormat === "24"} on:change={(e) => timeFormat.set(e.detail ? "24" : "12")} />
@@ -86,5 +108,44 @@
         flex-direction: column;
 
         width: 50vw;
+    }
+
+    .modes {
+        display: flex;
+        gap: 10px;
+        margin-bottom: 14px;
+    }
+    .mode {
+        flex: 1;
+        display: flex;
+        align-items: center;
+        gap: 14px;
+        padding: 14px;
+
+        font-family: inherit;
+        font-size: 1em;
+        text-align: start;
+        color: var(--text);
+        background-color: var(--control);
+        border: 2px solid var(--border);
+        border-radius: var(--radius);
+        cursor: pointer;
+    }
+    .mode:hover {
+        background-color: var(--control-hover);
+    }
+    .mode.active {
+        border-color: var(--secondary);
+    }
+    .mode .text {
+        display: flex;
+        flex-direction: column;
+        gap: 4px;
+    }
+    .mode .hint {
+        font-size: 0.8em;
+        line-height: 1.35;
+        white-space: normal;
+        color: var(--text-muted);
     }
 </style>

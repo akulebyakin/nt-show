@@ -80,6 +80,9 @@ test("Launch electron app", async () => {
             // Set the data location via the folder picker; this triggers the Electron open dialog, mocked above
             await setupPopup.locator(".button-trigger").first().click({ timeout: timeoutMs })
 
+            // The simple mode hides some of what is tested below
+            await setupPopup.locator("button.mode").last().click({ timeout: timeoutMs })
+
             // Finish setup ("Get started!")
             await setupStart.click({ timeout: timeoutMs })
             didSetup = true
