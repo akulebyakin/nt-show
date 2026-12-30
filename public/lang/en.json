@@ -2482,6 +2482,7 @@
         "no_emitters_tip": "Add your lighting desk or program first: open the list and press \"Create\". It needs MIDI, OSC or HTTP control.",
         "transfer": "Import and export",
         "transfer_files": "Files",
+        "app_menu": "Menu: File, Edit, View, Help",
         "transfer_tip": "Import and export files",
         "transfer_import_tip": "Import: .proPlaylist, .pro, .project, PowerPoint, PDF and more",
         "transfer_choose": "Choose files",

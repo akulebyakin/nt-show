@@ -8,6 +8,7 @@ import { isProd } from ".."
 
 // not imported from "..": that file loads this one first, so its isMac is still undefined here
 const isMac = process.platform === "darwin"
+const isLinux = process.platform === "linux"
 
 export const loadingOptions: BrowserWindowConstructorOptions = {
     width: 500,
@@ -26,7 +27,9 @@ export const loadingOptions: BrowserWindowConstructorOptions = {
 export const mainOptions: BrowserWindowConstructorOptions = {
     icon: "public/icon.png",
     backgroundColor: "#1a1c1f",
-    titleBarStyle: isMac ? "hidden" : "default",
+    titleBarStyle: isMac || isLinux ? "hidden" : "default",
+    // Linux: the system draws only its window buttons, over the right (or left) end of the 56px top bar
+    ...(isLinux ? { titleBarOverlay: { color: "#00000000", symbolColor: "#ffffff", height: 55 }, autoHideMenuBar: true } : {}),
     trafficLightPosition: { x: 16, y: 21 }, // mac buttons, vertically centered in the 56px top bar
     show: false,
     webPreferences: {
