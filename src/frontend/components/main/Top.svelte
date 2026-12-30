@@ -1,4 +1,6 @@
 <script lang="ts">
+    import { Main } from "../../../types/IPC/Main"
+    import { sendMain } from "../../IPC/main"
     import { activeEdit, activePage, activePopup, activeProfile, activeProject, activeShow, cloudUsers, contextActive, dictionary, draw, drawTool, labelsDisabled, os, paintCache, profiles, quickSearchActive, saved, shows, special } from "../../stores"
     import { getActionKeys } from "../../utils/keybindings/listener"
     import { getCloudUsers } from "../../utils/cloudSync"
@@ -34,6 +36,12 @@
     // a drag area takes the clicks of anything that opens on top of it
     $: isCovered = !!$activePopup || $contextActive || $quickSearchActive
 
+    // the File, Edit, View and Help menus on Linux
+    function openMenu(e: MouseEvent) {
+        const button = (e.currentTarget as HTMLElement).getBoundingClientRect()
+        sendMain(Main.NT_APP_MENU, { x: button.left, y: button.bottom + 4 })
+    }
+
     // disabled tabs
 
     let settingsDisabled = false
@@ -55,10 +63,16 @@
     $: quickSearchKeys = getActionKeys("quick_search", $special)
 </script>
 
-<div class="top" class:drag={!isWindows && !isCovered} class:mac={$os.platform === "darwin"}>
+<div class="top" class:drag={!isWindows && !isCovered} class:mac={$os.platform === "darwin"} class:linux={$os.platform === "linux"}>
     <div class="side">
         {#if !$saved && $os.platform !== "win32"}
             <div class="unsaved" />
+        {/if}
+
+        {#if $os.platform === "linux"}
+            <button class="appMenu" aria-label={translateText("nt.app_menu", $dictionary)} data-title={translateText("nt.app_menu", $dictionary)} on:click={openMenu}>
+                <Icon id="menu" size={1.4} white />
+            </button>
         {/if}
 
         <h1 class="logo"><span class="nt">NT</span> Show</h1>
@@ -138,6 +152,34 @@
     .top.mac {
         /* room for the macOS traffic lights, always on the left */
         padding-left: 84px;
+    }
+
+    .top.linux {
+        /* room for the system window buttons, on the side where the desktop has them */
+        padding-left: calc(14px + env(titlebar-area-x, 0px));
+        padding-right: calc(14px + 100vw - env(titlebar-area-x, 0px) - env(titlebar-area-width, 100vw));
+    }
+
+    .appMenu {
+        display: flex;
+        align-items: center;
+        justify-content: center;
+        flex-shrink: 0;
+
+        width: 32px;
+        height: 32px;
+        margin-inline-end: -8px;
+
+        background-color: transparent;
+        border: none;
+        border-radius: var(--radius);
+        cursor: pointer;
+    }
+    .appMenu :global(svg) {
+        fill: var(--text);
+    }
+    .appMenu:hover {
+        background-color: var(--hover);
     }
 
     /* disabled on Windows because it's causing unexpected behaviour in Windows 11 */

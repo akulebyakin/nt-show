@@ -14,6 +14,7 @@ import { save } from "./save"
 export const DEFAULT_WIDTH = 290 // --navigation-width (global.css) | resized (stores.ts & defaults.ts)
 export const PANEL_WIDTHS = { leftPanel: 272, rightPanel: 340, leftPanelDrawer: 180, rightPanelDrawer: 250 } // side panels of the main window | resized (stores.ts)
 export const DEFAULT_DRAWER_HEIGHT = 300
+export const TOP_BAR_HEIGHT = 56 // Top.svelte, has the system window buttons on Mac and Linux
 export const MENU_BAR_HEIGHT = 25 // main (ManuBar.svelte) - Windows
 
 export function isMainWindow() {

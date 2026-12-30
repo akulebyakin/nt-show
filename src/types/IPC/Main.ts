@@ -63,6 +63,7 @@ export enum Main {
     MAXIMIZED = "MAXIMIZED",
     MINIMIZE = "MINIMIZE",
     FULLSCREEN = "FULLSCREEN",
+    NT_APP_MENU = "NT_APP_MENU",
     /////
     GET_CONFIG_DATA = "GET_CONFIG_DATA",
     IMPORT = "IMPORT",
@@ -241,6 +242,7 @@ export interface MainSendPayloads {
     [Main.GET_CONFIG_DATA]: { key: string }
     [Main.IMPORT]: { channel: string; format: { name: string; extensions: string[] } }
     [Main.IMPORT_FILES]: { id: string; paths: string[] }
+    [Main.NT_APP_MENU]: { x: number; y: number }
     [Main.NT_PICK_FILES]: { name: string; extensions: string[] }
     [Main.BIBLE]: { id: string; name: string }
     [Main.SHOW]: { id: string; name: string }
