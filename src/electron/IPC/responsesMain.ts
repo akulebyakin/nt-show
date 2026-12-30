@@ -21,6 +21,7 @@ import { openNowPlaying, setPlayingState, unsetPlayingAudio } from "../audio/now
 import { CaptureHelper } from "../capture/CaptureHelper"
 import { getS3PublicConfig, setS3Config } from "../cloud/S3SyncManager"
 import { ntMediaDownload, ntMediaHash, ntMediaInfo, ntMediaStatus, ntMediaUpload } from "../cloud/ntCloudMedia"
+import { ntLibraryAdd } from "../cloud/ntCloudLibrary"
 import { canSync, getSyncTeams, hasTeamData, markAsNewSync, restoreCloudBackup, syncData } from "../cloud/syncManager"
 import { ChurchAppsChat } from "../contentProviders/churchApps/ChurchAppsChat"
 import { ContentProviderRegistry } from "../contentProviders/ContentProviderRegistry"
@@ -229,6 +230,7 @@ export const mainResponses: MainResponses = {
     [Main.NT_MEDIA_UPLOAD]: (data) => ntMediaUpload(data),
     [Main.NT_MEDIA_DOWNLOAD]: (data) => ntMediaDownload(data),
     [Main.NT_MEDIA_STATUS]: () => ntMediaStatus(),
+    [Main.NT_LIBRARY_ADD]: (data) => ntLibraryAdd(data),
     [Main.NT_PHONE_FILES]: (data) => listPhoneFiles(data),
     [Main.WATCH_FOLDERS]: (data) => watchFolders(data),
     [Main.GOOGLE_DRIVE_FOLDER]: () => getGoogleDriveFolder(),

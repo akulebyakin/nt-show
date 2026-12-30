@@ -7,7 +7,9 @@
     import { AudioPlaylist } from "../../../audio/audioPlaylist"
     import { addProjectItem } from "../../../converters/project"
     import { activePlaylist, activePopup, activeRename, audioFolders, audioPlaylists, drawerTabsData, effectsLibrary, labelsDisabled, media, outLocked, selectAllAudio, selected } from "../../../stores"
+    import { isInsideFolder } from "../../../utils/folderPath"
     import { translateText } from "../../../utils/language"
+    import { changedFolder } from "../../../utils/watchedFolders"
     import Icon from "../../helpers/Icon.svelte"
     import T from "../../helpers/T.svelte"
     import { clone, keysToID, sortFilenames } from "../../helpers/array"
@@ -80,6 +82,21 @@
             // inputs & metronome
             prevActive = active
         }
+    }
+
+    // new files from NT Cloud
+    let lastChange = $changedFolder
+    let keepScroll = false
+    $: if ($changedFolder !== lastChange) reloadFolder($changedFolder?.path || "")
+    async function reloadFolder(changedPath: string) {
+        lastChange = $changedFolder
+        // the search reads the files again by itself
+        if (!changedPath || searchValue.length > 1) return
+
+        keepScroll = true
+        if (active === "all") await requestFiles(Object.values($audioFolders).map((a) => a.path!))
+        else if (path && (isInsideFolder(path, changedPath) || isInsideFolder(changedPath, path))) await requestFiles(path)
+        keepScroll = false
     }
 
     let foldersList: FileFolder[] = []
@@ -158,7 +175,7 @@
         else filterSearch()
 
         // scroll to top
-        scrollElem?.scrollTo(0, 0)
+        if (!keepScroll) scrollElem?.scrollTo(0, 0)
     }
 
     // search
