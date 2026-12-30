@@ -6,7 +6,6 @@
     import { getActionIcon, runAction } from "../actions/actions"
     import Icon from "../helpers/Icon.svelte"
     import { _show } from "../helpers/shows"
-    import { joinTime, secondsToTime } from "../helpers/time"
     import FloatingInputs from "../input/FloatingInputs.svelte"
     import MaterialButton from "../inputs/MaterialButton.svelte"
     import MaterialZoom from "../inputs/MaterialZoom.svelte"
@@ -17,20 +16,10 @@
     $: layouts = currentShow.layouts
     $: activeLayout = currentShow.settings?.activeLayout
 
-    let totalTime = "0s"
     let isTranslated = false
     $: layoutSlides = layouts?.[activeLayout]?.slides || []
-    $: if (layoutSlides.length) getTotalTime()
-    function getTotalTime() {
-        let ref =
-            _show()
-                .layouts("active")
-                .ref()[0]
-                ?.filter((a) => a?.data && !a.data.disabled) || []
-        let total = ref.reduce((value, slide) => (value += Number(slide?.data?.nextTimer || 0)), 0)
-
-        totalTime = total ? (total > 59 ? joinTime(secondsToTime(total)) : total + "s") : "0s"
-
+    $: if (layoutSlides.length) checkTranslated()
+    function checkTranslated() {
         isTranslated = !!layoutSlides.find(
             (a) =>
                 a?.id &&
@@ -98,18 +87,10 @@
             >
                 <Icon size={1.1} id="locked" />
             </MaterialButton>
-        {:else}
-            {#if !open && (isTranslated || referenceType === "scripture")}
-                <MaterialButton on:click={() => activePopup.set("translate")} title="popup.translate">
-                    <Icon size={1.1} id="translate" white={!isTranslated} />
-                </MaterialButton>
-            {/if}
-
-            {#if open || totalTime !== "0s" || referenceType !== "scripture"}
-                <MaterialButton title="popup.next_timer{totalTime !== '0s' ? ': ' + totalTime : ''} [Ctrl+Shift+D]" on:click={() => activePopup.set("next_timer")}>
-                    <Icon size={1.1} id="clock" white={totalTime === "0s"} />
-                </MaterialButton>
-            {/if}
+        {:else if !open && (isTranslated || referenceType === "scripture")}
+            <MaterialButton on:click={() => activePopup.set("translate")} title="popup.translate">
+                <Icon size={1.1} id="translate" white={!isTranslated} />
+            </MaterialButton>
         {/if}
 
         {#if open}
