@@ -2494,6 +2494,14 @@
         "transition_scope_all": "Везде",
         "transition_mixed": "У слайдов разные переходы. Ваш выбор будет поставлен всем слайдам.",
         "transition_own": "У этой презентации свои переходы, поэтому этот выбор её не меняет.",
-        "transition_use_common": "Применить и здесь"
+        "transition_use_common": "Применить и здесь",
+        "arrangement_edit": "Порядок частей",
+        "slideshow": "Переключать слайды по времени",
+        "seconds_short": "с",
+        "show_on": "Где показывать",
+        "show_on_screens": "На экранах",
+        "show_on_all": "Все экраны",
+        "show_on_mixed": "Слайды идут на разные экраны",
+        "timeline": "Таймлайн"
     }
 }
