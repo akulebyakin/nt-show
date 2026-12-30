@@ -10,6 +10,7 @@ export interface Category {
     id?: string
     mediaType?: "background" | "foreground"
     watch?: boolean // media folder: watch for new files and load the ones that are only in Google Drive
+    cloud?: boolean // the files of the church from NT Cloud (see ntCloud/library.ts)
     url?: string
     default?: boolean
     description?: string

@@ -28,6 +28,8 @@ interface MediaState {
     pending: Record<string, string[]>
     /** paths of files from other computers */
     wanted: Record<string, true>
+    /** files of the "NT Cloud" folder in the media library (see library.ts), by SHA-256 */
+    library: Record<string, string>
     /** all documents were searched for files */
     searched?: boolean
 }
@@ -61,7 +63,7 @@ const DOWNLOADS_AT_ONCE = 2
 let connection: Connection | null = null
 let enabled = false
 let folder = ""
-let state: MediaState = { files: {}, pending: {}, wanted: {} }
+let state: MediaState = { files: {}, pending: {}, wanted: {}, library: {} }
 /** files that exist on this computer, by cloud path */
 const here = new Map<string, string>()
 /** paths from other computers or deleted files: not here */
@@ -80,9 +82,9 @@ export async function startMedia(newConnection: Connection, isEnabled: boolean, 
     onSent = whenSent
 
     try {
-        state = { files: {}, pending: {}, wanted: {}, ...JSON.parse(localStorage.getItem(STATE_KEY + connection.churchId) || "{}") }
+        state = { files: {}, pending: {}, wanted: {}, library: {}, ...JSON.parse(localStorage.getItem(STATE_KEY + connection.churchId) || "{}") }
     } catch {
-        state = { files: {}, pending: {}, wanted: {} }
+        state = { files: {}, pending: {}, wanted: {}, library: {} }
     }
 
     const disk = await requestMain(Main.NT_MEDIA_STATUS)
@@ -92,10 +94,12 @@ export async function startMedia(newConnection: Connection, isEnabled: boolean, 
 
     folder = disk?.folder || ""
     const existing = new Map(info.map((a) => [a.path, a]))
+    const libraryPaths = new Set(Object.values(state.library))
     Object.entries(state.files).forEach(([path, file]) => {
         const now = existing.get(path)
         if (!now) return
-        here.set(toCloudPath(file), path)
+        // songs from other computers keep their own copy: the one in the library can be deleted by hand
+        if (!libraryPaths.has(path)) here.set(toCloudPath(file), path)
         // the file was replaced by another one with the same name: send it again
         if (now.size !== file.size || now.modified !== file.modified) state.pending[path] = state.pending[path] || []
     })
@@ -218,6 +222,28 @@ function toLoad() {
 function updateStatus() {
     const files = new Set([...Object.values(state.files).map((a) => a.sha), ...Object.keys(state.wanted).map((path) => parseDownloadedPath(path)?.sha)])
     ntCloudMedia.update((a) => ({ ...a, files: files.size, toSend: connection?.canSend ? Object.keys(state.pending).length : 0, toLoad: toLoad().length }))
+}
+
+// LIBRARY (see library.ts)
+
+/** where a file of the cloud is in the media library, and where else it is on this computer */
+export function getLibraryPlace(sha: string) {
+    const path = state.library[sha] || ""
+    const source = Object.keys(state.files).find((a) => a !== path && state.files[a].sha === sha)
+    return { path, source }
+}
+
+/** the file is known to be in the cloud, so a song or playlist that uses it here can be synced at once */
+export function setLibraryFile(path: string, file: SentFile) {
+    state.library[file.sha] = path
+    state.files[path] = file
+    ntCloudMedia.update((a) => ({ ...a, error: "", progress: null }))
+    storeState()
+    updateStatus()
+}
+
+export function isLoadingFiles() {
+    return loading
 }
 
 // TRANSFERS
@@ -360,7 +386,7 @@ async function loadFiles() {
     }
 }
 
-function setError(error: MediaStatus["error"]) {
+export function setError(error: MediaStatus["error"]) {
     ntCloudMedia.update((a) => ({ ...a, error, progress: null }))
 }
 
