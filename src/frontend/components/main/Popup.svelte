@@ -3,7 +3,7 @@
     import type { Popups } from "../../../types/Main"
     import { EFFECTS_LIST } from "../../audio/effects/audioEffectsHelpers"
     import { activePopup, alertMessage, isOptimizedMode, os, popupData } from "../../stores"
-    import { MENU_BAR_HEIGHT } from "../../utils/common"
+    import { MENU_BAR_HEIGHT, TOP_BAR_HEIGHT } from "../../utils/common"
     import { translateText } from "../../utils/language"
     import { clearPopupSubmit, popups } from "../../utils/popup"
     import { disablePopupClose } from "../../utils/shortcuts"
@@ -48,6 +48,8 @@
     let leaving = 0
 
     $: isWindows = $os.platform === "win32"
+    // the system window buttons are always on top, keep the popup buttons away from them
+    $: hasWindowButtons = $os.platform === "darwin" || $os.platform === "linux"
 
     let scrolled = false
     $: if (popupId === null) scrolled = false
@@ -60,7 +62,7 @@
 
 {#if popupId !== null}
     {#key popupId}
-        <div style={isWindows ? `height: calc(100% - ${MENU_BAR_HEIGHT}px);` : null} class="popup" class:isOptimized transition:fade={{ duration: isOptimized ? 20 : 100 }} on:mousedown={mousedown}>
+        <div style={isWindows ? `height: calc(100% - ${MENU_BAR_HEIGHT}px);` : hasWindowButtons ? `padding-top: ${TOP_BAR_HEIGHT}px;` : null} class="popup" class:isOptimized transition:fade={{ duration: isOptimized ? 20 : 100 }} on:mousedown={mousedown}>
             <div class="card" transition:scale={{ duration: isOptimized ? 50 : 200 }} on:outrostart={() => leaving++} on:outroend={() => leaving--}>
                 {#if popupId !== "alert"}
                     <div class="headerContent" style="border-bottom: 1px solid var(--primary-lighter);{scrolled ? 'box-shadow: 2px 2px 4px 5px rgb(0 0 0 / 0.1);' : ''}">
@@ -88,7 +90,7 @@
                         </div>
                     </div>
                 {/if}
-                <div class="scroll" style="--top-height: {isWindows ? MENU_BAR_HEIGHT : 0}px;" on:scroll={scroll}>
+                <div class="scroll" style="--top-height: {isWindows ? MENU_BAR_HEIGHT : hasWindowButtons ? TOP_BAR_HEIGHT - 20 : 0}px;" on:scroll={scroll}>
                     <div class="body">
                         <svelte:component this={popups[popupId]} />
                     </div>

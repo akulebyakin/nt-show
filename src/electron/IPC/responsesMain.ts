@@ -4,7 +4,7 @@ import { app, desktopCapturer, screen, shell, systemPreferences } from "electron
 import fs from "fs"
 import os from "os"
 import path from "path"
-import { getMainWindow, isProd, mainWindow, maximizeMain, setGlobalMenu } from ".."
+import { getMainWindow, isProd, mainWindow, maximizeMain, openAppMenu, setGlobalMenu } from ".."
 import type { Bible } from "../../types/Bible"
 import type { MainResponses } from "../../types/IPC/Main"
 import { Main } from "../../types/IPC/Main"
@@ -95,6 +95,7 @@ export const mainResponses: MainResponses = {
     [Main.MAXIMIZE]: () => maximizeMain(),
     [Main.MAXIMIZED]: () => !!getMainWindow()?.isMaximized(),
     [Main.MINIMIZE]: () => getMainWindow()?.minimize(),
+    [Main.NT_APP_MENU]: (a) => openAppMenu(a),
     [Main.FULLSCREEN]: () => getMainWindow()?.setFullScreen(!getMainWindow()?.isFullScreen()),
     [Main.SPELLCHECK]: (a) => correctSpelling(a),
     /// //////////////////////

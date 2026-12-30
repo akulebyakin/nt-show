@@ -2389,6 +2389,7 @@
         "no_emitters_tip": "Сначала добавьте световой пульт или программу света: раскройте список и нажмите «Создать». Подойдёт управление по MIDI, OSC или HTTP.",
         "transfer": "Импорт и экспорт",
         "transfer_files": "Файлы",
+        "app_menu": "Меню: Файл, Редактировать, Вид, Помощь",
         "transfer_tip": "Импорт и экспорт файлов",
         "transfer_import_tip": "Импорт: .proPlaylist, .pro, .project, PowerPoint, PDF и другие",
         "transfer_choose": "Выбрать файлы",

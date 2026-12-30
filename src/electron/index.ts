@@ -209,6 +209,8 @@ function createMain() {
     // create window
     mainWindow = new BrowserWindow({ ...mainOptions, ...options })
 
+    hideLinuxMenuBar()
+
     // ensure correct dimensions regardless of DPI scaling (without this, the window changed size each startup when scale was not 100%)
     mainWindow.setSize(options.width!, options.height!)
 
@@ -356,6 +358,17 @@ export function setGlobalMenu(strings: Dictionary = {}) {
 
     const menu: Menu = Menu.buildFromTemplate(template(strings))
     Menu.setApplicationMenu(menu)
+    hideLinuxMenuBar()
+}
+
+// on Linux the menu opens from a button in the top bar (without this, Alt would still show the bar)
+function hideLinuxMenuBar() {
+    if (isProd && isLinux) mainWindow?.removeMenu()
+}
+
+export function openAppMenu({ x, y }: { x: number; y: number }) {
+    if (!mainWindow) return
+    Menu.getApplicationMenu()?.popup({ window: mainWindow, x: Math.round(x), y: Math.round(y) })
 }
 
 // ----- GLOBAL LISTENERS -----
