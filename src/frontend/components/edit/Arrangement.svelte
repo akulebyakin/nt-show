@@ -11,13 +11,15 @@
 
     export let showId: string
     export let isLocked = false
+    /** one row above the slides, a click scrolls to the part */
+    export let strip = false
 
     $: show = $showsCache[showId]
     $: layoutId = show?.settings?.activeLayout || ""
     $: parts = getLayoutRef(showId, show).filter((a) => a.type === "parent")
     $: allParts = Object.entries(show?.slides || {}).filter(([_, slide]) => slide?.group)
 
-    $: current = $activeEdit.slide ?? -1
+    $: current = strip ? -1 : ($activeEdit.slide ?? -1)
     $: currentPart = parts.reduce((index, part, i) => (part.layoutIndex <= current ? i : index), -1)
 
     function getPart(id: string, updater = show) {
@@ -27,6 +29,10 @@
     }
 
     function open(index: number) {
+        if (strip) {
+            document.querySelectorAll("#showArea .grid > .main")[parts[index].layoutIndex]?.scrollIntoView({ block: "center", behavior: "smooth" })
+            return
+        }
         activeEdit.set({ slide: parts[index].layoutIndex, items: [], showId })
     }
 
@@ -43,6 +49,7 @@
         const layout = order.map((a) => (typeof a === "string" ? { id: a } : clone(layoutSlides[a])))
         history({ id: "slide", oldData: { slides, layout: clone(layoutSlides) }, newData: { slides, layout }, location: { page: "edit", show: $activeShow!, layout: layoutId } })
 
+        if (strip) return
         const newParts = getLayoutRef(showId).filter((a) => a.type === "parent")
         if (!newParts.length) return
         const slide = newPart < 0 ? newParts[Math.min(Math.max(currentPart, 0), newParts.length - 1)].layoutIndex : newParts[newPart].layoutIndex + offset
@@ -117,7 +124,7 @@
 
 <svelte:window on:mousedown={mousedown} />
 
-<div class="arrangement">
+<div class="arrangement" class:strip>
     <header>
         <p>{translateText("nt.arrangement", $dictionary)}{show?.layouts?.[layoutId]?.name ? ` · ${show.layouts[layoutId].name}` : ""}</p>
         <button class="icon" disabled={isLocked || !allParts.length} data-title={translateText("nt.add_part", $dictionary)} aria-expanded={addOpen} on:click={() => (addOpen = !addOpen)}>
@@ -159,6 +166,25 @@
         flex-direction: column;
         gap: 8px;
         border-inline-start: 1px solid var(--border);
+    }
+
+    .arrangement.strip {
+        width: 100%;
+        padding: 8px 16px;
+        flex-direction: row;
+        align-items: flex-start;
+        border: none;
+    }
+    .strip header {
+        height: 22px;
+        order: 1;
+    }
+    .strip header p,
+    .strip .hint {
+        display: none;
+    }
+    .strip .parts {
+        max-height: 82px;
     }
 
     header {

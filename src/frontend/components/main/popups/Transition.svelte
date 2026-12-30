@@ -197,7 +197,7 @@
     $: showOwn = selectedType === "text" ? showText : showMedia
 
     // the common transition does nothing in a presentation with its own ones, so start where a choice works
-    let scope: string = openShowId && hasOwnTransitions(getLayoutRef(openShowId)) ? "show" : "all"
+    let scope: string = openShowId && ($popupData.scope === "show" || hasOwnTransitions(getLayoutRef(openShowId))) ? "show" : "all"
     $: isShowScope = scope === "show" && !!showRef.length
 
     const scopeTabs = {

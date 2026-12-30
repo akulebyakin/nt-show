@@ -16,7 +16,7 @@ import type { PerformanceMetrics } from "../../electron/utils/performance"
 import type { AIProviderId, AiSetupOptions, EngineStatus } from "../ai/Ai"
 import type { SttEngineOptions } from "../ai/AiSettings"
 import type { ErrorLog, FileFolder, LessonsData, LyricSearchResult, MainFilePaths, Media, MediaCodecInfo, OS, SpotifyState, Subtitle } from "../Main"
-import type { NtMediaFile, NtMediaResult, NtMediaStatus, NtMediaTransfer } from "../NtCloud"
+import type { NtLibraryResult, NtLibraryTransfer, NtMediaFile, NtMediaResult, NtMediaStatus, NtMediaTransfer } from "../NtCloud"
 import type { NtPhoneFile } from "../NtPhone"
 import type { Output } from "../Output"
 import type { Folders, Projects } from "../Projects"
@@ -182,6 +182,7 @@ export enum Main {
     NT_MEDIA_UPLOAD = "NT_MEDIA_UPLOAD",
     NT_MEDIA_DOWNLOAD = "NT_MEDIA_DOWNLOAD",
     NT_MEDIA_STATUS = "NT_MEDIA_STATUS",
+    NT_LIBRARY_ADD = "NT_LIBRARY_ADD",
     NT_PHONE_FILES = "NT_PHONE_FILES",
     WATCH_FOLDERS = "WATCH_FOLDERS",
     GOOGLE_DRIVE_FOLDER = "GOOGLE_DRIVE_FOLDER",
@@ -328,6 +329,7 @@ export interface MainSendPayloads {
     [Main.NT_MEDIA_HASH]: { path: string }
     [Main.NT_MEDIA_UPLOAD]: NtMediaTransfer
     [Main.NT_MEDIA_DOWNLOAD]: NtMediaTransfer
+    [Main.NT_LIBRARY_ADD]: NtLibraryTransfer
     [Main.NT_PHONE_FILES]: { folders: string[] }
     [Main.WATCH_FOLDERS]: { paths: string[] }
     // Provider-based routing
@@ -467,6 +469,7 @@ export interface MainReturnPayloads {
     [Main.NT_MEDIA_UPLOAD]: Promise<NtMediaResult>
     [Main.NT_MEDIA_DOWNLOAD]: Promise<NtMediaResult>
     [Main.NT_MEDIA_STATUS]: Promise<NtMediaStatus>
+    [Main.NT_LIBRARY_ADD]: Promise<NtLibraryResult>
     [Main.NT_PHONE_FILES]: Promise<NtPhoneFile[]>
     [Main.GOOGLE_DRIVE_FOLDER]: Promise<string>
     // Provider-based routing

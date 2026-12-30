@@ -209,6 +209,17 @@ export interface PresenceUser {
 
 export type ClientMessage = { type: "patch"; reqId?: string; kind: DocKind; id: string; base: number; ops: Op[] } | { type: "put"; reqId?: string; kind: DocKind; id: string; base: number; doc: Record<string, unknown> } | { type: "delete"; reqId?: string; kind: DocKind; id: string; base?: number } | { type: "presence"; deviceName?: string; color?: string; activeShow?: string; activePage?: string; activeSlide?: number; live?: boolean } | { type: "ping" }
 
+/** a media file of the church (GET /api/media) */
+export interface LibraryFile {
+    sha: string
+    name: string
+    size: number
+    /** ms since it was sent */
+    age: number
+    /** "show": only songs and presentations use it */
+    usedIn: "show" | "project" | null
+}
+
 export type ServerMessage =
     | { type: "hello"; sessionId: string; memberId: string; role: string; churchName: string; users: PresenceUser[] }
     | { type: "ack"; reqId?: string; kind: DocKind; id: string; version: number; hash: string; conflicts?: string[] }
@@ -219,3 +230,5 @@ export type ServerMessage =
     | { type: "pong" }
     /** a file waits in the inbox to be imported by NT Show (see cloud/src/inbox.ts) */
     | { type: "inbox" }
+    /** an AI agent or the Telegram bot added a media file (see library.ts) */
+    | { type: "media" }

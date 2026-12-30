@@ -168,10 +168,10 @@
     $: projectTemplateOptions = [{ value: "", label: translateText("main.none") }, ...sortByName(keysToID($projectTemplates)).map(({ id, name }) => ({ value: id, label: name }))]
 
     $: providerOriginOptions = [
-        { value: "", label: "Ask when existing show is found", data: "Ask to use online or local, if existing both places, first time" },
+        { value: "", label: "Ask when an existing presentation is found", data: "Ask to use online or local, if existing both places, first time" },
         { value: "local", label: "Prioritize local instance", data: "Use local if existing, download if not" },
         // currently for Planning Center only
-        ...($providerConnections.planningcenter ? [{ value: "placeholder", label: "Always use local instance", data: "Creates placeholders for unmatched shows" }] : []),
+        ...($providerConnections.planningcenter ? [{ value: "placeholder", label: "Always use local instance", data: "Creates placeholders for unmatched presentations" }] : []),
         { value: "online", label: "Always use online instance", data: "Online instance will always be used" }
     ]
 
