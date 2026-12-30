@@ -93,6 +93,7 @@ import TemplateStyleOverrides from "../components/main/popups/TemplateStyleOverr
 import Timecode from "../components/main/popups/Timecode.svelte"
 import TimelineSettings from "../components/main/popups/TimelineSettings.svelte"
 import Timer from "../components/main/popups/Timer.svelte"
+import TimerDrop from "../components/main/popups/TimerDrop.svelte"
 import Transition from "../components/main/popups/Transition.svelte"
 import Unsaved from "../components/main/popups/Unsaved.svelte"
 import UpdateManager from "../components/main/popups/UpdateManager.svelte"
@@ -181,6 +182,7 @@ export const popups: { [key in Popups]: ComponentType } = {
     lightkey: Lightkey,
     midi_cues: MidiCues,
     service_check: ServiceCheck,
+    timer_drop: TimerDrop,
     media_inspector: MediaInspector,
     connect: Connect,
     cloud_sync: CloudSync,

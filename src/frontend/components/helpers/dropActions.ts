@@ -9,14 +9,16 @@ import type { DropData, Selected } from "../../../types/Main"
 import type { Item, Slide, SlideAction } from "../../../types/Show"
 import { sendMain } from "../../IPC/main"
 import { changeLayout, changeSlideGroups } from "../../show/slides"
-import { actions, actionTags, activeDrawerTab, activeEdit, activePage, activePopup, activeProject, activeShow, alertMessage, audioFolders, audioPlaylists, audioStreams, drawerTabsData, editingProjectTemplate, effectsLibrary, media, mediaFolders, overlays, playerVideos, projects, projectTemplates, refreshEditSlide, scenes, scriptureSettings, shows, showsCache, slidesOptions, templates, timers, timerTags, variables, variableTags } from "../../stores"
+import { actions, actionTags, activeDrawerTab, activeEdit, activePage, activePopup, activeProject, activeShow, alertMessage, audioFolders, audioPlaylists, audioStreams, drawerTabsData, editingProjectTemplate, effectsLibrary, media, mediaFolders, overlays, playerVideos, popupData, projects, projectTemplates, refreshEditSlide, scenes, scriptureSettings, shows, showsCache, slidesOptions, templates, timers, timerTags, variables, variableTags } from "../../stores"
 import { newToast } from "../../utils/common"
+import { waitForPopupData } from "../../utils/popup"
 import { getAccess } from "../../utils/profile"
 import { audioExtensions, imageExtensions, mediaExtensions, presentationExtensions, videoExtensions } from "../../values/extensions"
 import { actionData } from "../actions/actionData"
 import { addSlideAction, getActionTriggerId, isMatchingSlideAction } from "../actions/actions"
 import { getActiveScripturesContent, getReferenceText, getScriptureShow, getScriptureSlidesNew } from "../drawer/bible/scripture"
 import { getVimeoData, getYouTubeData, trimPlayerId } from "../drawer/player/playerHelper"
+import { getTimerAreas, insertTimerSlides, isEmptySlide, putTimersOnSlide, type ShowSlides } from "../drawer/timers/timerDrop"
 import { addItem, DEFAULT_ITEM_STYLE } from "../edit/scripts/itemHelpers"
 import { addStageItem } from "../stage/stage"
 import { clone, removeDuplicates } from "./array"
@@ -25,7 +27,7 @@ import { history, historyAwait } from "./history"
 import { downloadOnlineMedia, getExtension, getFileName, getMediaLayerType, getMediaStyle, getMediaType, removeExtension } from "./media"
 import { addToPos, getIndexes, mover } from "./mover"
 import { updateActiveSceneOutputs } from "./output"
-import { getLayoutRef } from "./show"
+import { getLayoutRef, isSlideLocked } from "./show"
 import { getVariableNameId } from "./showActions"
 import { _show } from "./shows"
 import { copyFileRepeat } from "../media/video/videoRepeat"
@@ -1136,30 +1138,46 @@ const slideDrop = {
         history.newData = { key: "actions", data: actions, indexes: [drop.index] }
         return history
     },
-    global_timer: ({ drag, drop }: Data, history: History) => {
-        // let data = drag.data
-        // let center = drop.center
+    global_timer: async ({ drag, drop }: Data, history: History) => {
+        const showId = get(activeShow)?.id || ""
+        const droppedTimers = drag.data.filter((a) => get(timers)[a?.id]).map((a) => ({ ...clone(get(timers)[a.id]), id: a.id }))
+        if (!droppedTimers.length) return
 
-        // center drop to add to existing slide?
+        const ref = getLayoutRef()
+        const target = ref[drop.data?.index ?? -1]
+        const targetSlide = get(showsCache)[showId]?.slides?.[target?.id || ""]
+        const onSlide = !!target && drop.center
 
-        history.id = "SLIDES"
-        const slides = drag.data.map((a) => ({ id: uid(), group: a.name || "", color: null, settings: {}, notes: "", items: getTimerItem(a) }))
-        function getTimerItem(timer): Item[] {
-            return [{ type: "timer", style: DEFAULT_ITEM_STYLE, timer: { id: timer.id } }]
+        if (target && isSlideLocked(showId, target.id)) {
+            newToast("output.state_locked")
+            return
         }
 
-        // start timer layout
-        const layout = { actions: { slideActions: [{ triggers: ["start_slide_timers"] }] } }
-        const layouts = slides.map(({ id }, i) => {
-            if (get(timers)[drag.data[i]?.id]?.type === "counter") return { id, ...layout }
-            return { id }
-        })
+        // a slide with other content and no place for a timer
+        let place = onSlide ? "slide" : "new"
+        if (onSlide && !getTimerAreas(targetSlide).length && !isEmptySlide(targetSlide)) {
+            popupData.set({}) // forget the previous answer
+            place = await waitForPopupData("timer_drop")
+            if (!place) return
+        }
 
-        let index = drop.index
-        if (index !== undefined && drop.trigger?.includes("end")) index++
+        const show = get(showsCache)[showId]
+        const layoutId = history.location?.layout || ""
+        if (!show?.layouts?.[layoutId]) return
+        const newData: ShowSlides = { slides: clone(show.slides), layout: clone(show.layouts[layoutId].slides) }
 
-        history.newData = { index, data: slides, layouts }
+        const remaining = place === "slide" ? putTimersOnSlide(newData, target, droppedTimers) : droppedTimers
 
+        let index = target ? target.layoutIndex : ref.length
+        if (target && (onSlide || drop.trigger?.includes("end"))) {
+            index++
+            // the rest of the group is hidden in this view
+            if (get(slidesOptions)?.mode === "groups") while (ref[index]?.type === "child") index++
+        }
+        insertTimerSlides(newData, ref, index, remaining)
+
+        history.id = "slide"
+        history.newData = newData
         return history
     },
     variable: ({ drag, drop }: Data, history: History) => {

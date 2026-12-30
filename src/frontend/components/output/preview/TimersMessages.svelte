@@ -13,6 +13,7 @@
     import { setOutput } from "../../helpers/output"
     import PanelSection from "../../main/PanelSection.svelte"
     import Timer from "../../slide/views/Timer.svelte"
+    import SelectElem from "../../system/SelectElem.svelte"
 
     const readOnly = getAccess("timers").global === "read"
     const overlaysReadOnly = getAccess("overlays").global === "read"
@@ -50,20 +51,22 @@
             {@const isCounter = timer.type === "counter"}
             {@const isRunning = !!active && !active.paused}
 
-            <div class="item" class:active={isRunning}>
-                <button class="name" data-title={timer.name} on:click={() => openDrawer("timer")}>{timer.name || translateText("main.unnamed")}</button>
+            <SelectElem id="global_timer" data={timer} draggable>
+                <div class="item" class:active={isRunning}>
+                    <button class="name" data-title={timer.name} on:click={() => openDrawer("timer")}>{timer.name || translateText("main.unnamed")}</button>
 
-                <span class="time" class:running={isRunning || !isCounter}><Timer id={timer.id} {today} /></span>
+                    <span class="time" class:running={isRunning || !isCounter}><Timer id={timer.id} {today} /></span>
 
-                {#if isCounter}
-                    {#if active}
-                        <button class="icon" disabled={readOnly} data-title={translateText("media.stop")} on:click={() => resetTimer(timer.id)}><Icon id="stop" size={0.9} white /></button>
+                    {#if isCounter}
+                        {#if active}
+                            <button class="icon" disabled={readOnly} data-title={translateText("media.stop")} on:click={() => resetTimer(timer.id)}><Icon id="stop" size={0.9} white /></button>
+                        {/if}
+                        <button class="icon" disabled={readOnly} data-title={translateText(isRunning ? "media.pause" : "media.play")} on:click={() => playPauseGlobal(timer.id, timer)}>
+                            <Icon id={isRunning ? "pause" : "play"} size={0.9} white />
+                        </button>
                     {/if}
-                    <button class="icon" disabled={readOnly} data-title={translateText(isRunning ? "media.pause" : "media.play")} on:click={() => playPauseGlobal(timer.id, timer)}>
-                        <Icon id={isRunning ? "pause" : "play"} size={0.9} white />
-                    </button>
-                {/if}
-            </div>
+                </div>
+            </SelectElem>
         {/each}
 
         {#each messages as message (message.id)}
@@ -113,7 +116,8 @@
         font-size: 13px;
         border-top: 1px solid var(--primary-lighter);
     }
-    .item:last-child {
+    .list > .item:last-child,
+    .list > :global(.selectElem:last-child) {
         border-bottom: 1px solid var(--primary-lighter);
     }
     .item.shown {
