@@ -65,6 +65,7 @@ import {
     folders,
     icecastStatus,
     lessonsLoaded,
+    loadedState,
     media,
     mediaDownloads,
     outputs,
@@ -147,7 +148,10 @@ export const mainResponses: MainResponses = {
         projectTemplates.set(a.projectTemplates || {})
     },
     [Main.OVERLAYS]: (a) => overlays.set(a),
-    [Main.TEMPLATES]: (a) => templates.set(a),
+    [Main.TEMPLATES]: (a) => {
+        templates.set(a)
+        if (!get(loadedState).includes("templates")) loadedState.set([...get(loadedState), "templates"])
+    },
     [Main.EVENTS]: (a) => events.set(a),
     [Main.MEDIA]: (a) => media.set(a),
     [Main.THEMES]: (a) => {

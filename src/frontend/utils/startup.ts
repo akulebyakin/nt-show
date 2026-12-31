@@ -19,7 +19,7 @@ import { startTracking } from "./analytics"
 import { setupCloudSync } from "./cloudSync"
 import { wait, waitForStore, waitUntilValueIsDefined } from "./common"
 import { getDefaultElements } from "./createData"
-import { setLanguage } from "./language"
+import { languageLoaded, setLanguage } from "./language"
 import { storeSubscriber } from "./listeners"
 import { autoOpenLastUsedProfile, openProfileByName } from "./profile"
 import { receiveOUTPUTasOUTPUT, remoteListen, setupMainReceivers } from "./receivers"
@@ -245,11 +245,14 @@ async function getStoredData() {
     // LOAD SHOWS FROM FOLDER
     sendMain(Main.SHOWS)
 
-    getDefaultElements()
-
     // load these (larger cache) stores after the main window is already visible
     await waitForStore(loaded, (v) => !!v, 8000)
     sendMainMultiple([Main.MEDIA, Main.HISTORY, Main.CACHE, Main.USAGE, Main.DRIVE_API_KEY])
+
+    // NT Show: wait for the saved templates, or they replace the new default ones, and for the language their names are in
+    await waitForStore(loadedState, (s) => s.includes("templates"), 8000)
+    await waitForStore(languageLoaded, (v) => v, 8000)
+    getDefaultElements()
 }
 
 async function startupOutput() {

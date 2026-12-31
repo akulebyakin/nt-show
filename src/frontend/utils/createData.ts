@@ -718,6 +718,21 @@ function getDefaultTemplates() {
             }
         ]
     }
+    // NT Show: Montserrat comes with the program (public/fonts/montserrat.css)
+    a.montserratCaps = {
+        isDefault: true,
+        name: "Montserrat CAPS",
+        color: null,
+        category: "song",
+        items: [
+            {
+                style: DEFAULT_ITEM_STYLE,
+                align: "",
+                textFit: "shrinkToFit",
+                lines: [{ align: "", text: [{ value: "Montserrat", style: "font-family: 'Montserrat';font-weight: 500;font-size: 90px;line-height: 1.15em;text-transform: uppercase;" }] }]
+            }
+        ]
+    }
     a.blur_box = {
         isDefault: true,
         name: "Blur box",

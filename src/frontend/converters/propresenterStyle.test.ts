@@ -45,6 +45,8 @@ describe("font names", () => {
     })
 
     it("guesses the family of fonts that are not installed", () => {
+        // Montserrat comes with NT Show
+        expect(resolveFont("Montserrat-Medium", createFontLookup([{ family: "Arial", style: "Regular" }]))).toEqual({ font: { family: "Montserrat", weight: "500" }, found: true })
         expect(resolveFont("OpenSans-ExtraBoldItalic", lookup)).toEqual({ font: { family: "Open Sans", weight: "800", italic: true }, found: false })
         expect(resolveFont("TimesNewRomanPSMT", null)?.font).toEqual({ family: "Times New Roman" })
         expect(resolveFont("Arial-BoldMT", null)?.font).toEqual({ family: "Arial", weight: "700" })
