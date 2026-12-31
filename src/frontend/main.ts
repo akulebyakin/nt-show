@@ -26,6 +26,9 @@ if (import.meta.env.PROD) {
 // Use the same clock for both so transitions always run their full duration.
 set_raf((cb: (time: number) => void) => requestAnimationFrame(() => cb(performance.now())))
 
+// NT Show: load the included Montserrat before the first slide, so that text is never measured or shown in another font
+document.fonts.load('500 1em "Montserrat"', "Aя").catch(() => null)
+
 const app = new App({ target: document.body })
 
 export default app

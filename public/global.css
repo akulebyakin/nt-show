@@ -1,5 +1,7 @@
 /* Calibri for computers that do not have it */
 @import url("./fonts/calibri.css");
+/* Montserrat for song slides */
+@import url("./fonts/montserrat.css");
 
 /* custom CMG Sans */
 @font-face {

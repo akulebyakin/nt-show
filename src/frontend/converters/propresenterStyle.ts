@@ -258,6 +258,12 @@ function normalizeName(name: string) {
     return name.toLowerCase().replace(/[\s_-]/g, "")
 }
 
+// fonts that come with NT Show (public/fonts), so they are never missing
+const INCLUDED_FONTS = ["montserrat"]
+function isFamilyAvailable(family: string, lookup: LocalFontLookup | null) {
+    return !lookup?.size || !!lookup.get(normalizeName(family)) || INCLUDED_FONTS.includes(normalizeName(family))
+}
+
 export function createFontLookup(fonts: { postscriptName?: string; fullName?: string; family: string; style: string }[]): LocalFontLookup {
     const lookup: LocalFontLookup = new Map()
     fonts.forEach((font) => {
@@ -312,13 +318,11 @@ export function resolveFont(name: string, lookup: LocalFontLookup | null, hint?:
 
     if (hint?.family) {
         // Pro7 leaves out the face for some fonts ("Montserrat-Medium" has only the family)
-        const found = !lookup?.size || !!lookup.get(normalizeName(hint.family))
-        return { font: fromStyleName(hint.family, hint.face || stylePart), found }
+        return { font: fromStyleName(hint.family, hint.face || stylePart), found: isFamilyAvailable(hint.family, lookup) }
     }
 
     const family = name.includes(" ") ? name : postscriptFamilyToName(familyPart)
-    const found = !lookup?.size || !!lookup.get(normalizeName(family))
-    return { font: fromStyleName(family, stylePart), found }
+    return { font: fromStyleName(family, stylePart), found: isFamilyAvailable(family, lookup) }
 }
 
 // ----- CSS -----
