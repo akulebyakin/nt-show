@@ -2,7 +2,7 @@
 
 A short summary of what changes in each NT Show version. The same text goes into the GitHub release notes.
 
-## 0.1.6 — in development
+## 0.1.6 — January 2, 2027
 
 - **Simple mode for people who come from PowerPoint.** When NT Show starts for the first time, it asks how you want to work, and the simple mode is already chosen. It leaves only what is needed to show a presentation: your presentations, the slides, the editor, the Bible, pictures and music. "Start the show" and the F5 key work like in PowerPoint, a short list of keys is always on the right, and a tour of eight steps shows the rest. Nothing is lost: press "Show all functions" or turn the simple mode off in Settings → General, and everything is back at once. If you already use NT Show, nothing changes for you, but you can turn the simple mode on in the same place.
 - **The files from NT Cloud are in the media library.** Every computer connected to NT Cloud now has a folder with a cloud icon, "NT Cloud", in "Media", and one in "Audio" for the music. It shows all pictures, videos and sounds of your church's cloud, also those that no song uses yet, and new ones appear by themselves. NT Show saves the files on the computer too, so they work without internet. Pictures from songs and presentations are in a folder inside, so your backgrounds are easy to find.
